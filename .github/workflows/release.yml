@@ -119,6 +119,7 @@ jobs:
         with:
           name: release-server
           path: dist-server/*
+          retention-days: 3
 
   build-android:
     needs: prepare
@@ -200,6 +201,7 @@ jobs:
         with:
           name: release-android
           path: dist-android/*
+          retention-days: 3
 
   build-linux-desktop:
     needs: prepare
@@ -233,6 +235,7 @@ jobs:
         with:
           name: release-linux-desktop
           path: dist-linux/*
+          retention-days: 3
 
   build-windows-desktop:
     needs: prepare
@@ -262,6 +265,7 @@ jobs:
         with:
           name: release-windows-desktop
           path: dist-windows/*
+          retention-days: 3
 
   build-macos-desktop:
     needs: prepare
@@ -292,6 +296,7 @@ jobs:
         with:
           name: release-macos-desktop
           path: dist-macos/*
+          retention-days: 3
 
   build-harmonyos:
     needs: prepare
@@ -350,6 +355,7 @@ jobs:
         with:
           name: release-harmonyos
           path: dist-harmonyos/*
+          retention-days: 3
 
   publish-release:
     needs:
