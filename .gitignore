@@ -25,3 +25,5 @@ app/ohos/hvigor/
 **/key.properties
 **/*.jks
 **/*.keystore
+
+sign

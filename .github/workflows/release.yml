@@ -1,4 +1,4 @@
-name: Release All Platforms (Server & Clients except iOS)
+name: Release Build
 
 on:
   push:
