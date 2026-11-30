@@ -30,6 +30,13 @@
           {{ mfaTicket ? '验证并登录' : '登录' }}
         </n-button>
       </n-form>
+
+      <div class="pt-3 border-t flex items-center justify-between text-xs" style="border-color: var(--border-subtle); color: var(--text-secondary)">
+        <span>需要桌面或移动端客户端？</span>
+        <n-button text type="primary" size="small" @click="router.push('/downloads')">
+          下载各平台最新版本
+        </n-button>
+      </div>
     </div>
   </div>
 </template>

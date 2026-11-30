@@ -70,6 +70,8 @@ func (a *App) Router() http.Handler {
 		r.Post("/auth/refresh", a.handleRefresh)
 		r.Post("/auth/logout", a.handleLogout)
 		r.Post("/probe/report", a.handleProbeReport)
+		r.Get("/releases/config", a.handleGetReleaseConfig)
+		r.Get("/releases/latest", a.handleGetLatestRelease)
 
 		// Authenticated endpoints
 		r.Group(func(r chi.Router) {
@@ -175,6 +177,8 @@ func (a *App) Router() http.Handler {
 				r.Get("/mcp-tokens", a.handleListMCPTokens)
 				r.Post("/mcp-tokens", a.handleCreateMCPToken)
 				r.Delete("/mcp-tokens/{id}", a.handleDeleteMCPToken)
+
+				r.Put("/releases/config", a.handleUpdateReleaseConfig)
 			})
 		})
 	})

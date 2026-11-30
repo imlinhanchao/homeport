@@ -27,7 +27,7 @@ import AppShell from '@/components/AppShell.vue'
 const store = useAppStore()
 const route = useRoute()
 
-const isPublicRoute = computed(() => Boolean(route.meta?.public))
+const isPublicRoute = computed(() => Boolean(route.meta?.public) || (Boolean(route.meta?.optionalAuth) && !store.user))
 
 const themeOverrides = computed<GlobalThemeOverrides>(() => ({
   common: {

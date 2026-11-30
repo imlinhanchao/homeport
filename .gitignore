@@ -1,0 +1,27 @@
+# Build & runtime outputs
+web/node_modules/
+web/dist/
+server/bin/
+server/data/
+server/webdist/dist/*
+!server/webdist/dist/.gitkeep
+
+# Flutter & platform caches
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/ohos/entry/build/
+app/ohos/.hvigor/
+app/ohos/oh_modules/
+app/ohos/hvigor/
+*.log
+*.apk
+*.hap
+*.ipa
+.DS_Store
+
+# Signing keys & properties
+**/key.properties
+**/*.jks
+**/*.keystore

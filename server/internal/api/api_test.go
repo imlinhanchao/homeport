@@ -168,3 +168,79 @@ func TestEndToEndSetupAuthCredentialServerMCP(t *testing.T) {
 		t.Fatalf("expected 200 ok:false for closed port draft test, got %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestReleaseConfigAndLatestProxy(t *testing.T) {
+	router, st := newTestRouter(t)
+	defer st.Close()
+
+	// Setup admin user so we can test PUT /releases/config
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/init", bytes.NewBufferString(`{"username":"admin","password":"Password123!"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("setup/init failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var setupData map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &setupData)
+	token, _ := setupData["access_token"].(string)
+
+	// Default config should return imlinhanchao/svr
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/releases/config", nil))
+	if rec.Code != 200 {
+		t.Fatalf("get release config failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var cfg map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &cfg)
+	if cfg["github_repo"] != "imlinhanchao/svr" {
+		t.Fatalf("expected default repo imlinhanchao/svr, got %q", cfg["github_repo"])
+	}
+
+	// Update config with full GitHub URL -> normalized owner/repo
+	rec = httptest.NewRecorder()
+	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/releases/config", bytes.NewBufferString(`{"github_repo":"https://github.com/custom-org/custom-svr.git"}`))
+	putReq.Header.Set("Authorization", "Bearer "+token)
+	putReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, putReq)
+	if rec.Code != 200 {
+		t.Fatalf("put release config failed: %d %s", rec.Code, rec.Body.String())
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &cfg)
+	if cfg["github_repo"] != "custom-org/custom-svr" {
+		t.Fatalf("expected normalized repo custom-org/custom-svr, got %q", cfg["github_repo"])
+	}
+
+	// Invalid repo format should be rejected
+	rec = httptest.NewRecorder()
+	badReq := httptest.NewRequest(http.MethodPut, "/api/v1/releases/config", bytes.NewBufferString(`{"github_repo":"not-a-repo"}`))
+	badReq.Header.Set("Authorization", "Bearer "+token)
+	badReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, badReq)
+	if rec.Code != 400 {
+		t.Fatalf("expected 400 for invalid repo, got %d", rec.Code)
+	}
+
+	// Proxy /releases/latest against mock GitHub API server
+	mockGH := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/custom-org/custom-svr/releases/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v1.2.3","name":"Server Master v1.2.3","assets":[{"name":"server-master-android-v1.2.3.apk","size":12345,"browser_download_url":"https://example.com/app.apk","download_count":3}]}`))
+	}))
+	defer mockGH.Close()
+	t.Setenv("SERVER_MASTER_GITHUB_API_URL", mockGH.URL)
+
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/releases/latest?refresh=1", nil))
+	if rec.Code != 200 {
+		t.Fatalf("releases/latest failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var rel map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &rel)
+	if rel["tag_name"] != "v1.2.3" {
+		t.Fatalf("expected tag_name v1.2.3, got %v", rel["tag_name"])
+	}
+}

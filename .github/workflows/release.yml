@@ -1,0 +1,362 @@
+name: Release All Platforms (Server & Clients except iOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0). Defaults to v1.0.<run_number> when empty.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}-${{ github.event.inputs.tag || github.run_number }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      app_version: ${{ steps.meta.outputs.app_version }}
+    steps:
+      - id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            if [ -z "$TAG" ]; then
+              TAG="v1.0.${{ github.run_number }}"
+            fi
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          APP_VER="$(echo "$TAG" | sed -E 's/^v//; s/[^0-9.].*$//')"
+          if [ -z "$APP_VER" ]; then
+            APP_VER="1.0.0"
+          fi
+          echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
+          echo "app_version=$APP_VER" >> "$GITHUB_OUTPUT"
+
+  build-server:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build Web Console
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile --config.strict-dep-builds=false
+          pnpm build
+
+      - name: Embed Web Console into Server
+        run: |
+          rm -rf server/webdist/dist/*
+          cp -r web/dist/* server/webdist/dist/
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Run Go Server Tests
+        working-directory: server
+        run: go test -v ./...
+
+      - name: Cross-compile Go Server Binaries
+        working-directory: server
+        env:
+          TAG: ${{ needs.prepare.outputs.tag_name }}
+        run: |
+          mkdir -p ../dist-server
+          build_unix() {
+            local os="$1"
+            local arch="$2"
+            local out_dir="/tmp/pkg-${os}-${arch}"
+            rm -rf "$out_dir" && mkdir -p "$out_dir"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -buildvcs=false -ldflags="-s -w" -o "$out_dir/server-master" ./cmd/server-master
+            tar -czf "../dist-server/server-master-server-${TAG}-${os}-${arch}.tar.gz" -C "$out_dir" server-master
+          }
+          build_unix linux amd64
+          build_unix linux arm64
+          build_unix darwin amd64
+          build_unix darwin arm64
+
+          mkdir -p /tmp/pkg-windows-amd64
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -ldflags="-s -w" -o /tmp/pkg-windows-amd64/server-master.exe ./cmd/server-master
+          (cd /tmp/pkg-windows-amd64 && zip -q "${GITHUB_WORKSPACE}/dist-server/server-master-server-${TAG}-windows-amd64.zip" server-master.exe)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-server
+          path: dist-server/*
+
+  build-android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure Android Signing Keystore from GitHub Secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, sys
+
+          b64 = os.environ.get("ANDROID_KEYSTORE_BASE64", "")
+          store_pwd = os.environ.get("ANDROID_KEYSTORE_PASSWORD", "")
+          key_alias = os.environ.get("ANDROID_KEY_ALIAS", "")
+          key_pwd = os.environ.get("ANDROID_KEY_PASSWORD", "") or store_pwd
+
+          missing = [k for k, v in [
+              ("ANDROID_KEYSTORE_BASE64", b64),
+              ("ANDROID_KEYSTORE_PASSWORD", store_pwd),
+              ("ANDROID_KEY_ALIAS", key_alias),
+          ] if not v.strip()]
+          if missing:
+              print(
+                  f"ERROR: Missing required Android signing GitHub Secrets: {', '.join(missing)}. "
+                  "Please configure them according to GITHUB_SECRETS_CONFIG.md.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          raw = base64.b64decode("".join(b64.split()))
+          with open("app/android/app/upload-keystore.jks", "wb") as f:
+              f.write(raw)
+
+          def escape_prop(val: str) -> str:
+              return val.replace("\\", "\\\\")
+
+          with open("app/android/key.properties", "w", encoding="utf-8") as f:
+              f.write(f"storePassword={escape_prop(store_pwd)}\n")
+              f.write(f"keyPassword={escape_prop(key_pwd)}\n")
+              f.write(f"keyAlias={escape_prop(key_alias)}\n")
+              f.write("storeFile=app/upload-keystore.jks\n")
+          print("Android release signing keystore configured successfully.")
+          PY
+
+      - name: Test & Build Android APK
+        working-directory: app
+        env:
+          TAG: ${{ needs.prepare.outputs.tag_name }}
+          APP_VER: ${{ needs.prepare.outputs.app_version }}
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build apk --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+          mkdir -p ../dist-android
+          cp build/app/outputs/flutter-apk/app-release.apk "../dist-android/server-master-android-${TAG}.apk"
+
+      - name: Clean Up Android Signing Files
+        if: always()
+        run: rm -f app/android/key.properties app/android/app/upload-keystore.jks
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist-android/*
+
+  build-linux-desktop:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux GTK Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Linux Desktop Client
+        working-directory: app
+        env:
+          TAG: ${{ needs.prepare.outputs.tag_name }}
+          APP_VER: ${{ needs.prepare.outputs.app_version }}
+        run: |
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+          mkdir -p ../dist-linux
+          tar -czf "../dist-linux/server-master-linux-x64-${TAG}.tar.gz" -C build/linux/x64/release/bundle .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-desktop
+          path: dist-linux/*
+
+  build-windows-desktop:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Windows Desktop Client
+        working-directory: app
+        shell: pwsh
+        env:
+          TAG: ${{ needs.prepare.outputs.tag_name }}
+          APP_VER: ${{ needs.prepare.outputs.app_version }}
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release --build-name="$env:APP_VER" --build-number="${{ github.run_number }}"
+          New-Item -ItemType Directory -Force -Path "../dist-windows" | Out-Null
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "../dist-windows/server-master-windows-x64-$env:TAG.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-desktop
+          path: dist-windows/*
+
+  build-macos-desktop:
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build macOS Desktop Client
+        working-directory: app
+        env:
+          TAG: ${{ needs.prepare.outputs.tag_name }}
+          APP_VER: ${{ needs.prepare.outputs.app_version }}
+        run: |
+          flutter config --enable-macos-desktop
+          flutter pub get
+          flutter build macos --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+          mkdir -p ../dist-macos
+          APP_BUNDLE="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$APP_BUNDLE"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "../dist-macos/server-master-macos-${TAG}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-desktop
+          path: dist-macos/*
+
+  build-harmonyos:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download HarmonyOS Command Line Tools SDK
+        run: |
+          mkdir -p "${{ runner.temp }}/harmonyos" && cd "${{ runner.temp }}/harmonyos"
+          curl -fL --retry 3 -O https://github.com/ErBWs/ohos-sdk/releases/download/26.0.0.821/ohos-sdk-linux-amd64.tar.gz.aa
+          curl -fL --retry 3 -O https://github.com/ErBWs/ohos-sdk/releases/download/26.0.0.821/ohos-sdk-linux-amd64.tar.gz.ab
+          cat ohos-sdk-linux-amd64.tar.gz.aa ohos-sdk-linux-amd64.tar.gz.ab > ohos-sdk-linux-amd64.tar.gz
+          tar -xzf ohos-sdk-linux-amd64.tar.gz
+          rm -f ohos-sdk-linux-amd64.tar.gz*
+
+      - name: Setup OpenHarmony Flutter SDK
+        run: |
+          git clone --depth=1 -b oh-3.41.9-release https://gitcode.com/openharmony-tpc/flutter_flutter.git "${{ runner.temp }}/harmonyos/flutter_flutter"
+
+      - name: Build HarmonyOS NEXT HAP (Unsigned)
+        working-directory: app
+        env:
+          TAG: ${{ needs.prepare.outputs.tag_name }}
+          APP_VER: ${{ needs.prepare.outputs.app_version }}
+          HARMONYOS_CLT: ${{ runner.temp }}/harmonyos/command-line-tools
+          DEVECO_CLI_CLT_PATH: ${{ runner.temp }}/harmonyos/command-line-tools
+          DEVECO_SDK_HOME: ${{ runner.temp }}/harmonyos/command-line-tools/sdk
+          DEVECO_NODE_HOME: ${{ runner.temp }}/harmonyos/command-line-tools/tool/node
+        run: |
+          export PATH="${{ runner.temp }}/harmonyos/flutter_flutter/bin:${HARMONYOS_CLT}/bin:${HARMONYOS_CLT}/tool/node/bin:${HARMONYOS_CLT}/sdk/default/openharmony/toolchains:$PATH"
+          flutter pub get
+          flutter build hap --release --no-codesign --build-name="${APP_VER}" --build-number="${{ github.run_number }}" || true
+          HAP_FILE="$(find ohos -name '*.hap' -type f | head -n 1)"
+          if [ -z "$HAP_FILE" ]; then
+            echo "Release unsigned HAP not produced, falling back to debug HAP..."
+            flutter build hap --debug --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+            HAP_FILE="$(find ohos -name '*.hap' -type f | head -n 1)"
+          fi
+          test -n "$HAP_FILE"
+          mkdir -p ../dist-harmonyos
+          cp "$HAP_FILE" "../dist-harmonyos/server-master-harmonyos-unsigned-${TAG}.hap"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-harmonyos
+          path: dist-harmonyos/*
+
+  publish-release:
+    needs:
+      - prepare
+      - build-server
+      - build-android
+      - build-linux-desktop
+      - build-windows-desktop
+      - build-macos-desktop
+      - build-harmonyos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256 Checksums
+        working-directory: release-assets
+        run: |
+          ls -lh
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag_name }}
+          name: Server Master ${{ needs.prepare.outputs.tag_name }}
+          generate_release_notes: true
+          files: release-assets/*

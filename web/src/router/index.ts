@@ -7,6 +7,7 @@ const router = createRouter({
   routes: [
     { path: '/setup', name: 'setup', component: () => import('@/views/SetupView.vue'), meta: { public: true } },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+    { path: '/downloads', name: 'downloads', component: () => import('@/views/DownloadsView.vue'), meta: { optionalAuth: true } },
     { path: '/', redirect: '/dashboard' },
     { path: '/dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue') },
     { path: '/servers/:id', name: 'server-detail', component: () => import('@/views/ServerDetailView.vue') },
@@ -30,6 +31,16 @@ router.beforeEach(async (to) => {
     }
   }
   if (to.meta.public) return true
+  if (to.meta.optionalAuth) {
+    if (getAccessToken() && !store.user) {
+      const u = await store.loadMe()
+      if (u) {
+        await Promise.all([store.refreshFleet(), store.refreshAlerts()])
+        store.connectEventsWS()
+      }
+    }
+    return true
+  }
   if (!getAccessToken()) return '/login'
   if (!store.user) {
     const u = await store.loadMe()

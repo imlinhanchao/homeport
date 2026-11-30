@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import '../../core/state/app_state.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -15,11 +16,70 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   List<Map<String, dynamic>> _providers = [];
   List<Map<String, dynamic>> _mcpTokens = [];
   List<Map<String, dynamic>> _auditLogs = [];
+  String _githubRepo = 'imlinhanchao/svr';
+  Map<String, dynamic>? _latestRelease;
+  bool _loadingRelease = false;
+  String? _releaseNote;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadRelease();
+  }
+
+  Future<void> _loadRelease({bool forceRefresh = false}) async {
+    if (mounted) {
+      setState(() {
+        _loadingRelease = true;
+        _releaseNote = null;
+      });
+    }
+    final api = ref.read(appProvider.notifier).api;
+    try {
+      try {
+        final cfg = await api.request('GET', '/api/v1/releases/config') as Map<String, dynamic>;
+        final r = cfg['github_repo'] as String?;
+        if (r != null && r.isNotEmpty) {
+          _githubRepo = r;
+        }
+      } catch (_) {}
+
+      Map<String, dynamic>? rel;
+      try {
+        final resp = await http
+            .get(
+              Uri.parse('https://api.github.com/repos/$_githubRepo/releases/latest'),
+              headers: const {'Accept': 'application/vnd.github+json'},
+            )
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode == 200) {
+          rel = jsonDecode(resp.body) as Map<String, dynamic>;
+        } else if (resp.statusCode == 404) {
+          _releaseNote = '仓库 $_githubRepo 尚未发布 Release';
+        }
+      } catch (_) {}
+
+      if (rel == null && _releaseNote == null) {
+        final suffix = forceRefresh ? '?refresh=1' : '';
+        try {
+          rel = await api.request('GET', '/api/v1/releases/latest$suffix') as Map<String, dynamic>;
+        } catch (e) {
+          _releaseNote = '暂未获取到最新 Release ($e)';
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _latestRelease = rel;
+          _loadingRelease = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadingRelease = false);
+      }
+    }
   }
 
   Future<void> _load() async {
@@ -257,6 +317,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             trailing: FilledButton.tonal(
               onPressed: () => ref.read(appProvider.notifier).logout(),
               child: const Text('切换/登出'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('版本检查与客户端下载 (GitHub Release)', style: TextStyle(fontWeight: FontWeight.w600)),
+                    IconButton(
+                      icon: _loadingRelease
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.refresh, size: 18),
+                      tooltip: '刷新最新版本',
+                      onPressed: _loadingRelease ? null : () => _loadRelease(forceRefresh: true),
+                    ),
+                  ],
+                ),
+                Text('仓库: $_githubRepo · Web 端下载页: ${app.config.serverUrl}/downloads',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 6),
+                if (_releaseNote != null)
+                  Text(_releaseNote!, style: const TextStyle(fontSize: 12))
+                else if (_latestRelease != null) ...[
+                  Text('最新版本: ${_latestRelease!['tag_name'] ?? '-'}',
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 4),
+                  for (final raw in ((_latestRelease!['assets'] as List?) ?? const []))
+                    if (raw is Map<String, dynamic>)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(raw['name'] as String? ?? '', style: const TextStyle(fontSize: 12)),
+                        subtitle: Text('${(((raw['size'] as num?) ?? 0) / (1024 * 1024)).toStringAsFixed(1)} MB',
+                            style: const TextStyle(fontSize: 11)),
+                        trailing: TextButton(
+                          onPressed: () {
+                            final url = raw['browser_download_url'] as String? ?? '';
+                            if (url.isNotEmpty) {
+                              Clipboard.setData(ClipboardData(text: url));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('已复制下载链接: ${raw['name']}')),
+                              );
+                            }
+                          },
+                          child: const Text('复制链接'),
+                        ),
+                      ),
+                ] else if (!_loadingRelease)
+                  const Text('暂无可展示的 Release 资源', style: TextStyle(fontSize: 12)),
+              ],
             ),
           ),
         ),

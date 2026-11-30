@@ -121,7 +121,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NBadge, NButton, NDropdown, NPopover, useMessage } from 'naive-ui'
 import {
-  Activity, Bell, BellRing, Bot, KeyRound, Moon, PanelLeftClose, PanelLeftOpen,
+  Activity, Bell, BellRing, Bot, Download, KeyRound, Moon, PanelLeftClose, PanelLeftOpen,
   Server, Settings, ShieldAlert, Sun, TerminalSquare
 } from 'lucide-vue-next'
 import { useAppStore } from '@/stores/app'
@@ -139,6 +139,7 @@ const navItems = computed(() => [
   { path: '/servers', label: '服务器管理', icon: Server },
   { path: '/credentials', label: '凭证库', icon: KeyRound },
   { path: '/alerts', label: '告警中心', icon: ShieldAlert, badge: store.activeAlerts.length },
+  { path: '/downloads', label: '客户端下载', icon: Download },
   { path: '/settings', label: '系统与 MCP', icon: Settings }
 ])
 

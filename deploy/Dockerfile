@@ -8,7 +8,7 @@ COPY web/ ./
 RUN pnpm build
 
 # Stage 2: Build static Go single binary with embedded webdist
-FROM golang:1.25-alpine AS go-builder
+FROM golang:1.27-alpine AS go-builder
 WORKDIR /src/server
 COPY server/go.mod server/go.sum ./
 RUN go mod download

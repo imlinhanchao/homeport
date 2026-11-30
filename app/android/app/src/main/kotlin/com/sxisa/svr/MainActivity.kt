@@ -1,4 +1,4 @@
-package com.servermaster.server_master_app
+package com.sxisa.svr
 
 import io.flutter.embedding.android.FlutterActivity
 
