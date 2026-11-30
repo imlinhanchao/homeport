@@ -18,6 +18,19 @@ concurrency:
   group: release-${{ github.ref }}-${{ github.event.inputs.tag || github.run_number }}
   cancel-in-progress: false
 
+env:
+  # Pin the Flutter SDK for the app builds to the version used for local
+  # development (fvm default). A floating `channel: stable` drifted to 3.50.1,
+  # where `package:flutter/material.dart` is deprecated in favour of
+  # `package:material_ui/material_ui.dart` (which requires Flutter >= 3.47 and
+  # cannot be resolved by the HarmonyOS fork at oh-3.41.9). Bump this together
+  # with the local fvm SDK and app/pubspec.lock.
+  FLUTTER_VERSION: '3.38.9'
+  # OpenHarmony Flutter fork used for the HarmonyOS build: branch
+  # `oh-<version>-release` of gitcode.com/openharmony-tpc/flutter_flutter.
+  # Keep in sync with the OHOS SDK used for local hap builds.
+  HARMONYOS_FLUTTER_VERSION: '3.41.9'
+
 jobs:
   prepare:
     runs-on: ubuntu-latest
@@ -67,6 +80,7 @@ jobs:
       - name: Embed Web Console into Server
         run: |
           rm -rf server/webdist/dist/*
+          mkdir -p server/webdist/dist/
           cp -r web/dist/* server/webdist/dist/
 
       - uses: actions/setup-go@v5
@@ -119,7 +133,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Configure Android Signing Keystore from GitHub Secrets
@@ -200,7 +214,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Build Linux Desktop Client
@@ -228,7 +242,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Build Windows Desktop Client
@@ -257,7 +271,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Build macOS Desktop Client
@@ -301,7 +315,13 @@ jobs:
 
       - name: Setup OpenHarmony Flutter SDK
         run: |
-          git clone --depth=1 -b oh-3.41.9-release https://gitcode.com/openharmony-tpc/flutter_flutter.git "${{ runner.temp }}/harmonyos/flutter_flutter"
+          git clone --depth=1 -b "oh-${HARMONYOS_FLUTTER_VERSION}-release" https://gitcode.com/openharmony-tpc/flutter_flutter.git "${{ runner.temp }}/harmonyos/flutter_flutter"
+          # A --depth=1 clone carries no git tags, so the SDK resolves its
+          # version to `0.0.0-unknown` and `flutter pub get` rejects every
+          # `environment: flutter:` constraint (e.g. xterm requires >=3.19.0).
+          # Tag the checkout at HEAD like the local dev SDK so the tool reports
+          # a real version.
+          git -C "${{ runner.temp }}/harmonyos/flutter_flutter" tag -f "${HARMONYOS_FLUTTER_VERSION}"
 
       - name: Build HarmonyOS NEXT HAP (Unsigned)
         working-directory: app
