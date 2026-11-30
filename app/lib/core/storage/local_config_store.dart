@@ -1,0 +1,113 @@
+import 'dart:convert';
+import 'dart:io';
+
+class AppLocalConfig {
+  final String serverUrl;
+  final List<String> savedServerUrls;
+  final String accessToken;
+  final String refreshToken;
+  final bool darkMode;
+
+  const AppLocalConfig({
+    this.serverUrl = 'http://127.0.0.1:8080',
+    this.savedServerUrls = const ['http://127.0.0.1:8080'],
+    this.accessToken = '',
+    this.refreshToken = '',
+    this.darkMode = true,
+  });
+
+  AppLocalConfig copyWith({
+    String? serverUrl,
+    List<String>? savedServerUrls,
+    String? accessToken,
+    String? refreshToken,
+    bool? darkMode,
+  }) {
+    return AppLocalConfig(
+      serverUrl: serverUrl ?? this.serverUrl,
+      savedServerUrls: savedServerUrls ?? this.savedServerUrls,
+      accessToken: accessToken ?? this.accessToken,
+      refreshToken: refreshToken ?? this.refreshToken,
+      darkMode: darkMode ?? this.darkMode,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'server_url': serverUrl,
+        'saved_server_urls': savedServerUrls,
+        'access_token': accessToken,
+        'refresh_token': refreshToken,
+        'dark_mode': darkMode,
+      };
+
+  factory AppLocalConfig.fromJson(Map<String, dynamic> json) {
+    final saved = (json['saved_server_urls'] as List?)?.cast<String>() ??
+        const ['http://127.0.0.1:8080'];
+    return AppLocalConfig(
+      serverUrl: (json['server_url'] as String?) ?? 'http://127.0.0.1:8080',
+      savedServerUrls: saved.isEmpty ? const ['http://127.0.0.1:8080'] : saved,
+      accessToken: (json['access_token'] as String?) ?? '',
+      refreshToken: (json['refresh_token'] as String?) ?? '',
+      darkMode: (json['dark_mode'] as bool?) ?? true,
+    );
+  }
+}
+
+/// Pure-Dart cross-platform config persistence (supports HarmonyOS NEXT, Linux, macOS, Windows, Android, iOS).
+class LocalConfigStore {
+  static File? _cachedFile;
+
+  static Future<File> _resolveFile() async {
+    if (_cachedFile != null) return _cachedFile!;
+
+    // 1. HarmonyOS NEXT Stage sandbox files directory
+    final ohosDir = Directory('/data/storage/el2/base/files');
+    if (await ohosDir.exists()) {
+      _cachedFile = File('${ohosDir.path}/server_master_config.json');
+      return _cachedFile!;
+    }
+
+    // 2. Desktop XDG / HOME / APPDATA
+    final home = Platform.environment['HOME'];
+    final appData = Platform.environment['APPDATA'];
+    if (Platform.isWindows && appData != null && appData.isNotEmpty) {
+      final dir = Directory('$appData\\server_master');
+      await dir.create(recursive: true);
+      _cachedFile = File('${dir.path}\\config.json');
+      return _cachedFile!;
+    }
+    if (home != null && home.isNotEmpty) {
+      final dir = Directory('$home/.config/server_master');
+      await dir.create(recursive: true);
+      _cachedFile = File('${dir.path}/config.json');
+      return _cachedFile!;
+    }
+
+    // 3. Fallback system temp
+    final tmpDir = Directory('${Directory.systemTemp.path}/server_master');
+    await tmpDir.create(recursive: true);
+    _cachedFile = File('${tmpDir.path}/config.json');
+    return _cachedFile!;
+  }
+
+  static Future<AppLocalConfig> load() async {
+    try {
+      final f = await _resolveFile();
+      if (!await f.exists()) return const AppLocalConfig();
+      final text = await f.readAsString();
+      if (text.trim().isEmpty) return const AppLocalConfig();
+      return AppLocalConfig.fromJson(jsonDecode(text) as Map<String, dynamic>);
+    } catch (_) {
+      return const AppLocalConfig();
+    }
+  }
+
+  static Future<void> save(AppLocalConfig cfg) async {
+    try {
+      final f = await _resolveFile();
+      await f.writeAsString(jsonEncode(cfg.toJson()));
+    } catch (_) {
+      // Ignore read-only test sandbox errors
+    }
+  }
+}
