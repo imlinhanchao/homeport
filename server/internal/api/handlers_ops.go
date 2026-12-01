@@ -243,13 +243,13 @@ func (a *App) handleTestNotificationChannel(w http.ResponseWriter, r *http.Reque
 	sampleEvent := store.AlertEvent{
 		ID:         "test-event",
 		RuleName:   "Test Webhook Verification",
-		ServerName: "server-master",
+		ServerName: "homeport",
 		Severity:   "info",
 		Metric:     "cpu_pct",
 		Value:      42.5,
 		Threshold:  80,
 		Status:     "firing",
-		Message:    "This is a test webhook delivery from Server Master.",
+		Message:    "This is a test webhook delivery from Homeport.",
 		FiredAt:    time.Now().Unix(),
 	}
 	if err := a.Notifier.SendWebhook(r.Context(), cfg, sampleEvent); err != nil {

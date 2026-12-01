@@ -11,11 +11,14 @@
 
     <div class="surface-card w-full max-w-md p-7 space-y-6">
       <div class="flex items-center gap-3.5">
-        <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent)">
-          <Server class="w-5 h-5" />
+        <div
+          class="w-11 h-11 rounded-xl flex items-center justify-center p-2 shrink-0"
+          style="background: #0A1B2A"
+        >
+          <img src="/homeport-mark-dark.svg" alt="Homeport" class="w-full h-full object-contain" />
         </div>
         <div>
-          <h1 class="text-xl font-semibold">初始化 Server Master</h1>
+          <h1 class="text-xl font-semibold">初始化 Homeport</h1>
           <p class="text-sm mt-0.5" style="color: var(--text-secondary)">创建首个超级管理员账号以启用自托管控制台</p>
         </div>
       </div>
@@ -40,7 +43,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
-import { Moon, Server, Sun } from 'lucide-vue-next'
+import { Moon, Sun } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 

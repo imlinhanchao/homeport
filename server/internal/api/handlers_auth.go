@@ -245,7 +245,7 @@ func (a *App) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"secret":      secret,
-		"otpauth_uri": auth.BuildOTPAuthURI("ServerMaster", u.Username, secret),
+		"otpauth_uri": auth.BuildOTPAuthURI("Homeport", u.Username, secret),
 	})
 }
 

@@ -181,7 +181,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             if (j['type'] == 'session') {
               setState(() => tab.sessionId = j['session_id'] as String?);
               if (j['resumed'] == true) {
-                tab.terminal.write('\r\n\x1b[36m[Server Master] 已恢复断线驻留会话\x1b[0m\r\n');
+                tab.terminal.write('\r\n\x1b[36m[Homeport] 已恢复断线驻留会话\x1b[0m\r\n');
               }
             } else if (j['type'] == 'error') {
               tab.terminal.write('\r\n\x1b[31m[SSH Error] ${j['message']}\x1b[0m\r\n');

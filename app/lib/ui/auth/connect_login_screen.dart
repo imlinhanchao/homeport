@@ -134,21 +134,16 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: c.accentSoft,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(Icons.dns_rounded, color: c.accent),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset('assets/logo.png', width: 44, height: 44, fit: BoxFit.cover),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Server Master', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                    Text('Homeport', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.textPrimary)),
                                     Text('统一自托管运维控制中心', style: TextStyle(fontSize: 13, color: c.textSecondary)),
                                   ],
                                 ),

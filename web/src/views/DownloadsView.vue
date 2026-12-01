@@ -3,11 +3,14 @@
     <!-- Top bar when opened publicly (without login) -->
     <div v-if="!isEmbedded" class="ops-page-header">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent)">
-          <Download class="w-5 h-5" />
+        <div
+          class="w-10 h-10 rounded-xl flex items-center justify-center p-2 shrink-0"
+          style="background: #0A1B2A"
+        >
+          <img src="/homeport-mark-dark.svg" alt="Homeport" class="w-full h-full object-contain" />
         </div>
         <div>
-          <div class="ops-page-title">Server Master 客户端与服务端下载</div>
+          <div class="ops-page-title">Homeport 客户端与服务端下载</div>
           <div class="ops-page-subtitle">通过 GitHub Releases API 实时获取最新版本</div>
         </div>
       </div>
@@ -126,7 +129,7 @@ git push origin v1.0.0</pre>
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-semibold">客户端安装包（全平台，不含 iOS）</h3>
-            <p class="text-sm mt-0.5" style="color: var(--text-secondary)">连接任意 Server Master 服务端即可使用监控、SSH 终端、SFTP、AI Agent 与 MCP</p>
+            <p class="text-sm mt-0.5" style="color: var(--text-secondary)">连接任意 Homeport 服务端即可使用监控、SSH 终端、SFTP、AI Agent 与 MCP</p>
           </div>
           <span class="ops-badge ops-badge-neutral mono">{{ clientAssets.length }} 个文件</span>
         </div>
@@ -301,7 +304,7 @@ const savingRepo = ref(false)
 
 function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
   const n = asset.name.toLowerCase()
-  if (n.includes('server-master-server-') || n.includes('-server-')) {
+  if (n.includes('homeport-server-') || n.includes('server-master-server-') || n.includes('-server-')) {
     let label = 'Server 服务端'
     let badge = 'Binary'
     if (n.includes('linux-amd64')) {
@@ -339,7 +342,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       platformLabel: 'Android 客户端',
       badge: 'APK',
       badgeClass: 'ops-badge-ok',
-      hint: 'Android 8.0+ 通用签名安装包 (com.sxisa.svr)',
+      hint: 'Android 8.0+ 通用签名安装包 (org.hancel.homeport)',
       icon: Smartphone,
       asset
     }
@@ -363,7 +366,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       platformLabel: 'Windows 桌面端',
       badge: 'Win x64',
       badgeClass: 'ops-badge-info',
-      hint: '解压后运行 server_master_app.exe',
+      hint: '解压后运行 homeport.exe',
       icon: Monitor,
       asset
     }

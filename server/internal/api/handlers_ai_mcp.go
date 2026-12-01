@@ -462,7 +462,7 @@ func (a *App) handleCreateMCPToken(w http.ResponseWriter, r *http.Request) {
 		"plain_token": plainToken,
 		"http_config": map[string]any{
 			"mcpServers": map[string]any{
-				"server-master": map[string]any{
+				"homeport": map[string]any{
 					"type": "streamable-http",
 					"url":  baseURL + "/mcp",
 					"headers": map[string]string{
@@ -473,7 +473,7 @@ func (a *App) handleCreateMCPToken(w http.ResponseWriter, r *http.Request) {
 		},
 		"stdio_config": map[string]any{
 			"mcpServers": map[string]any{
-				"server-master": map[string]any{
+				"homeport": map[string]any{
 					"command": "server-master",
 					"args":    []string{"mcp-stdio", "--url", baseURL, "--token", plainToken},
 				},

@@ -426,7 +426,7 @@ func (s *Store) EnsureDefaultLocalServer() error {
 		Tags:            []string{"local"},
 		PollIntervalSec: 15,
 		Status:          "unknown",
-		Notes:           "Server Master 后端所在宿主机（本机直管，免 SSH 凭证）",
+		Notes:           "Homeport 后端所在宿主机（本机直管，免 SSH 凭证）",
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}

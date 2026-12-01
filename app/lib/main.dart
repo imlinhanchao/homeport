@@ -17,7 +17,7 @@ class ServerMasterApp extends ConsumerWidget {
     final app = ref.watch(appProvider);
 
     return MaterialApp(
-      title: 'Server Master',
+      title: 'Homeport',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

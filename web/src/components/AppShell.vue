@@ -8,13 +8,13 @@
     >
       <div class="h-14 flex items-center gap-3 px-4 border-b" style="border-color: var(--border-subtle)">
         <div
-          class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-          style="background: var(--accent-soft); color: var(--accent)"
+          class="w-8 h-8 rounded-lg flex items-center justify-center p-1.5 shrink-0"
+          style="background: #0A1B2A"
         >
-          <Server class="w-4 h-4" />
+          <img src="/homeport-mark-dark.svg" alt="Homeport" class="w-full h-full object-contain" />
         </div>
         <div v-if="!collapsed" class="min-w-0">
-          <div class="text-sm font-semibold tracking-tight truncate">Server Master</div>
+          <div class="text-sm font-semibold tracking-tight truncate">Homeport</div>
           <div class="text-xs mono truncate" style="color: var(--text-muted)">Ops &amp; MCP Control</div>
         </div>
       </div>
@@ -84,7 +84,7 @@
 
     <!-- Mobile Navigation Drawer -->
     <n-drawer v-model:show="mobileDrawer" placement="left" :width="264">
-      <n-drawer-content title="Server Master" closable>
+      <n-drawer-content title="Homeport" closable>
         <nav class="space-y-5" aria-label="移动端主导航">
           <div v-for="group in navGroups" :key="group.title" class="space-y-1">
             <div class="px-2 pb-1 text-xs font-medium uppercase" style="color: var(--text-muted)">
@@ -281,7 +281,7 @@ const navGroups = computed<Array<{ title: string; items: NavItem[] }>>(() => [
 
 const currentMeta = computed(() => {
   const all = navGroups.value.flatMap((g) => g.items)
-  return all.find((i) => route.path.startsWith(i.path)) || { path: '/dashboard', label: 'Server Master', icon: Server }
+  return all.find((i) => route.path.startsWith(i.path)) || { path: '/dashboard', label: 'Homeport', icon: Server }
 })
 
 function isActive(p: string) {

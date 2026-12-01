@@ -203,7 +203,7 @@ export const useAppStore = defineStore('app', {
               this.alerts.unshift(evItem)
             }
             if (evItem.status === 'firing' && 'Notification' in window && Notification.permission === 'granted') {
-              new Notification(`Server Master 告警 [${evItem.severity.toUpperCase()}]`, {
+              new Notification(`Homeport 告警 [${evItem.severity.toUpperCase()}]`, {
                 body: evItem.message
               })
             }

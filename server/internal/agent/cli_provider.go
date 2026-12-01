@@ -164,7 +164,7 @@ func buildCLIPrompt(messages []ChatMsg, tools []ToolSpec) string {
 
 	if len(tools) > 0 {
 		sb.WriteString("[REMOTE SERVER TOOLS]\n")
-		sb.WriteString("Do NOT execute commands on your local workspace. Use Server Master's remote tools by emitting XML tags in the exact format:\n")
+		sb.WriteString("Do NOT execute commands on your local workspace. Use Homeport's remote tools by emitting XML tags in the exact format:\n")
 		sb.WriteString(`<tool_call>{"name":"TOOL_NAME","arguments":{"key":"value"}}</tool_call>` + "\n")
 		sb.WriteString("Wait for `<tool_result>` after emitting `<tool_call>` tags. Available tools:\n")
 		for _, t := range tools {

@@ -19,7 +19,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Server Master'), findsOneWidget);
+    expect(find.text('Homeport'), findsOneWidget);
     expect(find.text('登录控制台'), findsOneWidget);
   });
 

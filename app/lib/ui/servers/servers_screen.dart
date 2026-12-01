@@ -188,7 +188,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                   ] else ...[
                     TextField(controller: intervalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '监控采样间隔(秒)')),
                     const SizedBox(height: 8),
-                    Text('将直接管理 Server Master 后端所在宿主机，免 SSH 凭证。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                    Text('将直接管理 Homeport 后端所在宿主机，免 SSH 凭证。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
                   ],
                   if (testMsg.isNotEmpty) ...[
                     const SizedBox(height: 12),

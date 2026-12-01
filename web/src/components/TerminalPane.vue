@@ -196,7 +196,7 @@ function connectWS() {
         sessionId.value = msg.session_id
         emit('session-ready', msg.session_id)
         if (msg.resumed) {
-          term?.write('\r\n\x1b[36m[Server Master] 已恢复断线驻留会话\x1b[0m\r\n')
+          term?.write('\r\n\x1b[36m[Homeport] 已恢复断线驻留会话\x1b[0m\r\n')
         }
       } else if (msg.type === 'error') {
         term?.write(`\r\n\x1b[31m[SSH Error] ${msg.message}\x1b[0m\r\n`)

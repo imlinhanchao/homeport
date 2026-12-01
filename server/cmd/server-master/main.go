@@ -40,7 +40,7 @@ func main() {
 
 func runMCPStdio(args []string) {
 	fs := flag.NewFlagSet("mcp-stdio", flag.ExitOnError)
-	serverURL := fs.String("url", "http://127.0.0.1:8080", "Server Master base URL")
+	serverURL := fs.String("url", "http://127.0.0.1:8080", "Homeport base URL")
 	token := fs.String("token", os.Getenv("SERVER_MASTER_MCP_TOKEN"), "MCP Bearer Token")
 	_ = fs.Parse(args)
 
@@ -122,14 +122,14 @@ func runServe(args []string) {
 	}
 
 	go func() {
-		log.Printf("Server Master listening on %s (data dir: %s)", cfg.ListenAddr, cfg.DataDir)
+		log.Printf("Homeport listening on %s (data dir: %s)", cfg.ListenAddr, cfg.DataDir)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("http server error: %v", err)
 		}
 	}()
 
 	<-ctx.Done()
-	fmt.Println("\nShutting down Server Master...")
+	fmt.Println("\nShutting down Homeport...")
 	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutCtx)

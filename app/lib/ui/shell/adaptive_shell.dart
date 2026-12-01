@@ -91,16 +91,14 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
             title: Row(
               children: [
                 if (!desktop) ...[
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(8)),
-                    child: Icon(Icons.dns_rounded, size: 17, color: c.accent),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset('assets/logo.png', width: 30, height: 30, fit: BoxFit.cover),
                   ),
                   const SizedBox(width: 10),
                 ],
                 Text(
-                  desktop ? currentNav.fullTitle : 'Server Master',
+                  desktop ? currentNav.fullTitle : 'Homeport',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary),
                 ),
                 const SizedBox(width: 10),
@@ -216,18 +214,16 @@ class _DesktopSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(Icons.dns_rounded, size: 18, color: c.accent),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset('assets/logo.png', width: 34, height: 34, fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Server Master', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      Text('Homeport', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
                       Text('Ops & MCP Control', style: TextStyle(fontSize: 11, color: c.textMuted)),
                     ],
                   ),

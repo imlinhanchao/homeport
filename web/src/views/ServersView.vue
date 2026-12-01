@@ -108,7 +108,7 @@
         </template>
 
         <div v-else class="p-2.5 rounded-lg text-xs border" style="border-color: var(--accent-border); background: var(--accent-soft); color: var(--text-primary)">
-          将直接通过本机 Shell / PTY / 原生文件接口管理运行 Server Master 的宿主机，无需开放 SSH 服务或配置凭证。
+          将直接通过本机 Shell / PTY / 原生文件接口管理运行 Homeport 的宿主机，无需开放 SSH 服务或配置凭证。
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

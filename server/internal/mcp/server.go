@@ -238,7 +238,7 @@ func (s *Server) HandleJSONRPC(r *http.Request, tok *store.MCPToken, raw []byte)
 					"tools": map[string]any{"listChanged": false},
 				},
 				"serverInfo": map[string]any{
-					"name":    "server-master-mcp",
+					"name":    "homeport-mcp",
 					"version": "1.0.0",
 				},
 			},

@@ -65,7 +65,7 @@ func (n *Notifier) Dispatch(ctx context.Context, ev store.AlertEvent, channelIDs
 // SendWebhook posts a structured JSON payload to a webhook URL, optionally signing with X-ServerMaster-Signature.
 func (n *Notifier) SendWebhook(ctx context.Context, cfg store.WebhookConfig, payload any) error {
 	body, err := json.Marshal(map[string]any{
-		"source":    "server-master",
+		"source":    "homeport",
 		"timestamp": time.Now().Unix(),
 		"event":     payload,
 	})
@@ -77,7 +77,7 @@ func (n *Notifier) SendWebhook(ctx context.Context, cfg store.WebhookConfig, pay
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "ServerMaster-Alert/1.0")
+	req.Header.Set("User-Agent", "Homeport-Alert/1.0")
 	for k, v := range cfg.Headers {
 		if k != "" {
 			req.Header.Set(k, v)
