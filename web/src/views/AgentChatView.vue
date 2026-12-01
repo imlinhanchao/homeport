@@ -1,28 +1,90 @@
 <template>
-  <div class="flex h-[calc(100vh-5.5rem)] min-h-0 surface-card overflow-hidden">
-    <!-- Conversation Sidebar -->
-    <aside class="w-64 shrink-0 border-r flex flex-col" style="border-color: var(--border-subtle); background: var(--bg-elevated)">
-      <div class="p-3 border-b flex items-center justify-between" style="border-color: var(--border-subtle)">
-        <span class="text-xs font-semibold">运维对话历史</span>
-        <n-button size="tiny" type="primary" @click="createNew">新建对话</n-button>
+  <div class="flex h-[calc(100vh-6rem)] min-h-0 surface-card overflow-hidden">
+    <!-- Desktop Conversation Sidebar -->
+    <aside
+      class="hidden lg:flex w-64 shrink-0 border-r flex-col"
+      style="border-color: var(--border-subtle); background: var(--bg-elevated)"
+    >
+      <div class="p-3.5 border-b flex items-center justify-between" style="border-color: var(--border-subtle)">
+        <span class="text-sm font-semibold">运维对话历史</span>
+        <n-button size="small" type="primary" @click="createNew">
+          <template #icon><Plus class="w-3.5 h-3.5" /></template>
+          新对话
+        </n-button>
       </div>
-      <div class="flex-1 overflow-y-auto p-2 space-y-1">
+      <div class="flex-1 overflow-y-auto p-2.5 space-y-1">
         <div
           v-for="c in conversations"
           :key="c.id"
-          @click="selectConv(c.id)"
-          class="p-2 rounded text-xs cursor-pointer flex items-center justify-between gap-2"
-          :style="activeConvId === c.id ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { color: 'var(--text-secondary)' }"
+          class="rounded-lg flex items-center justify-between gap-1 border"
+          :style="
+            activeConvId === c.id
+              ? { background: 'var(--accent-soft)', borderColor: 'var(--accent-border)', color: 'var(--accent)' }
+              : { borderColor: 'transparent', color: 'var(--text-secondary)' }
+          "
         >
-          <span class="truncate">{{ c.title }}</span>
-          <button @click.stop="deleteConv(c.id)" class="opacity-50 hover:opacity-100">×</button>
+          <button type="button" @click="selectConv(c.id)" class="flex-1 min-w-0 px-2.5 py-2 text-sm text-left truncate cursor-pointer">
+            {{ c.title }}
+          </button>
+          <button
+            type="button"
+            @click.stop="deleteConv(c.id)"
+            class="p-1.5 mr-1 opacity-60 hover:opacity-100 cursor-pointer"
+            aria-label="删除对话"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </aside>
 
+    <!-- Mobile Conversation History Drawer -->
+    <n-drawer v-model:show="showHistoryDrawer" placement="left" :width="280">
+      <n-drawer-content title="运维对话历史" closable>
+        <div class="space-y-3">
+          <n-button type="primary" block size="small" @click="createNew">
+            <template #icon><Plus class="w-3.5 h-3.5" /></template>
+            新建对话
+          </n-button>
+          <div class="space-y-1">
+            <div
+              v-for="c in conversations"
+              :key="c.id"
+              class="rounded-lg flex items-center justify-between gap-1 border"
+              :style="
+                activeConvId === c.id
+                  ? { background: 'var(--accent-soft)', borderColor: 'var(--accent-border)', color: 'var(--accent)' }
+                  : { borderColor: 'transparent', color: 'var(--text-secondary)' }
+              "
+            >
+              <button
+                type="button"
+                @click="selectConv(c.id)"
+                class="flex-1 min-w-0 px-2.5 py-2 text-sm text-left truncate cursor-pointer"
+              >
+                {{ c.title }}
+              </button>
+              <button
+                type="button"
+                @click.stop="deleteConv(c.id)"
+                class="p-1.5 mr-1 opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="删除对话"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </n-drawer-content>
+    </n-drawer>
+
     <!-- Main Chat Area -->
     <div class="flex-1 flex flex-col min-w-0 min-h-0">
-      <div class="p-3 border-b flex flex-wrap items-center gap-3" style="border-color: var(--border-subtle)">
+      <div class="p-3.5 border-b flex flex-wrap items-center gap-2.5" style="border-color: var(--border-subtle)">
+        <n-button class="lg:hidden" size="small" secondary @click="showHistoryDrawer = true" aria-label="打开对话历史">
+          <template #icon><History class="w-4 h-4" /></template>
+          历史
+        </n-button>
         <n-select
           v-model:value="targetServerId"
           clearable
@@ -45,39 +107,79 @@
           v-model:value="providerId"
           size="small"
           placeholder="默认模型"
-          style="width: 210px"
+          style="width: 220px"
           :options="providers.map((p) => ({ label: `${p.name} (${p.default_model})`, value: p.id }))"
         />
       </div>
 
       <div ref="chatScroll" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 text-sm">
-        <div v-if="items.length === 0" class="py-16 text-center space-y-2" style="color: var(--text-muted)">
-          <Bot class="w-10 h-10 mx-auto text-sky-400" />
-          <div class="text-sm font-medium" style="color: var(--text-primary)">Server Master Linux Ops Agent</div>
-          <div class="text-xs">支持跨多台服务器查询实时指标、读取日志、生成并安全执行运维命令。</div>
+        <div v-if="items.length === 0" class="py-12 text-center space-y-4 max-w-2xl mx-auto">
+          <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
+            <Bot class="w-6 h-6" />
+          </div>
+          <div>
+            <div class="text-base font-semibold">Server Master Linux Ops Agent</div>
+            <div class="text-sm mt-1" style="color: var(--text-secondary)">
+              支持跨多台服务器查询实时指标、读取日志、生成并安全执行运维命令。
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 justify-center pt-1">
+            <button
+              v-for="q in starterPrompts"
+              :key="q"
+              type="button"
+              @click="sendQuick(q)"
+              class="px-3 py-2 rounded-lg border text-sm cursor-pointer"
+              style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)"
+            >
+              {{ q }}
+            </button>
+          </div>
         </div>
 
         <div v-for="(item, idx) in items" :key="idx" class="max-w-3xl mx-auto w-full">
-          <div v-if="item.kind === 'user'" class="ml-auto max-w-[80%] p-3 rounded-xl text-sm" style="background: var(--accent-soft)">
+          <div v-if="item.kind === 'user'" class="ml-auto max-w-[82%] p-3.5 rounded-xl text-sm" style="background: var(--accent-soft); color: var(--text-primary)">
             {{ item.text }}
           </div>
-          <div v-else-if="item.kind === 'assistant'" class="p-3.5 rounded-xl border whitespace-pre-wrap leading-relaxed" style="background: var(--bg-elevated); border-color: var(--border-subtle)">
+          <div
+            v-else-if="item.kind === 'assistant'"
+            class="p-4 rounded-xl border whitespace-pre-wrap leading-relaxed text-sm"
+            style="background: var(--bg-elevated); border-color: var(--border-subtle)"
+          >
             {{ item.text }}
           </div>
-          <div v-else-if="item.kind === 'tool'" class="p-2.5 rounded-lg border mono text-xs" style="border-color: var(--border-subtle); color: var(--text-secondary)">
-            <div class="text-sky-400 font-semibold">⚙ {{ item.tool }} {{ item.args }}</div>
-            <pre v-if="item.output" class="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap">{{ item.output }}</pre>
-          </div>
-          <div v-else-if="item.kind === 'approval'" class="p-3.5 rounded-xl border space-y-2" style="border-color: var(--warn); background: rgba(245,158,11,0.08)">
-            <div class="text-xs font-semibold text-amber-400">⚠ 命令审批确认 · {{ item.approval.risk_reason }}</div>
-            <n-input v-model:value="item.editableCommand" type="textarea" :rows="2" class="mono text-xs" :disabled="item.resolved" />
+          <details
+            v-else-if="item.kind === 'tool'"
+            class="p-3 rounded-lg border mono text-xs"
+            style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)"
+          >
+            <summary class="flex items-center gap-2 font-semibold cursor-pointer" style="color: var(--accent)">
+              <Wrench class="w-3.5 h-3.5 shrink-0" />
+              <span class="truncate">{{ item.tool }} {{ item.args }}</span>
+            </summary>
+            <pre v-if="item.output" class="mt-2 max-h-52 overflow-auto whitespace-pre-wrap">{{ item.output }}</pre>
+          </details>
+          <div
+            v-else-if="item.kind === 'approval'"
+            class="p-4 rounded-xl border space-y-2.5"
+            style="border-color: var(--warn); background: var(--warn-soft)"
+          >
+            <div class="flex items-center gap-2 text-sm font-semibold" style="color: var(--warn)">
+              <TriangleAlert class="w-4 h-4 shrink-0" />
+              <span>命令审批确认 · {{ item.approval.risk_reason }}</span>
+            </div>
+            <n-input v-model:value="item.editableCommand" type="textarea" :rows="2" class="mono text-sm" :disabled="item.resolved" />
             <div v-if="!item.resolved" class="flex justify-end gap-2">
               <n-button size="small" @click="resolveApproval(item, 'reject')">拒绝</n-button>
               <n-button size="small" type="warning" @click="resolveApproval(item, 'approve')">批准执行</n-button>
             </div>
             <div v-else class="text-xs mono" style="color: var(--text-muted)">已处理: {{ item.resolvedStatus }}</div>
           </div>
-          <div v-else-if="item.kind === 'error'" class="p-3 rounded-lg border border-red-500/40 text-red-400 text-xs">
+          <div
+            v-else-if="item.kind === 'error'"
+            class="p-3 rounded-lg border text-sm"
+            style="border-color: var(--crit); background: var(--crit-soft); color: var(--crit)"
+          >
             {{ item.text }}
           </div>
         </div>
@@ -92,7 +194,10 @@
             placeholder="例如：对比所有在线服务器的内存和磁盘负载，找出占用最高的进程..."
             @keydown.enter.exact.prevent="send"
           />
-          <n-button type="primary" :loading="streaming" @click="send">发送</n-button>
+          <n-button type="primary" :loading="streaming" @click="send">
+            <template #icon><Send class="w-4 h-4" /></template>
+            发送
+          </n-button>
         </div>
       </div>
     </div>
@@ -101,17 +206,24 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { NButton, NInput, NSelect } from 'naive-ui'
-import { Bot } from 'lucide-vue-next'
+import { NButton, NDrawer, NDrawerContent, NInput, NSelect } from 'naive-ui'
+import { Bot, History, Plus, Send, TriangleAlert, Wrench, X } from 'lucide-vue-next'
 import { apiFetch, postSSE } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 
 defineOptions({ name: 'AgentChatView' })
 
+const starterPrompts = [
+  '汇总所有在线服务器的 CPU、内存与磁盘使用率并标注风险主机',
+  '分析当前集群中触发的告警事件并给出排查步骤',
+  '检查目标主机端口监听状态与高负载进程'
+]
+
 const store = useAppStore()
 const conversations = ref<any[]>([])
 const providers = ref<any[]>([])
 const activeConvId = ref('')
+const showHistoryDrawer = ref(false)
 const targetServerId = ref<string | null>(null)
 const safetyMode = ref<'smart' | 'strict' | 'auto'>('smart')
 const providerId = ref<string | null>(null)
@@ -145,6 +257,7 @@ async function createNew() {
 }
 
 async function selectConv(id: string) {
+  showHistoryDrawer.value = false
   activeConvId.value = id
   const data = await apiFetch<any>(`/api/v1/agent/conversations/${id}`)
   targetServerId.value = data.conversation.server_id || null
@@ -189,6 +302,11 @@ function handleSSE(event: string, data: any) {
     items.value.push({ kind: 'error', text: data.message })
   }
   scrollBottom()
+}
+
+function sendQuick(text: string) {
+  inputText.value = text
+  send()
 }
 
 async function send() {

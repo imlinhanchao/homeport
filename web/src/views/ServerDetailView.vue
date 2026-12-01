@@ -1,47 +1,106 @@
 <template>
-  <div v-if="server" class="space-y-5">
-    <div class="surface-card p-4 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <n-button size="tiny" quaternary @click="router.push('/dashboard')">← 返回</n-button>
-          <h2 class="text-lg font-semibold">{{ server.name }}</h2>
-          <n-tag size="small" :type="server.status === 'online' ? 'success' : 'error'">{{ server.status }}</n-tag>
+  <div v-if="server" class="ops-page">
+    <!-- Hero Host Header -->
+    <div class="ops-page-header">
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <n-button size="small" quaternary @click="router.push('/dashboard')" aria-label="返回监控大盘">
+            <template #icon><ArrowLeft class="w-4 h-4" /></template>
+            返回
+          </n-button>
+          <h2 class="text-xl font-semibold">{{ server.name }}</h2>
+          <span class="ops-badge" :class="server.status === 'online' ? 'ops-badge-ok' : 'ops-badge-crit'">
+            {{ server.status === 'online' ? '在线' : server.status }}
+          </span>
+          <span v-if="latest" class="ops-badge ops-badge-neutral mono">Up {{ formatUptime(latest.uptime_sec) }}</span>
         </div>
-        <div class="text-xs mono mt-1" style="color: var(--text-secondary)">
-          {{ server.host }}:{{ server.port }} · {{ server.os_info || 'Linux' }} · Kernel {{ server.kernel_info || '-' }} · {{ server.cpu_model || '-' }} ({{ server.cpu_cores }}C)
+        <div class="text-sm mono flex flex-wrap gap-x-3 gap-y-1" style="color: var(--text-secondary)">
+          <span>{{ server.host }}:{{ server.port }}</span>
+          <span>· {{ server.os_info || 'Linux' }}</span>
+          <span>· Kernel {{ server.kernel_info || '-' }}</span>
+          <span>· {{ server.cpu_model || '-' }} ({{ server.cpu_cores }}C)</span>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+
+      <div class="flex flex-wrap items-center gap-2">
         <n-button-group size="small">
           <n-button v-for="r in ['1h', '24h', '7d', '30d']" :key="r" :type="range === r ? 'primary' : 'default'" @click="changeRange(r)">
             {{ r }}
           </n-button>
         </n-button-group>
-        <n-button v-if="store.canOperate" size="small" secondary @click="collectNow" :loading="collecting">立即采样</n-button>
-        <n-button v-if="store.canOperate" size="small" type="primary" @click="router.push({ path: '/workspace', query: { server: server.id } })">打开终端</n-button>
+        <n-button v-if="store.canOperate" size="small" secondary @click="collectNow" :loading="collecting">
+          <template #icon><Zap class="w-3.5 h-3.5" /></template>
+          立即采样
+        </n-button>
+        <n-button v-if="store.canOperate" size="small" secondary @click="router.push({ path: '/workspace', query: { server: server.id, agent: '1' } })">
+          <template #icon><Bot class="w-3.5 h-3.5" /></template>
+          AI 诊断
+        </n-button>
+        <n-button v-if="store.canOperate" size="small" type="primary" @click="router.push({ path: '/workspace', query: { server: server.id } })">
+          <template #icon><Terminal class="w-3.5 h-3.5" /></template>
+          打开终端
+        </n-button>
       </div>
     </div>
 
+    <!-- Real-time Summary Strip -->
+    <div v-if="latest" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="ops-kpi-card">
+        <div class="text-sm" style="color: var(--text-secondary)">CPU &amp; Load1</div>
+        <div class="ops-kpi-value">{{ latest.cpu_pct.toFixed(1) }}%</div>
+        <div class="text-xs mono" style="color: var(--text-muted)">Load {{ latest.load1.toFixed(2) }} / {{ latest.load5.toFixed(2) }}</div>
+      </div>
+      <div class="ops-kpi-card">
+        <div class="text-sm" style="color: var(--text-secondary)">内存占用</div>
+        <div class="ops-kpi-value">{{ latest.mem_pct.toFixed(1) }}%</div>
+        <div class="text-xs mono" style="color: var(--text-muted)">{{ formatBytes(latest.mem_used) }} / {{ formatBytes(latest.mem_total) }}</div>
+      </div>
+      <div class="ops-kpi-card">
+        <div class="text-sm" style="color: var(--text-secondary)">磁盘峰值</div>
+        <div class="ops-kpi-value">{{ latest.disk_pct.toFixed(1) }}%</div>
+        <div class="text-xs mono" style="color: var(--text-muted)">{{ formatBytes(latest.disk_used) }} / {{ formatBytes(latest.disk_total) }}</div>
+      </div>
+      <div class="ops-kpi-card">
+        <div class="text-sm" style="color: var(--text-secondary)">实时网络</div>
+        <div class="text-lg font-semibold mono mt-1">↓ {{ formatRate(latest.net_rx_bps) }}</div>
+        <div class="text-xs mono" style="color: var(--text-muted)">↑ {{ formatRate(latest.net_tx_bps) }}</div>
+      </div>
+    </div>
+
+    <!-- Charts Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="surface-card p-4">
-        <div class="text-sm font-medium mb-2">CPU & 系统负载 (Load1)</div>
+      <div class="surface-card p-5">
+        <div class="text-base font-semibold mb-3">CPU &amp; 系统负载 (Load1)</div>
         <div ref="cpuChartRef" class="h-64 w-full"></div>
       </div>
-      <div class="surface-card p-4">
-        <div class="text-sm font-medium mb-2">内存与磁盘峰值使用率 (%)</div>
+      <div class="surface-card p-5">
+        <div class="text-base font-semibold mb-3">内存与磁盘峰值使用率 (%)</div>
         <div ref="memChartRef" class="h-64 w-full"></div>
       </div>
-      <div class="surface-card p-4">
-        <div class="text-sm font-medium mb-2">网络带宽速率 (Rx / Tx)</div>
+      <div class="surface-card p-5">
+        <div class="text-base font-semibold mb-3">网络带宽速率 (Rx / Tx)</div>
         <div ref="netChartRef" class="h-64 w-full"></div>
       </div>
-      <div class="surface-card p-4">
-        <div class="text-sm font-medium mb-2">磁盘读写 IO & 挂载点明细</div>
+      <div class="surface-card p-5 space-y-4">
+        <div class="text-base font-semibold">磁盘读写 IO &amp; 挂载点明细</div>
         <div ref="ioChartRef" class="h-44 w-full"></div>
-        <div v-if="latest?.disks?.length" class="mt-2 space-y-1.5 text-xs">
-          <div v-for="d in latest.disks" :key="d.mount" class="flex items-center justify-between mono">
-            <span class="truncate">{{ d.mount }} ({{ d.filesystem }})</span>
-            <span>{{ formatBytes(d.used_bytes) }} / {{ formatBytes(d.total_bytes) }} ({{ d.used_pct }}%)</span>
+        <div v-if="latest?.disks?.length" class="space-y-3 pt-2 border-t" style="border-color: var(--border-subtle)">
+          <div v-for="d in latest.disks" :key="d.mount" class="space-y-1 text-sm">
+            <div class="flex items-center justify-between gap-2 mono">
+              <span class="truncate font-medium">{{ d.mount }} <span class="text-xs" style="color: var(--text-muted)">({{ d.filesystem }})</span></span>
+              <span class="text-xs shrink-0" style="color: var(--text-secondary)">
+                {{ formatBytes(d.used_bytes) }} / {{ formatBytes(d.total_bytes) }} ({{ d.used_pct }}%)
+              </span>
+            </div>
+            <div class="ops-meter-track">
+              <div
+                class="ops-meter-fill"
+                :style="{
+                  width: `${Math.min(100, d.used_pct)}%`,
+                  background: d.used_pct >= 85 ? 'var(--crit)' : d.used_pct >= 70 ? 'var(--warn)' : 'var(--accent)'
+                }"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -50,11 +109,12 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NButton, NButtonGroup, NTag, useMessage } from 'naive-ui'
+import { NButton, NButtonGroup, useMessage } from 'naive-ui'
+import { ArrowLeft, Bot, Terminal, Zap } from 'lucide-vue-next'
 import * as echarts from 'echarts'
-import { apiFetch, formatBytes } from '@/api/client'
+import { apiFetch, formatBytes, formatRate, formatUptime } from '@/api/client'
 import { useAppStore, type MetricsSample, type ServerItem } from '@/stores/app'
 
 const route = useRoute()
@@ -66,12 +126,27 @@ const server = ref<ServerItem | null>(null)
 const latest = ref<MetricsSample | null>(null)
 const range = ref('1h')
 const collecting = ref(false)
+const lastLabels = ref<string[]>([])
+const lastSeries = ref<{
+  cpu: number[]
+  load: number[]
+  mem: number[]
+  disk: number[]
+  rx: number[]
+  tx: number[]
+  dr: number[]
+  dw: number[]
+} | null>(null)
 
 const cpuChartRef = ref<HTMLElement>()
 const memChartRef = ref<HTMLElement>()
 const netChartRef = ref<HTMLElement>()
 const ioChartRef = ref<HTMLElement>()
 let charts: echarts.ECharts[] = []
+
+function handleResize() {
+  charts.forEach((c) => c.resize())
+}
 
 async function loadAll() {
   const id = String(route.params.id)
@@ -104,33 +179,42 @@ async function loadHistory() {
   if (!server.value) return
   const res = await apiFetch<{ resolution: string; points: any[] }>(`/api/v1/servers/${server.value.id}/metrics/history?range=${range.value}`)
   const pts = res.points || []
-  const labels = pts.map((p) => new Date(p.ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+  lastLabels.value = pts.map((p) => new Date(p.ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
   const isRaw = res.resolution === 'raw'
 
-  const cpuData = pts.map((p) => Number((isRaw ? p.cpu_pct : p.cpu_avg).toFixed(2)))
-  const loadData = pts.map((p) => Number((isRaw ? p.load1 : p.load1_avg).toFixed(2)))
-  const memData = pts.map((p) => Number((isRaw ? p.mem_pct : p.mem_avg).toFixed(2)))
-  const diskData = pts.map((p) => Number((isRaw ? p.disk_pct : p.disk_max).toFixed(2)))
-  const rxData = pts.map((p) => Number(((isRaw ? p.net_rx_bps : p.net_rx_avg) / 1024).toFixed(2)))
-  const txData = pts.map((p) => Number(((isRaw ? p.net_tx_bps : p.net_tx_avg) / 1024).toFixed(2)))
-  const drData = pts.map((p) => Number(((isRaw ? p.disk_read_bps : p.disk_read_avg) / 1024).toFixed(2)))
-  const dwData = pts.map((p) => Number(((isRaw ? p.disk_write_bps : p.disk_write_avg) / 1024).toFixed(2)))
+  lastSeries.value = {
+    cpu: pts.map((p) => Number((isRaw ? p.cpu_pct : p.cpu_avg).toFixed(2))),
+    load: pts.map((p) => Number((isRaw ? p.load1 : p.load1_avg).toFixed(2))),
+    mem: pts.map((p) => Number((isRaw ? p.mem_pct : p.mem_avg).toFixed(2))),
+    disk: pts.map((p) => Number((isRaw ? p.disk_pct : p.disk_max).toFixed(2))),
+    rx: pts.map((p) => Number(((isRaw ? p.net_rx_bps : p.net_rx_avg) / 1024).toFixed(2))),
+    tx: pts.map((p) => Number(((isRaw ? p.net_tx_bps : p.net_tx_avg) / 1024).toFixed(2))),
+    dr: pts.map((p) => Number(((isRaw ? p.disk_read_bps : p.disk_read_avg) / 1024).toFixed(2))),
+    dw: pts.map((p) => Number(((isRaw ? p.disk_write_bps : p.disk_write_avg) / 1024).toFixed(2)))
+  }
+  drawCharts()
+}
 
+function drawCharts() {
+  if (!lastSeries.value) return
+  const d = lastSeries.value
+  const labels = lastLabels.value
+  const dark = store.darkMode
   renderChart(cpuChartRef.value, labels, [
-    { name: 'CPU %', data: cpuData, color: '#38bdf8' },
-    { name: 'Load1', data: loadData, color: '#f59e0b' }
+    { name: 'CPU %', data: d.cpu, color: dark ? '#38bdf8' : '#0284c7' },
+    { name: 'Load1', data: d.load, color: dark ? '#f59e0b' : '#d97706' }
   ])
   renderChart(memChartRef.value, labels, [
-    { name: 'Mem %', data: memData, color: '#10b981' },
-    { name: 'Disk %', data: diskData, color: '#818cf8' }
+    { name: 'Mem %', data: d.mem, color: dark ? '#10b981' : '#059669' },
+    { name: 'Disk %', data: d.disk, color: dark ? '#818cf8' : '#4f46e5' }
   ])
   renderChart(netChartRef.value, labels, [
-    { name: 'Rx KB/s', data: rxData, color: '#38bdf8' },
-    { name: 'Tx KB/s', data: txData, color: '#a855f7' }
+    { name: 'Rx KB/s', data: d.rx, color: dark ? '#38bdf8' : '#0284c7' },
+    { name: 'Tx KB/s', data: d.tx, color: dark ? '#c084fc' : '#9333ea' }
   ])
   renderChart(ioChartRef.value, labels, [
-    { name: 'Read KB/s', data: drData, color: '#10b981' },
-    { name: 'Write KB/s', data: dwData, color: '#ef4444' }
+    { name: 'Read KB/s', data: d.dr, color: dark ? '#10b981' : '#059669' },
+    { name: 'Write KB/s', data: d.dw, color: dark ? '#f43f5e' : '#dc2626' }
   ])
 }
 
@@ -141,13 +225,23 @@ function renderChart(el: HTMLElement | undefined, labels: string[], seriesList: 
     inst = echarts.init(el)
     charts.push(inst)
   }
+  const dark = store.darkMode
+  const legendColor = dark ? '#cbd5e1' : '#334155'
+  const axisLabelColor = dark ? '#8b9bb4' : '#526075'
+  const splitLineColor = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)'
+
   inst.setOption({
     backgroundColor: 'transparent',
-    tooltip: { trigger: 'axis' },
-    legend: { top: 0, textStyle: { color: '#94a3b8' } },
-    grid: { left: 42, right: 16, top: 32, bottom: 24 },
-    xAxis: { type: 'category', data: labels, axisLabel: { color: '#64748b' } },
-    yAxis: { type: 'value', splitLine: { lineStyle: { color: 'rgba(148,163,184,0.12)' } }, axisLabel: { color: '#64748b' } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: dark ? '#162033' : '#ffffff',
+      borderColor: dark ? '#344766' : '#dce3ee',
+      textStyle: { color: dark ? '#f1f5f9' : '#0f172a', fontSize: 13 }
+    },
+    legend: { top: 0, textStyle: { color: legendColor, fontSize: 12 } },
+    grid: { left: 46, right: 16, top: 34, bottom: 26 },
+    xAxis: { type: 'category', data: labels, axisLabel: { color: axisLabelColor, fontSize: 12 } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: axisLabelColor, fontSize: 12 } },
     series: seriesList.map((s) => ({
       name: s.name,
       type: 'line',
@@ -156,13 +250,20 @@ function renderChart(el: HTMLElement | undefined, labels: string[], seriesList: 
       data: s.data,
       lineStyle: { color: s.color, width: 2 },
       itemStyle: { color: s.color },
-      areaStyle: { color: s.color, opacity: 0.08 }
+      areaStyle: { color: s.color, opacity: dark ? 0.1 : 0.08 }
     }))
   })
 }
 
-onMounted(loadAll)
+watch(() => store.darkMode, drawCharts)
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+  loadAll()
+})
+
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
   charts.forEach((c) => c.dispose())
   charts = []
 })

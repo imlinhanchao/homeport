@@ -1,182 +1,205 @@
 <template>
-  <n-tabs type="line" animated>
-    <n-tab-pane name="events" tab="告警事件记录">
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <n-button-group size="small">
-            <n-button :type="filter === 'all' ? 'primary' : 'default'" @click="filter = 'all'">全部</n-button>
-            <n-button :type="filter === 'firing' ? 'primary' : 'default'" @click="filter = 'firing'">告警中</n-button>
-            <n-button :type="filter === 'resolved' ? 'primary' : 'default'" @click="filter = 'resolved'">已恢复</n-button>
-          </n-button-group>
-          <div class="flex gap-2">
-            <n-button size="small" @click="store.refreshAlerts()">刷新</n-button>
-            <n-button v-if="store.canOperate" size="small" type="primary" secondary @click="ackAll">全部确认</n-button>
+  <div class="ops-page">
+    <div class="ops-page-header">
+      <div>
+        <h2 class="ops-page-title">告警与通知中心</h2>
+        <p class="ops-page-subtitle">支持指标防抖、告警冷却静默、恢复自动通知以及签名 Webhook 推送。</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="ops-badge" :class="store.activeAlerts.length > 0 ? 'ops-badge-crit' : 'ops-badge-ok'">
+          {{ store.activeAlerts.length > 0 ? `${store.activeAlerts.length} 条告警中` : '全部主机正常' }}
+        </span>
+        <n-button size="small" secondary @click="load">刷新</n-button>
+      </div>
+    </div>
+
+    <div class="surface-card p-4">
+      <n-tabs type="line" animated>
+        <n-tab-pane name="events" tab="告警事件记录">
+          <div class="space-y-3 pt-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <n-button-group size="small">
+                <n-button :type="filter === 'all' ? 'primary' : 'default'" @click="filter = 'all'">全部 ({{ store.alerts.length }})</n-button>
+                <n-button :type="filter === 'firing' ? 'primary' : 'default'" @click="filter = 'firing'">告警中</n-button>
+                <n-button :type="filter === 'resolved' ? 'primary' : 'default'" @click="filter = 'resolved'">已恢复</n-button>
+              </n-button-group>
+              <n-button v-if="store.canOperate" size="small" type="primary" secondary @click="ackAll">全部确认</n-button>
+            </div>
+            <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
+              <n-data-table :columns="eventCols" :data="filteredEvents" :bordered="false" />
+            </div>
           </div>
-        </div>
-        <div class="surface-card overflow-hidden">
-          <n-data-table :columns="eventCols" :data="filteredEvents" :bordered="false" />
-        </div>
-      </div>
-    </n-tab-pane>
+        </n-tab-pane>
 
-    <n-tab-pane name="rules" tab="自定义告警规则">
-      <div class="space-y-3">
-        <div class="flex justify-end">
-          <n-button v-if="store.canOperate" type="primary" size="small" @click="openRuleModal()">新建告警规则</n-button>
-        </div>
-        <div class="surface-card overflow-hidden">
-          <n-data-table :columns="ruleCols" :data="rules" :bordered="false" />
-        </div>
-      </div>
-    </n-tab-pane>
+        <n-tab-pane name="rules" tab="自定义告警规则">
+          <div class="space-y-3 pt-2">
+            <div class="flex justify-end">
+              <n-button v-if="store.canOperate" type="primary" size="small" @click="openRuleModal()">
+                <template #icon><Plus class="w-3.5 h-3.5" /></template>
+                新建告警规则
+              </n-button>
+            </div>
+            <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
+              <n-data-table :columns="ruleCols" :data="rules" :bordered="false" />
+            </div>
+          </div>
+        </n-tab-pane>
 
-    <n-tab-pane name="channels" tab="Webhook 通知渠道">
-      <div class="space-y-3">
-        <div class="flex justify-end">
-          <n-button v-if="store.isAdmin" type="primary" size="small" @click="openChannelModal()">添加 Webhook 渠道</n-button>
-        </div>
-        <div class="surface-card overflow-hidden">
-          <n-data-table :columns="channelCols" :data="channels" :bordered="false" />
-        </div>
-      </div>
-    </n-tab-pane>
-  </n-tabs>
+        <n-tab-pane name="channels" tab="Webhook 通知渠道">
+          <div class="space-y-3 pt-2">
+            <div class="flex justify-end">
+              <n-button v-if="store.isAdmin" type="primary" size="small" @click="openChannelModal()">
+                <template #icon><Plus class="w-3.5 h-3.5" /></template>
+                添加 Webhook 渠道
+              </n-button>
+            </div>
+            <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
+              <n-data-table :columns="channelCols" :data="channels" :bordered="false" />
+            </div>
+          </div>
+        </n-tab-pane>
+      </n-tabs>
+    </div>
 
-  <!-- Rule Modal -->
-  <n-modal v-model:show="showRuleModal" preset="card" :title="editingRuleId ? '编辑告警规则' : '新建告警规则'" style="max-width: 580px">
-    <n-form class="space-y-3">
-      <n-form-item label="规则名称">
-        <n-input v-model:value="ruleForm.name" placeholder="例如：高内存占用告警" />
-      </n-form-item>
-      <div class="grid grid-cols-2 gap-3">
-        <n-form-item label="作用域">
-          <n-select
-            v-model:value="ruleForm.scope_type"
-            :options="[
-              { label: '全局所有服务器', value: 'global' },
-              { label: '指定分组', value: 'group' },
-              { label: '指定单台服务器', value: 'server' }
-            ]"
-          />
+    <!-- Rule Modal -->
+    <n-modal v-model:show="showRuleModal" preset="card" :title="editingRuleId ? '编辑告警规则' : '新建告警规则'" style="max-width: 600px">
+      <n-form class="space-y-3">
+        <n-form-item label="规则名称">
+          <n-input v-model:value="ruleForm.name" placeholder="例如：高内存占用告警" />
         </n-form-item>
-        <n-form-item v-if="ruleForm.scope_type !== 'global'" label="目标对象">
-          <n-select
-            v-model:value="ruleForm.scope_id"
-            :options="
-              ruleForm.scope_type === 'group'
-                ? store.groups.map((g) => ({ label: g.name, value: g.id }))
-                : store.servers.map((s) => ({ label: s.name, value: s.id }))
-            "
-          />
-        </n-form-item>
-      </div>
-      <div class="grid grid-cols-3 gap-3">
-        <n-form-item label="监控指标">
-          <n-select
-            v-model:value="ruleForm.metric"
-            :options="[
-              { label: 'CPU %', value: 'cpu_pct' },
-              { label: '内存 %', value: 'mem_pct' },
-              { label: '磁盘最高 %', value: 'disk_pct' },
-              { label: 'Load 1', value: 'load1' },
-              { label: 'Load 5', value: 'load5' },
-              { label: '入站速率 B/s', value: 'net_rx_bps' },
-              { label: '出站速率 B/s', value: 'net_tx_bps' },
-              { label: 'SSH 离线', value: 'offline' }
-            ]"
-            @update:value="onMetricChange"
-          />
-        </n-form-item>
-        <n-form-item label="比较符">
-          <n-select
-            v-model:value="ruleForm.operator"
-            :disabled="ruleForm.metric === 'offline'"
-            :options="['>', '>=', '<', '<=', '=='].map((o) => ({ label: o, value: o }))"
-          />
-        </n-form-item>
-        <n-form-item :label="currentMetricUnit ? `阈值 (${currentMetricUnit})` : '阈值'">
-          <n-input-number v-model:value="ruleForm.threshold" :disabled="ruleForm.metric === 'offline'" class="w-full" />
-        </n-form-item>
-      </div>
-      <div class="grid grid-cols-3 gap-3">
-        <n-form-item label="持续防抖 (秒)">
-          <n-input-number v-model:value="ruleForm.duration_sec" :min="0" class="w-full" />
-        </n-form-item>
-        <n-form-item label="冷却静默 (秒)">
-          <n-input-number v-model:value="ruleForm.cooldown_sec" :min="0" class="w-full" />
-        </n-form-item>
-        <n-form-item label="级别">
-          <n-select
-            v-model:value="ruleForm.severity"
-            :options="[
-              { label: 'warning', value: 'warning' },
-              { label: 'critical', value: 'critical' },
-              { label: 'info', value: 'info' }
-            ]"
-          />
-        </n-form-item>
-      </div>
-      <n-form-item label="关联 Webhook 渠道">
-        <n-select
-          v-model:value="ruleForm.channel_ids"
-          multiple
-          :options="channels.map((c) => ({ label: c.name, value: c.id }))"
-        />
-      </n-form-item>
-      <div class="flex items-center justify-between p-2.5 rounded border" style="border-color: var(--border-subtle); background: var(--bg-elevated)">
-        <div>
-          <div class="text-xs font-medium">启用告警规则</div>
-          <div class="text-[11px]" style="color: var(--text-muted)">关闭后将暂停评估此规则</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <n-form-item label="作用域">
+            <n-select
+              v-model:value="ruleForm.scope_type"
+              :options="[
+                { label: '全局所有服务器', value: 'global' },
+                { label: '指定分组', value: 'group' },
+                { label: '指定单台服务器', value: 'server' }
+              ]"
+            />
+          </n-form-item>
+          <n-form-item v-if="ruleForm.scope_type !== 'global'" label="目标对象">
+            <n-select
+              v-model:value="ruleForm.scope_id"
+              :options="
+                ruleForm.scope_type === 'group'
+                  ? store.groups.map((g) => ({ label: g.name, value: g.id }))
+                  : store.servers.map((s) => ({ label: s.name, value: s.id }))
+              "
+            />
+          </n-form-item>
         </div>
-        <n-switch v-model:value="ruleForm.enabled">
-          <template #checked>已启用</template>
-          <template #unchecked>已停用</template>
-        </n-switch>
-      </div>
-    </n-form>
-    <template #footer>
-      <div class="flex justify-end gap-2">
-        <n-button @click="showRuleModal = false">取消</n-button>
-        <n-button type="primary" @click="saveRule">保存</n-button>
-      </div>
-    </template>
-  </n-modal>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <n-form-item label="监控指标">
+            <n-select
+              v-model:value="ruleForm.metric"
+              :options="[
+                { label: 'CPU %', value: 'cpu_pct' },
+                { label: '内存 %', value: 'mem_pct' },
+                { label: '磁盘最高 %', value: 'disk_pct' },
+                { label: 'Load 1', value: 'load1' },
+                { label: 'Load 5', value: 'load5' },
+                { label: '入站速率 B/s', value: 'net_rx_bps' },
+                { label: '出站速率 B/s', value: 'net_tx_bps' },
+                { label: 'SSH 离线', value: 'offline' }
+              ]"
+              @update:value="onMetricChange"
+            />
+          </n-form-item>
+          <n-form-item label="比较符">
+            <n-select
+              v-model:value="ruleForm.operator"
+              :disabled="ruleForm.metric === 'offline'"
+              :options="['>', '>=', '<', '<=', '=='].map((o) => ({ label: o, value: o }))"
+            />
+          </n-form-item>
+          <n-form-item :label="currentMetricUnit ? `阈值 (${currentMetricUnit})` : '阈值'">
+            <n-input-number v-model:value="ruleForm.threshold" :disabled="ruleForm.metric === 'offline'" class="w-full" />
+          </n-form-item>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <n-form-item label="持续防抖 (秒)">
+            <n-input-number v-model:value="ruleForm.duration_sec" :min="0" class="w-full" />
+          </n-form-item>
+          <n-form-item label="冷却静默 (秒)">
+            <n-input-number v-model:value="ruleForm.cooldown_sec" :min="0" class="w-full" />
+          </n-form-item>
+          <n-form-item label="级别">
+            <n-select
+              v-model:value="ruleForm.severity"
+              :options="[
+                { label: 'warning', value: 'warning' },
+                { label: 'critical', value: 'critical' },
+                { label: 'info', value: 'info' }
+              ]"
+            />
+          </n-form-item>
+        </div>
+        <n-form-item label="关联 Webhook 渠道">
+          <n-select
+            v-model:value="ruleForm.channel_ids"
+            multiple
+            :options="channels.map((c) => ({ label: c.name, value: c.id }))"
+          />
+        </n-form-item>
+        <div class="ops-switch-card">
+          <div>
+            <div class="text-sm font-medium">启用告警规则</div>
+            <div class="text-xs" style="color: var(--text-muted)">关闭后将暂停评估此规则</div>
+          </div>
+          <n-switch v-model:value="ruleForm.enabled">
+            <template #checked>已启用</template>
+            <template #unchecked>已停用</template>
+          </n-switch>
+        </div>
+      </n-form>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button @click="showRuleModal = false">取消</n-button>
+          <n-button type="primary" @click="saveRule">保存</n-button>
+        </div>
+      </template>
+    </n-modal>
 
-  <!-- Channel Modal -->
-  <n-modal v-model:show="showChannelModal" preset="card" title="Webhook 通知渠道" style="max-width: 500px">
-    <n-form class="space-y-3">
-      <n-form-item label="渠道名称">
-        <n-input v-model:value="chForm.name" placeholder="例如：运维群 Webhook" />
-      </n-form-item>
-      <n-form-item label="回调 URL">
-        <n-input v-model:value="chForm.url" placeholder="https://example.com/webhook" class="mono" />
-      </n-form-item>
-      <n-form-item label="HMAC 签名密钥 (可选)">
-        <n-input v-model:value="chForm.secret" type="password" show-password-on="click" placeholder="用于 X-ServerMaster-Signature 验签" />
-      </n-form-item>
-      <div class="flex items-center justify-between p-2.5 rounded border" style="border-color: var(--border-subtle); background: var(--bg-elevated)">
-        <div>
-          <div class="text-xs font-medium">启用通知渠道</div>
-          <div class="text-[11px]" style="color: var(--text-muted)">关闭后告警触发时不向此 Webhook 推送</div>
+    <!-- Channel Modal -->
+    <n-modal v-model:show="showChannelModal" preset="card" title="Webhook 通知渠道" style="max-width: 520px">
+      <n-form class="space-y-3">
+        <n-form-item label="渠道名称">
+          <n-input v-model:value="chForm.name" placeholder="例如：运维群 Webhook" />
+        </n-form-item>
+        <n-form-item label="回调 URL">
+          <n-input v-model:value="chForm.url" placeholder="https://example.com/webhook" class="mono" />
+        </n-form-item>
+        <n-form-item label="HMAC 签名密钥 (可选)">
+          <n-input v-model:value="chForm.secret" type="password" show-password-on="click" placeholder="用于 X-ServerMaster-Signature 验签" />
+        </n-form-item>
+        <div class="ops-switch-card">
+          <div>
+            <div class="text-sm font-medium">启用通知渠道</div>
+            <div class="text-xs" style="color: var(--text-muted)">关闭后告警触发时不向此 Webhook 推送</div>
+          </div>
+          <n-switch v-model:value="chForm.enabled">
+            <template #checked>已启用</template>
+            <template #unchecked>已停用</template>
+          </n-switch>
         </div>
-        <n-switch v-model:value="chForm.enabled">
-          <template #checked>已启用</template>
-          <template #unchecked>已停用</template>
-        </n-switch>
-      </div>
-    </n-form>
-    <template #footer>
-      <div class="flex justify-end gap-2">
-        <n-button @click="showChannelModal = false">取消</n-button>
-        <n-button type="primary" @click="saveChannel">保存</n-button>
-      </div>
-    </template>
-  </n-modal>
+      </n-form>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button @click="showChannelModal = false">取消</n-button>
+          <n-button type="primary" @click="saveChannel">保存</n-button>
+        </div>
+      </template>
+    </n-modal>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
-import { NButton, NButtonGroup, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NPopconfirm, NSelect, NSwitch, NTabs, NTabPane, NTag, useMessage } from 'naive-ui'
+import {
+  NButton, NButtonGroup, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NPopconfirm, NSelect, NSwitch, NTabs, NTabPane, useMessage
+} from 'naive-ui'
+import { Plus } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
 import { useAppStore, type AlertEventItem } from '@/stores/app'
 
@@ -337,7 +360,8 @@ const eventCols = [
   {
     title: '状态',
     key: 'status',
-    render: (r: AlertEventItem) => h(NTag, { size: 'small', type: r.status === 'firing' ? 'error' : 'success' }, () => r.status.toUpperCase())
+    render: (r: AlertEventItem) =>
+      h('span', { class: `ops-badge ${r.status === 'firing' ? 'ops-badge-crit' : 'ops-badge-ok'}` }, r.status === 'firing' ? '告警中' : '已恢复')
   },
   { title: '主机', key: 'server_name' },
   { title: '规则', key: 'rule_name' },
@@ -352,9 +376,9 @@ const eventCols = [
     key: 'ack',
     render: (r: AlertEventItem) =>
       r.acked
-        ? h('span', { class: 'text-xs', style: 'color: var(--text-muted)' }, '已确认')
+        ? h('span', { class: 'ops-badge ops-badge-neutral' }, '已确认')
         : store.canOperate
-          ? h(NButton, { size: 'tiny', onClick: () => ackOne(r.id) }, () => '确认')
+          ? h(NButton, { size: 'small', onClick: () => ackOne(r.id) }, () => '确认')
           : '-'
   }
 ]
@@ -363,20 +387,29 @@ const ruleCols = [
   { title: '规则名称', key: 'name' },
   { title: '作用域', key: 'scope_type' },
   { title: '条件', key: 'metric', render: (r: any) => h('span', { class: 'mono' }, `${r.metric} ${r.operator} ${r.threshold} (${r.duration_sec}s)`) },
-  { title: '级别', key: 'severity' },
-  { title: '启用', key: 'enabled', render: (r: any) => (r.enabled ? '是' : '否') },
+  {
+    title: '级别',
+    key: 'severity',
+    render: (r: any) =>
+      h('span', { class: `ops-badge ${r.severity === 'critical' ? 'ops-badge-crit' : r.severity === 'warning' ? 'ops-badge-warn' : 'ops-badge-info'}` }, r.severity)
+  },
+  {
+    title: '状态',
+    key: 'enabled',
+    render: (r: any) => h('span', { class: `ops-badge ${r.enabled ? 'ops-badge-ok' : 'ops-badge-neutral'}` }, r.enabled ? '已启用' : '已停用')
+  },
   {
     title: '操作',
     key: 'actions',
     render: (r: any) =>
       store.canOperate
         ? h('div', { class: 'flex gap-2' }, [
-            h(NButton, { size: 'tiny', onClick: () => openRuleModal(r) }, () => '编辑'),
+            h(NButton, { size: 'small', onClick: () => openRuleModal(r) }, () => '编辑'),
             h(
               NPopconfirm,
               { onPositiveClick: () => deleteRule(r.id) },
               {
-                trigger: () => h(NButton, { size: 'tiny', type: 'error', secondary: true }, () => '删除'),
+                trigger: () => h(NButton, { size: 'small', type: 'error', secondary: true }, () => '删除'),
                 default: () => '删除规则？'
               }
             )
@@ -388,16 +421,20 @@ const ruleCols = [
 const channelCols = [
   { title: '渠道名', key: 'name' },
   { title: 'URL', key: 'url', render: (r: any) => h('span', { class: 'mono text-xs' }, r.url) },
-  { title: '启用', key: 'enabled', render: (r: any) => (r.enabled ? '是' : '否') },
+  {
+    title: '状态',
+    key: 'enabled',
+    render: (r: any) => h('span', { class: `ops-badge ${r.enabled ? 'ops-badge-ok' : 'ops-badge-neutral'}` }, r.enabled ? '已启用' : '已停用')
+  },
   {
     title: '操作',
     key: 'actions',
     render: (r: any) =>
       store.isAdmin
         ? h('div', { class: 'flex gap-2' }, [
-            h(NButton, { size: 'tiny', onClick: () => testChannel(r.id) }, () => '测试发送'),
-            h(NButton, { size: 'tiny', onClick: () => openChannelModal(r) }, () => '编辑'),
-            h(NButton, { size: 'tiny', type: 'error', secondary: true, onClick: () => deleteChannel(r.id) }, () => '删除')
+            h(NButton, { size: 'small', onClick: () => testChannel(r.id) }, () => '测试发送'),
+            h(NButton, { size: 'small', onClick: () => openChannelModal(r) }, () => '编辑'),
+            h(NButton, { size: 'small', type: 'error', secondary: true, onClick: () => deleteChannel(r.id) }, () => '删除')
           ])
         : '-'
   }

@@ -1,11 +1,14 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center justify-between">
+  <div class="ops-page">
+    <div class="ops-page-header">
       <div>
-        <h2 class="text-base font-semibold">SSH 凭证库 (AES-256-GCM 加密存储)</h2>
-        <p class="text-xs" style="color: var(--text-secondary)">凭证可被多台服务器复用；前端与 MCP 接口永不暴露明文密钥或密码。</p>
+        <h2 class="ops-page-title">SSH 凭证库 (AES-256-GCM 加密存储)</h2>
+        <p class="ops-page-subtitle">凭证可被多台服务器复用；前端与 MCP 接口永不暴露明文私钥或密码。</p>
       </div>
-      <n-button v-if="store.isAdmin" type="primary" size="small" @click="openModal()">新建凭证</n-button>
+      <n-button v-if="store.isAdmin" type="primary" size="small" @click="openModal()">
+        <template #icon><Plus class="w-3.5 h-3.5" /></template>
+        新建凭证
+      </n-button>
     </div>
 
     <div class="surface-card overflow-hidden">
@@ -17,7 +20,7 @@
         <n-form-item label="凭证名称">
           <n-input v-model:value="form.name" placeholder="例如：生产环境 Root 私钥" />
         </n-form-item>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <n-form-item label="认证方式">
             <n-select
               v-model:value="form.auth_type"
@@ -28,7 +31,7 @@
             />
           </n-form-item>
           <n-form-item label="SSH 登录用户名">
-            <n-input v-model:value="form.username" placeholder="root / ubuntu" />
+            <n-input v-model:value="form.username" placeholder="root / ubuntu" class="mono" />
           </n-form-item>
         </div>
         <n-form-item v-if="form.auth_type === 'password'" :label="editingId ? 'SSH 密码 (留空保持不变)' : 'SSH 密码'">
@@ -61,7 +64,8 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NModal, NPopconfirm, NSelect, NTag, useMessage } from 'naive-ui'
+import { NButton, NDataTable, NForm, NFormItem, NInput, NModal, NPopconfirm, NSelect, useMessage } from 'naive-ui'
+import { Plus } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 
@@ -159,23 +163,23 @@ const columns = [
     key: 'auth_type',
     render: (r: CredentialRow) =>
       h('div', { class: 'flex gap-1.5 flex-wrap' }, [
-        h(NTag, { size: 'small', type: 'info' }, () => (r.auth_type === 'private_key' ? '私钥' : '密码')),
-        r.has_sudo_password ? h(NTag, { size: 'small', type: 'warning' }, () => '含 Sudo') : null
+        h('span', { class: 'ops-badge ops-badge-info' }, r.auth_type === 'private_key' ? 'SSH 私钥' : 'SSH 密码'),
+        r.has_sudo_password ? h('span', { class: 'ops-badge ops-badge-warn' }, '含 Sudo 密码') : null
       ])
   },
-  { title: '说明', key: 'description' },
+  { title: '说明', key: 'description', render: (r: CredentialRow) => r.description || '-' },
   {
     title: '操作',
     key: 'actions',
     render: (r: CredentialRow) =>
       store.isAdmin
         ? h('div', { class: 'flex gap-2' }, [
-            h(NButton, { size: 'tiny', onClick: () => openModal(r) }, () => '编辑'),
+            h(NButton, { size: 'small', onClick: () => openModal(r) }, () => '编辑'),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(r.id) },
               {
-                trigger: () => h(NButton, { size: 'tiny', type: 'error', secondary: true }, () => '删除'),
+                trigger: () => h(NButton, { size: 'small', type: 'error', secondary: true }, () => '删除'),
                 default: () => '确认删除该凭证？'
               }
             )

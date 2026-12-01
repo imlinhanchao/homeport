@@ -222,3 +222,18 @@ String formatBytes(int bytes) {
   }
   return '${v.toStringAsFixed(v >= 100 || idx == 0 ? 0 : 1)} ${units[idx]}';
 }
+
+String formatRate(double bps) {
+  if (bps <= 0) return '0 B/s';
+  return '${formatBytes(bps.round())}/s';
+}
+
+String formatUptime(int sec) {
+  if (sec <= 0) return '-';
+  final d = sec ~/ 86400;
+  final h = (sec % 86400) ~/ 3600;
+  final m = (sec % 3600) ~/ 60;
+  if (d > 0) return '${d}d ${h}h';
+  if (h > 0) return '${h}h ${m}m';
+  return '${m}m';
+}

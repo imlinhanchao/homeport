@@ -1,13 +1,17 @@
 <template>
   <div class="flex flex-col h-full min-h-0">
     <!-- Snippets & Session Controls -->
-    <div class="px-3 py-1.5 border-b flex items-center justify-between gap-2 text-xs" style="background: var(--bg-surface); border-color: var(--border-subtle)">
+    <div
+      class="px-3.5 py-2 border-b flex items-center justify-between gap-2 text-xs"
+      style="background: var(--bg-surface); border-color: var(--border-subtle)"
+    >
       <div class="flex items-center gap-2 overflow-x-auto">
-        <span class="mono shrink-0" :style="{ color: connected ? 'var(--ok)' : 'var(--warn)' }">
-          {{ connected ? '● PTY 已连接' : '○ 已断开' }}
+        <span class="ops-badge mono" :class="connected ? 'ops-badge-ok' : 'ops-badge-warn'">
+          <span class="w-1.5 h-1.5 rounded-full" :style="{ background: connected ? 'var(--ok)' : 'var(--warn)' }" />
+          {{ connected ? 'PTY 已连接' : '已断开' }}
         </span>
-        <span v-if="sessionId" class="mono text-[11px]" style="color: var(--text-muted)">SID: {{ sessionId.slice(0, 8) }}</span>
-        <div class="h-3 w-px" style="background: var(--border-subtle)"></div>
+        <span v-if="sessionId" class="mono text-xs" style="color: var(--text-muted)">SID: {{ sessionId.slice(0, 8) }}</span>
+        <div class="h-3.5 w-px" style="background: var(--border-subtle)"></div>
         <span style="color: var(--text-muted)" class="shrink-0">快捷命令:</span>
         <n-button
           v-for="sn in snippets"
@@ -21,18 +25,22 @@
         </n-button>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <n-button size="tiny" @click="reconnect">重连</n-button>
+        <n-button size="tiny" secondary @click="reconnect">
+          <template #icon><RefreshCw class="w-3 h-3" /></template>
+          重连
+        </n-button>
       </div>
     </div>
 
     <!-- XTerm Mount -->
-    <div ref="termContainer" class="flex-1 min-h-0 p-1.5" style="background: #0a0e14"></div>
+    <div ref="termContainer" class="flex-1 min-h-0 p-2" style="background: var(--bg-terminal)"></div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NButton } from 'naive-ui'
+import { RefreshCw } from 'lucide-vue-next'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { apiFetch, getAccessToken } from '@/api/client'
@@ -134,7 +142,7 @@ onMounted(async () => {
     fontSize: 13,
     fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
     theme: {
-      background: '#0a0e14',
+      background: '#080c14',
       foreground: '#e2e8f0',
       cursor: '#38bdf8',
       selectionBackground: 'rgba(56,189,248,0.28)'

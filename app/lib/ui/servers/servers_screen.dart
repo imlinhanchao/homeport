@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
+import '../../core/theme/app_theme.dart';
+import '../shared/ops_widgets.dart';
 
 class ServersScreen extends ConsumerStatefulWidget {
   final void Function(String serverId) onOpenTerminal;
@@ -42,16 +45,45 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
     }
   }
 
-  void _showAddServerDialog() {
+  void _showAddGroupDialog() {
+    final ctrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('添加服务器分组'),
+        content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: '分组名称')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () async {
+              final name = ctrl.text.trim();
+              if (name.isEmpty) return;
+              await ref.read(appProvider.notifier).api.request('POST', '/api/v1/server-groups', body: {'name': name});
+              if (ctx.mounted) Navigator.pop(ctx);
+              await ref.read(appProvider.notifier).refreshAll();
+            },
+            child: const Text('创建'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showServerDialog({ServerItem? existing}) {
     if (_credentials.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先在「凭证库」选项卡创建一个 SSH 凭证')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先在「SSH 凭证库」选项卡创建一个 SSH 凭证')));
+      _tabCtrl.animateTo(1);
       return;
     }
-    final nameCtrl = TextEditingController();
-    final hostCtrl = TextEditingController();
-    final portCtrl = TextEditingController(text: '22');
-    var credId = _credentials.first['id'] as String;
-    var jumpId = '';
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final hostCtrl = TextEditingController(text: existing?.host ?? '');
+    final portCtrl = TextEditingController(text: '${existing?.port ?? 22}');
+    final intervalCtrl = TextEditingController(text: '${existing?.pollIntervalSec ?? 15}');
+    var groupId = existing?.groupId ?? '';
+    var credId = (existing != null && _credentials.any((c) => c['id'] == existing.credentialId))
+        ? existing.credentialId
+        : (_credentials.first['id'] as String);
+    var jumpId = existing?.jumpServerId ?? '';
     var testingDraft = false;
     var testOk = false;
     var testMsg = '';
@@ -59,129 +91,166 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: const Text('添加服务器'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '显示名称')),
-                const SizedBox(height: 8),
-                TextField(controller: hostCtrl, decoration: const InputDecoration(labelText: '主机 IP / 域名')),
-                const SizedBox(height: 8),
-                TextField(controller: portCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SSH 端口')),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: credId,
-                  decoration: const InputDecoration(labelText: '绑定 SSH 凭证'),
-                  items: _credentials
-                      .map((c) => DropdownMenuItem(value: c['id'] as String, child: Text('${c['name']} (${c['username']})')))
-                      .toList(),
-                  onChanged: (v) => setS(() => credId = v ?? credId),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: jumpId,
-                  decoration: const InputDecoration(labelText: 'SSH 跳板机 (可选)'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('直连 (无跳板机)')),
-                    ...ref.read(appProvider).servers.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))),
-                  ],
-                  onChanged: (v) => setS(() => jumpId = v ?? ''),
-                ),
-                if (testMsg.isNotEmpty) ...[
+        builder: (ctx, setS) {
+          final c = OpsColors.of(ctx);
+          final groups = ref.read(appProvider).groups;
+          final servers = ref.read(appProvider).servers.where((s) => s.id != existing?.id).toList();
+          return AlertDialog(
+            title: Text(existing == null ? '添加服务器' : '编辑服务器'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '显示名称')),
                   const SizedBox(height: 10),
-                  Text(
-                    testMsg,
-                    style: TextStyle(fontSize: 12, color: testOk ? Colors.greenAccent : Colors.redAccent),
+                  DropdownButtonFormField<String>(
+                    initialValue: groups.any((g) => g['id'] == groupId) ? groupId : '',
+                    decoration: const InputDecoration(labelText: '所属分组'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('无分组')),
+                      ...groups.map((g) => DropdownMenuItem(value: g['id'] as String, child: Text(g['name'] as String? ?? ''))),
+                    ],
+                    onChanged: (v) => setS(() => groupId = v ?? ''),
                   ),
+                  const SizedBox(height: 10),
+                  TextField(controller: hostCtrl, decoration: const InputDecoration(labelText: '主机 IP / 域名')),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(controller: portCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SSH 端口')),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(controller: intervalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '采样间隔(秒)')),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: credId,
+                    decoration: const InputDecoration(labelText: '绑定 SSH 凭证'),
+                    items: _credentials
+                        .map((cr) => DropdownMenuItem(value: cr['id'] as String, child: Text('${cr['name']} (${cr['username']})')))
+                        .toList(),
+                    onChanged: (v) => setS(() => credId = v ?? credId),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: servers.any((s) => s.id == jumpId) ? jumpId : '',
+                    decoration: const InputDecoration(labelText: 'SSH 跳板机 (可选)'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('直连 (无跳板机)')),
+                      ...servers.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))),
+                    ],
+                    onChanged: (v) => setS(() => jumpId = v ?? ''),
+                  ),
+                  if (testMsg.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: testOk ? c.okSoft : c.critSoft,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: (testOk ? c.ok : c.crit).withValues(alpha: 0.4)),
+                      ),
+                      child: Text(testMsg, style: TextStyle(fontSize: 12, color: testOk ? c.ok : c.crit)),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          actions: [
-            OutlinedButton(
-              onPressed: testingDraft
-                  ? null
-                  : () async {
-                      if (hostCtrl.text.trim().isEmpty) {
+            actions: [
+              OutlinedButton(
+                onPressed: testingDraft
+                    ? null
+                    : () async {
+                        if (hostCtrl.text.trim().isEmpty) {
+                          setS(() {
+                            testOk = false;
+                            testMsg = '请先填写主机地址';
+                          });
+                          return;
+                        }
                         setS(() {
-                          testOk = false;
-                          testMsg = '请先填写主机地址';
+                          testingDraft = true;
+                          testMsg = '正在测试 SSH 连接...';
                         });
-                        return;
-                      }
-                      setS(() {
-                        testingDraft = true;
-                        testMsg = '正在测试 SSH 连接...';
-                      });
-                      try {
-                        final res = await ref.read(appProvider.notifier).api.request(
-                          'POST',
-                          '/api/v1/servers/test-connection',
-                          body: {
-                            'host': hostCtrl.text.trim(),
-                            'port': int.tryParse(portCtrl.text) ?? 22,
-                            'credential_id': credId,
-                            'jump_server_id': jumpId,
-                          },
-                        ) as Map<String, dynamic>;
-                        setS(() {
-                          testingDraft = false;
-                          testOk = res['ok'] == true;
-                          testMsg = testOk ? '✓ 连接成功 (${res['latency_ms']}ms): ${res['uname']}' : '✗ 连接失败: ${res['error']}';
-                        });
-                      } catch (e) {
-                        setS(() {
-                          testingDraft = false;
-                          testOk = false;
-                          testMsg = '✗ 请求失败: $e';
-                        });
-                      }
-                    },
-              child: Text(testingDraft ? '测试中...' : '测试连接'),
-            ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-            FilledButton(
-              onPressed: () async {
-                await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers', body: {
-                  'name': nameCtrl.text.trim(),
-                  'host': hostCtrl.text.trim(),
-                  'port': int.tryParse(portCtrl.text) ?? 22,
-                  'credential_id': credId,
-                  'jump_server_id': jumpId,
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                await ref.read(appProvider.notifier).refreshAll();
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
+                        try {
+                          final res = await ref.read(appProvider.notifier).api.request(
+                            'POST',
+                            '/api/v1/servers/test-connection',
+                            body: {
+                              'host': hostCtrl.text.trim(),
+                              'port': int.tryParse(portCtrl.text) ?? 22,
+                              'credential_id': credId,
+                              'jump_server_id': jumpId,
+                            },
+                          ) as Map<String, dynamic>;
+                          setS(() {
+                            testingDraft = false;
+                            testOk = res['ok'] == true;
+                            testMsg = testOk ? '连接成功 (${res['latency_ms']}ms): ${res['uname']}' : '连接失败: ${res['error']}';
+                          });
+                        } catch (e) {
+                          setS(() {
+                            testingDraft = false;
+                            testOk = false;
+                            testMsg = '请求失败: $e';
+                          });
+                        }
+                      },
+                child: Text(testingDraft ? '测试中...' : '测试连接'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+              FilledButton(
+                onPressed: () async {
+                  final body = {
+                    'name': nameCtrl.text.trim(),
+                    'group_id': groupId,
+                    'host': hostCtrl.text.trim(),
+                    'port': int.tryParse(portCtrl.text) ?? 22,
+                    'credential_id': credId,
+                    'jump_server_id': jumpId,
+                    'poll_interval_sec': int.tryParse(intervalCtrl.text) ?? 15,
+                  };
+                  if (existing == null) {
+                    await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers', body: body);
+                  } else {
+                    await ref.read(appProvider.notifier).api.request('PUT', '/api/v1/servers/${existing.id}', body: body);
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await ref.read(appProvider.notifier).refreshAll();
+                },
+                child: const Text('保存'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  void _showAddCredDialog() {
-    final nameCtrl = TextEditingController();
-    final userCtrl = TextEditingController(text: 'root');
+  void _showCredDialog({Map<String, dynamic>? existing}) {
+    final nameCtrl = TextEditingController(text: existing?['name'] as String? ?? '');
+    final userCtrl = TextEditingController(text: existing?['username'] as String? ?? 'root');
     final passCtrl = TextEditingController();
     final keyCtrl = TextEditingController();
     final sudoCtrl = TextEditingController();
-    var authType = 'private_key';
+    var authType = existing?['auth_type'] as String? ?? 'private_key';
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('新建 SSH 凭证'),
+          title: Text(existing == null ? '新建 SSH 凭证' : '编辑 SSH 凭证'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '凭证名称')),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: authType,
                   decoration: const InputDecoration(labelText: '认证方式'),
@@ -191,14 +260,22 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                   ],
                   onChanged: (v) => setS(() => authType = v ?? 'private_key'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 TextField(controller: userCtrl, decoration: const InputDecoration(labelText: '用户名')),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 if (authType == 'password')
-                  TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'SSH 密码'))
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(labelText: existing == null ? 'SSH 密码' : 'SSH 密码 (留空不修改)'),
+                  )
                 else
-                  TextField(controller: keyCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'SSH 私钥 (PEM)')),
-                const SizedBox(height: 8),
+                  TextField(
+                    controller: keyCtrl,
+                    maxLines: 4,
+                    decoration: InputDecoration(labelText: existing == null ? 'SSH 私钥 (PEM)' : 'SSH 私钥 PEM (留空不修改)'),
+                  ),
+                const SizedBox(height: 10),
                 TextField(controller: sudoCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Sudo 提权密码 (可选)')),
               ],
             ),
@@ -207,14 +284,20 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
             FilledButton(
               onPressed: () async {
-                await ref.read(appProvider.notifier).api.request('POST', '/api/v1/credentials', body: {
+                final payload = <String, dynamic>{
                   'name': nameCtrl.text.trim(),
                   'auth_type': authType,
                   'username': userCtrl.text.trim(),
-                  'password': passCtrl.text,
-                  'private_key': keyCtrl.text,
-                  'sudo_password': sudoCtrl.text,
-                });
+                };
+                if (existing == null || passCtrl.text.isNotEmpty) payload['password'] = passCtrl.text;
+                if (existing == null || keyCtrl.text.isNotEmpty) payload['private_key'] = keyCtrl.text;
+                if (existing == null || sudoCtrl.text.isNotEmpty) payload['sudo_password'] = sudoCtrl.text;
+
+                if (existing == null) {
+                  await ref.read(appProvider.notifier).api.request('POST', '/api/v1/credentials', body: payload);
+                } else {
+                  await ref.read(appProvider.notifier).api.request('PUT', '/api/v1/credentials/${existing['id']}', body: payload);
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
                 await _loadCreds();
               },
@@ -229,11 +312,13 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider);
+    final c = OpsColors.of(context);
+
     return Column(
       children: [
         TabBar(
           controller: _tabCtrl,
-          tabs: const [Tab(text: '服务器列表'), Tab(text: 'SSH 凭证库')],
+          tabs: const [Tab(text: '服务器列表与分组'), Tab(text: 'SSH 凭证库')],
         ),
         Expanded(
           child: TabBarView(
@@ -241,67 +326,136 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
             children: [
               Scaffold(
                 floatingActionButton: app.isAdmin
-                    ? FloatingActionButton(onPressed: _showAddServerDialog, child: const Icon(Icons.add))
+                    ? FloatingActionButton(onPressed: () => _showServerDialog(), child: const Icon(Icons.add))
                     : null,
-                body: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: app.servers.length,
-                  itemBuilder: (_, i) {
-                    final s = app.servers[i];
-                    return Card(
-                      child: ListTile(
-                        leading: Icon(Icons.dns, color: s.status == 'online' ? Colors.greenAccent : Colors.grey),
-                        title: Text(s.name),
-                        subtitle: Text('${s.host}:${s.port} · ${s.status}'),
-                        trailing: Wrap(
-                          spacing: 4,
+                body: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (app.canOperate)
-                              IconButton(icon: const Icon(Icons.network_check), tooltip: '测试连接', onPressed: () => _testServer(s.id)),
-                            if (app.canOperate)
-                              IconButton(icon: const Icon(Icons.terminal), tooltip: '打开终端', onPressed: () => widget.onOpenTerminal(s.id)),
+                            Text('分组:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                            for (final g in app.groups)
+                              InputChip(
+                                label: Text(g['name'] as String? ?? ''),
+                                onDeleted: app.isAdmin
+                                    ? () async {
+                                        await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/server-groups/${g['id']}');
+                                        await ref.read(appProvider.notifier).refreshAll();
+                                      }
+                                    : null,
+                              ),
                             if (app.isAdmin)
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                                onPressed: () async {
-                                  await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/servers/${s.id}');
-                                  await ref.read(appProvider.notifier).refreshAll();
-                                },
+                              ActionChip(
+                                avatar: Icon(Icons.add, size: 16, color: c.accent),
+                                label: const Text('添加分组'),
+                                onPressed: _showAddGroupDialog,
                               ),
                           ],
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 12),
+                    if (app.servers.isEmpty)
+                      const OpsEmptyState(
+                        icon: Icons.dns_outlined,
+                        title: '尚未添加服务器',
+                        subtitle: '请先在「SSH 凭证库」创建认证凭证，再点击右下角 + 添加主机。',
+                      )
+                    else
+                      for (final s in app.servers) ...[
+                        Card(
+                          child: ListTile(
+                            leading: Icon(Icons.dns_rounded, color: s.status == 'online' ? c.ok : c.textMuted),
+                            title: Row(
+                              children: [
+                                Flexible(child: Text(s.name, overflow: TextOverflow.ellipsis)),
+                                const SizedBox(width: 8),
+                                OpsStatusBadge.serverStatus(context, s.status),
+                              ],
+                            ),
+                            subtitle: Text('${s.host}:${s.port}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',
+                                style: TextStyle(color: c.textSecondary)),
+                            trailing: Wrap(
+                              spacing: 2,
+                              children: [
+                                if (app.canOperate)
+                                  IconButton(icon: const Icon(Icons.network_check_rounded), tooltip: '测试连接', onPressed: () => _testServer(s.id)),
+                                if (app.canOperate)
+                                  IconButton(icon: Icon(Icons.terminal_rounded, color: c.accent), tooltip: '打开终端', onPressed: () => widget.onOpenTerminal(s.id)),
+                                if (app.isAdmin)
+                                  IconButton(icon: const Icon(Icons.edit_outlined), tooltip: '编辑', onPressed: () => _showServerDialog(existing: s)),
+                                if (app.isAdmin)
+                                  IconButton(
+                                    icon: Icon(Icons.delete_outline, color: c.crit),
+                                    tooltip: '删除',
+                                    onPressed: () async {
+                                      await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/servers/${s.id}');
+                                      await ref.read(appProvider.notifier).refreshAll();
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                  ],
                 ),
               ),
               Scaffold(
                 floatingActionButton: app.isAdmin
-                    ? FloatingActionButton(onPressed: _showAddCredDialog, child: const Icon(Icons.vpn_key))
+                    ? FloatingActionButton(onPressed: () => _showCredDialog(), child: const Icon(Icons.vpn_key_rounded))
                     : null,
-                body: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: _credentials.length,
-                  itemBuilder: (_, i) {
-                    final c = _credentials[i];
-                    return Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.key),
-                        title: Text(c['name'] as String? ?? ''),
-                        subtitle: Text('${c['username']} · ${c['auth_type']}'),
-                        trailing: app.isAdmin
-                            ? IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                                onPressed: () async {
-                                  await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/credentials/${c['id']}');
-                                  await _loadCreds();
-                                },
-                              )
-                            : null,
+                body: _credentials.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: OpsEmptyState(
+                          icon: Icons.vpn_key_outlined,
+                          title: '暂无 SSH 凭证',
+                          subtitle: '私钥与密码采用 AES-256-GCM 加密存储，点击右下角图标创建第一条凭证。',
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(14),
+                        itemCount: _credentials.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final cr = _credentials[i];
+                          return Card(
+                            child: ListTile(
+                              leading: Icon(Icons.key_rounded, color: c.accent),
+                              title: Text(cr['name'] as String? ?? ''),
+                              subtitle: Text('${cr['username']} · ${cr['auth_type']}', style: TextStyle(color: c.textSecondary)),
+                              trailing: app.isAdmin
+                                  ? Wrap(
+                                      spacing: 2,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(Icons.edit_outlined),
+                                          tooltip: '编辑',
+                                          onPressed: () => _showCredDialog(existing: cr),
+                                        ),
+                                        IconButton(
+                                          icon: Icon(Icons.delete_outline, color: c.crit),
+                                          tooltip: '删除',
+                                          onPressed: () async {
+                                            await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/credentials/${cr['id']}');
+                                            await _loadCreds();
+                                          },
+                                        ),
+                                      ],
+                                    )
+                                  : null,
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
             ],
           ),

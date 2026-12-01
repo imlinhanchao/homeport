@@ -29,18 +29,53 @@ const route = useRoute()
 
 const isPublicRoute = computed(() => Boolean(route.meta?.public) || (Boolean(route.meta?.optionalAuth) && !store.user))
 
-const themeOverrides = computed<GlobalThemeOverrides>(() => ({
-  common: {
-    primaryColor: '#38bdf8',
-    primaryColorHover: '#7dd3fc',
-    primaryColorPressed: '#0284c7',
-    borderRadius: '8px',
-    bodyColor: store.darkMode ? '#0b0f17' : '#f4f6fa',
-    cardColor: store.darkMode ? '#111827' : '#ffffff',
-    modalColor: store.darkMode ? '#111827' : '#ffffff',
-    popoverColor: store.darkMode ? '#172033' : '#ffffff'
+const themeOverrides = computed<GlobalThemeOverrides>(() => {
+  const dark = store.darkMode
+  return {
+    common: {
+      primaryColor: dark ? '#38bdf8' : '#0284c7',
+      primaryColorHover: dark ? '#7dd3fc' : '#0369a1',
+      primaryColorPressed: dark ? '#0ea5e9' : '#075985',
+      primaryColorSuppl: dark ? '#38bdf8' : '#0284c7',
+      infoColor: dark ? '#60a5fa' : '#2563eb',
+      successColor: dark ? '#10b981' : '#059669',
+      warningColor: dark ? '#f59e0b' : '#d97706',
+      errorColor: dark ? '#f43f5e' : '#dc2626',
+      borderRadius: '10px',
+      fontSize: '14px',
+      fontSizeMedium: '14px',
+      fontSizeLarge: '15px',
+      bodyColor: dark ? '#090d16' : '#f3f6fb',
+      cardColor: dark ? '#101726' : '#ffffff',
+      modalColor: dark ? '#101726' : '#ffffff',
+      popoverColor: dark ? '#162033' : '#ffffff',
+      tableColor: dark ? '#101726' : '#ffffff',
+      tableColorHover: dark ? '#162033' : '#f8fafc',
+      inputColor: dark ? '#162033' : '#f8fafc',
+      textColorBase: dark ? '#f1f5f9' : '#0f172a',
+      textColor1: dark ? '#f1f5f9' : '#0f172a',
+      textColor2: dark ? '#cbd5e1' : '#334155',
+      textColor3: dark ? '#8b9bb4' : '#526075',
+      borderColor: dark ? '#223049' : '#dce3ee',
+      dividerColor: dark ? '#223049' : '#dce3ee'
+    },
+    Button: {
+      textColorPrimary: dark ? '#062033' : '#ffffff',
+      textColorHoverPrimary: dark ? '#062033' : '#ffffff',
+      textColorPressedPrimary: dark ? '#062033' : '#ffffff',
+      textColorFocusPrimary: dark ? '#062033' : '#ffffff',
+      fontWeight: '500'
+    },
+    DataTable: {
+      thColor: dark ? '#162033' : '#f8fafc',
+      thTextColor: dark ? '#cbd5e1' : '#334155',
+      tdColor: dark ? '#101726' : '#ffffff',
+      tdColorHover: dark ? '#162033' : '#f8fafc',
+      borderColor: dark ? '#223049' : '#dce3ee',
+      fontSizeMedium: '14px'
+    }
   }
-}))
+})
 
 onMounted(() => {
   store.applyTheme()

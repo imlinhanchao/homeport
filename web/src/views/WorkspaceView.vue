@@ -1,35 +1,53 @@
 <template>
-  <div class="flex flex-col h-[calc(100vh-5.5rem)] min-h-0 surface-card overflow-hidden">
+  <div class="flex flex-col h-[calc(100vh-6rem)] min-h-0 surface-card overflow-hidden">
     <!-- Top Tabs & Actions -->
-    <div class="px-3 py-2 border-b flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-subtle); background: var(--bg-elevated)">
+    <div
+      class="px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2"
+      style="border-color: var(--border-subtle); background: var(--bg-elevated)"
+    >
       <div class="flex items-center gap-1.5 overflow-x-auto">
         <div
           v-for="tab in tabs"
           :key="tab.key"
-          @click="activeKey = tab.key"
-          class="flex items-center gap-2 px-3 py-1.5 rounded text-xs cursor-pointer border shrink-0"
+          class="flex items-center gap-1 rounded-lg border shrink-0 pr-1"
           :style="
             activeKey === tab.key
               ? { background: 'var(--bg-surface)', borderColor: 'var(--accent)', color: 'var(--text-primary)' }
               : { borderColor: 'transparent', color: 'var(--text-secondary)' }
           "
         >
-          <Terminal class="w-3.5 h-3.5 text-sky-400" />
-          <span class="mono">{{ tab.label }}</span>
-          <button @click.stop="closeTab(tab.key)" class="opacity-60 hover:opacity-100 ml-1">×</button>
+          <button
+            type="button"
+            @click="activeKey = tab.key"
+            class="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer"
+          >
+            <Terminal class="w-3.5 h-3.5" style="color: var(--accent)" />
+            <span class="mono">{{ tab.label }}</span>
+          </button>
+          <button
+            type="button"
+            @click.stop="closeTab(tab.key)"
+            class="p-1 rounded hover:opacity-100 opacity-65 cursor-pointer"
+            aria-label="关闭终端标签页"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
         </div>
 
         <n-dropdown :options="connectMenuOptions" @select="handleConnectSelect">
-          <n-button size="tiny" type="primary" secondary>+ 打开终端 / 恢复会话</n-button>
+          <n-button size="small" type="primary" secondary>
+            <template #icon><Plus class="w-3.5 h-3.5" /></template>
+            打开终端 / 恢复会话
+          </n-button>
         </n-dropdown>
       </div>
 
       <div v-if="activeTab" class="flex items-center gap-2">
-        <n-button size="tiny" :type="showSftp ? 'primary' : 'default'" @click="showSftp = !showSftp">
+        <n-button size="small" :type="showSftp ? 'primary' : 'default'" @click="showSftp = !showSftp">
           <template #icon><FolderOpen class="w-3.5 h-3.5" /></template>
           SFTP 文件
         </n-button>
-        <n-button size="tiny" :type="showAgent ? 'primary' : 'default'" @click="showAgent = !showAgent">
+        <n-button size="small" :type="showAgent ? 'primary' : 'default'" @click="showAgent = !showAgent">
           <template #icon><Bot class="w-3.5 h-3.5" /></template>
           AI 伴随助手
         </n-button>
@@ -57,7 +75,7 @@
       </div>
 
       <!-- Right Companion Agent Drawer -->
-      <div v-if="showAgent" class="w-96 shrink-0 border-l min-h-0" style="border-color: var(--border-subtle)">
+      <div v-if="showAgent" class="w-96 shrink-0 border-l min-h-0 hidden md:block" style="border-color: var(--border-subtle)">
         <AgentDrawer
           :server-id="activeTab.serverId"
           :terminal-session-id="activeTab.sessionId"
@@ -67,14 +85,32 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else class="flex-1 flex flex-col items-center justify-center p-8 space-y-4">
-      <Terminal class="w-12 h-12" style="color: var(--text-muted)" />
-      <div class="text-sm" style="color: var(--text-secondary)">选择一台纳管服务器开启交互式 SSH Shell、SFTP 文件管理与伴随式 AI Agent。</div>
-      <div class="flex flex-wrap gap-2 justify-center">
-        <n-button v-for="s in store.servers" :key="s.id" size="small" type="primary" secondary @click="openNewTab(s.id)">
-          连接 {{ s.name }} ({{ s.host }})
-        </n-button>
+    <div v-else class="flex-1 flex flex-col items-center justify-center p-8 space-y-5 text-center">
+      <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
+        <Terminal class="w-7 h-7" />
       </div>
+      <div class="space-y-1.5 max-w-lg">
+        <div class="text-base font-semibold">持久化 SSH 终端工作台</div>
+        <div class="text-sm" style="color: var(--text-secondary)">
+          选择一台纳管服务器开启交互式 SSH Shell、可视化 SFTP 文件管理与终端上下文 AI 助手；切换页面时当前终端会话将保持连接。
+        </div>
+      </div>
+      <div v-if="store.servers.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-w-2xl w-full">
+        <button
+          v-for="s in store.servers"
+          :key="s.id"
+          type="button"
+          @click="openNewTab(s.id)"
+          class="surface-elevated p-3 text-left flex items-center justify-between gap-2 hover:border-sky-500/50 cursor-pointer"
+        >
+          <div class="min-w-0">
+            <div class="text-sm font-semibold truncate">{{ s.name }}</div>
+            <div class="text-xs mono truncate" style="color: var(--text-muted)">{{ s.host }}:{{ s.port }}</div>
+          </div>
+          <Terminal class="w-4 h-4 shrink-0" style="color: var(--accent)" />
+        </button>
+      </div>
+      <n-button v-else type="primary" size="small" @click="router.push('/servers')">先去添加服务器</n-button>
     </div>
   </div>
 </template>
@@ -83,7 +119,7 @@
 import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton, NDropdown } from 'naive-ui'
-import { Bot, FolderOpen, Terminal } from 'lucide-vue-next'
+import { Bot, FolderOpen, Plus, Terminal, X } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 import TerminalPane from '@/components/TerminalPane.vue'
@@ -169,7 +205,8 @@ function consumeRouteQuery() {
   if (route.path !== '/workspace') return
   const qSrv = route.query.server as string | undefined
   const qAgent = route.query.agent as string | undefined
-  if (!qSrv && !qAgent) return
+  const qSftp = route.query.sftp as string | undefined
+  if (!qSrv && !qAgent && !qSftp) return
   if (qSrv) {
     const existing = tabs.value.find((t) => t.serverId === qSrv)
     if (existing) {
@@ -178,9 +215,8 @@ function consumeRouteQuery() {
       openNewTab(qSrv)
     }
   }
-  if (qAgent === '1') {
-    showAgent.value = true
-  }
+  if (qAgent === '1') showAgent.value = true
+  if (qSftp === '1') showSftp.value = true
   router.replace({ path: '/workspace' })
 }
 

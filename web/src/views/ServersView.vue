@@ -1,14 +1,31 @@
 <template>
-  <div class="space-y-5">
+  <div class="ops-page">
+    <!-- Standardized Page Header -->
+    <div class="ops-page-header">
+      <div>
+        <h2 class="ops-page-title">服务器主机与分组</h2>
+        <p class="ops-page-subtitle">支持 SSH 跳板机 (ProxyJump)、自定义采集频率与保存前实时连通测试。</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <n-button size="small" secondary @click="router.push('/credentials')">管理凭证库</n-button>
+        <n-button v-if="store.isAdmin" type="primary" size="small" @click="openModal()">
+          <template #icon><Plus class="w-3.5 h-3.5" /></template>
+          添加服务器
+        </n-button>
+      </div>
+    </div>
+
     <!-- Groups Bar -->
     <div class="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-semibold mr-1" style="color: var(--text-secondary)">分组:</span>
-        <n-tag v-for="g in store.groups" :key="g.id" closable @close="deleteGroup(g.id)">{{ g.name }}</n-tag>
-        <n-input v-model:value="newGroupName" size="tiny" placeholder="新分组名" style="width: 130px" @keyup.enter="createGroup" />
-        <n-button v-if="store.isAdmin" size="tiny" @click="createGroup">添加分组</n-button>
+        <span class="text-sm font-medium mr-1" style="color: var(--text-secondary)">服务器分组:</span>
+        <n-tag v-for="g in store.groups" :key="g.id" :closable="store.isAdmin" @close="deleteGroup(g.id)">{{ g.name }}</n-tag>
+        <span v-if="store.groups.length === 0" class="text-sm" style="color: var(--text-muted)">暂无分组</span>
       </div>
-      <n-button v-if="store.isAdmin" type="primary" size="small" @click="openModal()">添加服务器</n-button>
+      <div v-if="store.isAdmin" class="flex items-center gap-2">
+        <n-input v-model:value="newGroupName" size="small" placeholder="输入新分组名称" style="width: 160px" @keyup.enter="createGroup" />
+        <n-button size="small" secondary @click="createGroup">添加分组</n-button>
+      </div>
     </div>
 
     <!-- Servers Table -->
@@ -17,9 +34,16 @@
     </div>
 
     <!-- Add/Edit Server Modal -->
-    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑服务器' : '添加服务器'" style="max-width: 580px">
+    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑服务器' : '添加服务器'" style="max-width: 600px">
       <n-form class="space-y-3">
-        <div class="grid grid-cols-2 gap-3">
+        <n-alert v-if="credentials.length === 0" type="warning" title="尚无可用 SSH 凭证">
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <span>添加服务器前需要先创建一条 SSH 私钥或密码凭证。</span>
+            <n-button size="tiny" type="primary" @click="goCreateCredential">前往创建凭证</n-button>
+          </div>
+        </n-alert>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <n-form-item label="显示名称">
             <n-input v-model:value="form.name" placeholder="prod-web-01" />
           </n-form-item>
@@ -32,15 +56,17 @@
             />
           </n-form-item>
         </div>
-        <div class="grid grid-cols-3 gap-3">
-          <n-form-item label="主机 IP / 域名" class="col-span-2">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <n-form-item label="主机 IP / 域名" class="sm:col-span-2">
             <n-input v-model:value="form.host" placeholder="192.168.1.100" class="mono" />
           </n-form-item>
           <n-form-item label="SSH 端口">
             <n-input-number v-model:value="form.port" :min="1" :max="65535" class="w-full" />
           </n-form-item>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <n-form-item label="绑定 SSH 凭证">
             <n-select
               v-model:value="form.credential_id"
@@ -57,7 +83,8 @@
             />
           </n-form-item>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <n-form-item label="监控采样间隔 (秒)">
             <n-input-number v-model:value="form.poll_interval_sec" :min="5" :max="3600" class="w-full" />
           </n-form-item>
@@ -65,13 +92,14 @@
             <n-input v-model:value="form.notes" placeholder="用途/区域" />
           </n-form-item>
         </div>
+
         <div
           v-if="draftTestResult"
-          class="p-2.5 rounded text-xs mono border"
+          class="p-3 rounded-lg text-sm mono border"
           :style="
             draftTestResult.ok
-              ? { borderColor: 'var(--ok)', background: 'rgba(16,185,129,0.1)', color: 'var(--ok)' }
-              : { borderColor: 'var(--crit)', background: 'rgba(239,68,68,0.1)', color: 'var(--crit)' }
+              ? { borderColor: 'var(--ok)', background: 'var(--ok-soft)', color: 'var(--ok)' }
+              : { borderColor: 'var(--crit)', background: 'var(--crit-soft)', color: 'var(--crit)' }
           "
         >
           {{ draftTestResult.text }}
@@ -93,7 +121,10 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NPopconfirm, NSelect, NTag, useMessage } from 'naive-ui'
+import {
+  NAlert, NButton, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NPopconfirm, NSelect, NTag, useMessage
+} from 'naive-ui'
+import { Plus } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
 import { useAppStore, type ServerItem } from '@/stores/app'
 
@@ -145,6 +176,11 @@ async function deleteGroup(id: string) {
   await store.refreshFleet()
 }
 
+function goCreateCredential() {
+  showModal.value = false
+  router.push('/credentials')
+}
+
 function openModal(s?: ServerItem) {
   editingId.value = s ? s.id : ''
   form.name = s?.name || ''
@@ -180,12 +216,12 @@ async function testDraftSSH() {
       }
     )
     if (res.ok) {
-      draftTestResult.value = { ok: true, text: `✓ 连接成功 (${res.latency_ms}ms): ${res.uname}` }
+      draftTestResult.value = { ok: true, text: `连接成功 (${res.latency_ms}ms): ${res.uname}` }
     } else {
-      draftTestResult.value = { ok: false, text: `✗ 连接失败: ${res.error}` }
+      draftTestResult.value = { ok: false, text: `连接失败: ${res.error}` }
     }
   } catch (e: any) {
-    draftTestResult.value = { ok: false, text: `✗ 请求失败: ${e.message}` }
+    draftTestResult.value = { ok: false, text: `请求失败: ${e.message}` }
   } finally {
     testingDraft.value = false
   }
@@ -244,7 +280,14 @@ const columns = [
   {
     title: '状态',
     key: 'status',
-    render: (r: ServerItem) => h(NTag, { size: 'small', type: r.status === 'online' ? 'success' : r.status === 'offline' ? 'error' : 'default' }, () => r.status)
+    render: (r: ServerItem) =>
+      h(
+        'span',
+        {
+          class: `ops-badge ${r.status === 'online' ? 'ops-badge-ok' : r.status === 'offline' ? 'ops-badge-crit' : 'ops-badge-neutral'}`
+        },
+        r.status === 'online' ? '在线' : r.status === 'offline' ? '离线' : r.status || '未知'
+      )
   },
   { title: '系统', key: 'os_info', render: (r: ServerItem) => r.os_info || '-' },
   {
@@ -253,18 +296,18 @@ const columns = [
     render: (r: ServerItem) =>
       h('div', { class: 'flex gap-1.5 flex-wrap' }, [
         store.canOperate
-          ? h(NButton, { size: 'tiny', loading: testingId.value === r.id, onClick: () => testSSH(r.id) }, () => '测试 SSH')
+          ? h(NButton, { size: 'small', loading: testingId.value === r.id, onClick: () => testSSH(r.id) }, () => '测试 SSH')
           : null,
         store.canOperate
-          ? h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => router.push({ path: '/workspace', query: { server: r.id } }) }, () => '终端')
+          ? h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => router.push({ path: '/workspace', query: { server: r.id } }) }, () => '终端')
           : null,
-        store.isAdmin ? h(NButton, { size: 'tiny', onClick: () => openModal(r) }, () => '编辑') : null,
+        store.isAdmin ? h(NButton, { size: 'small', onClick: () => openModal(r) }, () => '编辑') : null,
         store.isAdmin
           ? h(
               NPopconfirm,
               { onPositiveClick: () => remove(r.id) },
               {
-                trigger: () => h(NButton, { size: 'tiny', type: 'error', secondary: true }, () => '删除'),
+                trigger: () => h(NButton, { size: 'small', type: 'error', secondary: true }, () => '删除'),
                 default: () => '确认移除该服务器及其历史监控数据？'
               }
             )

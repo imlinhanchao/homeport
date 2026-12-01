@@ -1,19 +1,25 @@
 <template>
-  <div :class="isEmbedded ? 'space-y-5' : 'min-h-screen p-6 max-w-6xl mx-auto space-y-5'" :style="isEmbedded ? undefined : 'background: var(--bg-canvas)'">
+  <div :class="isEmbedded ? 'ops-page' : 'min-h-screen p-6 max-w-6xl mx-auto ops-page'" :style="isEmbedded ? undefined : 'background: var(--bg-canvas)'">
     <!-- Top bar when opened publicly (without login) -->
-    <div v-if="!isEmbedded" class="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
+    <div v-if="!isEmbedded" class="ops-page-header">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
-          <Download class="w-4 h-4" />
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent)">
+          <Download class="w-5 h-5" />
         </div>
         <div>
-          <div class="font-semibold text-base">Server Master 客户端与服务端下载</div>
-          <div class="text-xs" style="color: var(--text-secondary)">通过 GitHub Releases API 实时获取最新版本</div>
+          <div class="ops-page-title">Server Master 客户端与服务端下载</div>
+          <div class="ops-page-subtitle">通过 GitHub Releases API 实时获取最新版本</div>
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <n-button quaternary size="small" @click="store.toggleTheme()" aria-label="切换主题">
+          <template #icon>
+            <Sun v-if="store.darkMode" class="w-4 h-4" />
+            <Moon v-else class="w-4 h-4" />
+          </template>
+        </n-button>
         <n-button size="small" secondary tag="a" :href="githubReleasesUrl" target="_blank">
-          <template #icon><ExternalLink class="w-3.5 h-3.5" /></template>
+          <template #icon><ExternalLink class="w-4 h-4" /></template>
           GitHub Releases
         </n-button>
         <n-button size="small" type="primary" @click="router.push('/login')">返回登录</n-button>
@@ -21,33 +27,31 @@
     </div>
 
     <!-- Header & Controls -->
-    <div class="surface-card p-5 flex flex-wrap items-center justify-between gap-4">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-lg font-semibold">版本发布中心</h1>
-          <n-tag v-if="release?.tag_name" type="success" size="small" class="mono">
-            {{ release.tag_name }}
-          </n-tag>
-          <n-tag v-else-if="notFound" type="warning" size="small">暂无正式 Release</n-tag>
-          <n-tag size="small" class="mono">仓库: {{ githubRepo }}</n-tag>
-          <n-tag v-if="sourceMode" size="small" type="info">{{ sourceMode }}</n-tag>
+    <div class="ops-page-header">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="ops-page-title">版本发布中心</h2>
+          <span v-if="release?.tag_name" class="ops-badge ops-badge-ok mono">{{ release.tag_name }}</span>
+          <span v-else-if="notFound" class="ops-badge ops-badge-warn">暂无正式 Release</span>
+          <span class="ops-badge ops-badge-neutral mono">仓库: {{ githubRepo }}</span>
+          <span v-if="sourceMode" class="ops-badge ops-badge-info">{{ sourceMode }}</span>
         </div>
-        <p class="text-xs" style="color: var(--text-secondary)">
-          支持 Android、HarmonyOS NEXT、Windows、macOS、Linux 客户端与多架构 Go 服务端单文件（不含 iOS）
+        <p class="ops-page-subtitle">
+          提供 Android、HarmonyOS NEXT、Windows、macOS、Linux 客户端与多架构 Go 服务端单文件（不含 iOS）
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <n-button size="small" :loading="loading" @click="loadAll(true)">
-          <template #icon><RefreshCw class="w-3.5 h-3.5" /></template>
+          <template #icon><RefreshCw class="w-4 h-4" /></template>
           刷新最新版本
         </n-button>
         <n-button size="small" secondary tag="a" :href="release?.html_url || githubReleasesUrl" target="_blank">
-          <template #icon><ExternalLink class="w-3.5 h-3.5" /></template>
+          <template #icon><ExternalLink class="w-4 h-4" /></template>
           在 GitHub 查看
         </n-button>
-        <n-button v-if="store.isAdmin" size="small" quaternary @click="openRepoModal">
-          <template #icon><Settings class="w-3.5 h-3.5" /></template>
+        <n-button v-if="store.isAdmin" size="small" secondary @click="openRepoModal">
+          <template #icon><Settings class="w-4 h-4" /></template>
           配置仓库
         </n-button>
       </div>
@@ -55,12 +59,12 @@
 
     <!-- Loading skeleton -->
     <div v-if="loading && !release" class="surface-card p-10 text-center text-sm" style="color: var(--text-secondary)">
-      正在通过 GitHub Releases API 获取 {{ githubRepo }} 最新版本...
+      正在通过 GitHub Releases API 获取 <span class="mono">{{ githubRepo }}</span> 最新版本...
     </div>
 
     <!-- Error state -->
     <n-alert v-else-if="errorMsg" type="error" title="获取 GitHub Release 失败">
-      <div class="space-y-2 text-xs">
+      <div class="space-y-2 text-sm">
         <div>{{ errorMsg }}</div>
         <div>
           可直接访问
@@ -75,9 +79,9 @@
       <n-alert type="info" title="尚未检测到已发布的 GitHub Release">
         当前仓库 <span class="mono font-medium">{{ githubRepo }}</span> 还没有公开发布带 <span class="mono">v*</span> 标签的 Release。
       </n-alert>
-      <div class="text-xs space-y-2" style="color: var(--text-secondary)">
+      <div class="text-sm space-y-2" style="color: var(--text-secondary)">
         <div>推送版本标签或手动触发 GitHub Actions 工作流后，系统会自动构建全平台安装包并在此页面展示：</div>
-        <pre class="p-3 rounded border mono overflow-x-auto" style="border-color: var(--border-subtle); background: var(--bg-canvas)">git tag v1.0.0
+        <pre class="ops-code-block">git tag v1.0.0
 git push origin v1.0.0</pre>
       </div>
       <div>
@@ -89,15 +93,21 @@ git push origin v1.0.0</pre>
 
     <template v-else-if="release">
       <!-- Recommended Current OS Banner -->
-      <div v-if="recommendedAsset" class="surface-card p-5 flex flex-wrap items-center justify-between gap-4" style="border-color: var(--accent)">
-        <div class="flex items-center gap-3.5">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
+      <div
+        v-if="recommendedAsset"
+        class="surface-card p-5 flex flex-wrap items-center justify-between gap-4"
+        style="border-color: var(--accent-border); background: var(--bg-surface)"
+      >
+        <div class="flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent)">
             <Download class="w-5 h-5" />
           </div>
           <div>
-            <div class="text-xs font-medium" style="color: var(--accent)">为当前设备推荐下载 · {{ recommendedAsset.platformLabel }}</div>
-            <div class="font-semibold text-sm mt-0.5 mono">{{ recommendedAsset.asset.name }}</div>
-            <div class="text-xs mt-0.5" style="color: var(--text-secondary)">
+            <div class="text-xs font-semibold uppercase tracking-wide" style="color: var(--accent)">
+              为当前设备推荐 · {{ recommendedAsset.platformLabel }}
+            </div>
+            <div class="font-semibold text-base mt-0.5 mono">{{ recommendedAsset.asset.name }}</div>
+            <div class="text-sm mt-0.5" style="color: var(--text-secondary)">
               大小 {{ formatBytes(recommendedAsset.asset.size) }} · 下载 {{ recommendedAsset.asset.download_count }} 次 · 发布于 {{ formatTime(release.published_at) }}
             </div>
           </div>
@@ -113,40 +123,39 @@ git push origin v1.0.0</pre>
 
       <!-- Client Apps Section -->
       <div class="surface-card p-5 space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold">客户端安装包（全平台，不含 iOS）</h2>
-            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">连接任意 Server Master 服务端即可使用监控、SSH 终端、SFTP、AI Agent 与 MCP</p>
+            <h3 class="text-base font-semibold">客户端安装包（全平台，不含 iOS）</h3>
+            <p class="text-sm mt-0.5" style="color: var(--text-secondary)">连接任意 Server Master 服务端即可使用监控、SSH 终端、SFTP、AI Agent 与 MCP</p>
           </div>
-          <span class="text-xs mono" style="color: var(--text-secondary)">{{ clientAssets.length }} 个文件</span>
+          <span class="ops-badge ops-badge-neutral mono">{{ clientAssets.length }} 个文件</span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div
             v-for="item in clientAssets"
             :key="item.asset.name"
-            class="p-4 rounded-lg border flex flex-col justify-between gap-3"
-            style="border-color: var(--border-subtle)"
+            class="surface-elevated p-4 flex flex-col justify-between gap-3"
           >
-            <div class="space-y-1.5">
+            <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 font-medium text-sm">
-                  <component :is="item.icon" class="w-4 h-4" style="color: var(--accent)" />
+                <div class="flex items-center gap-2 font-semibold text-sm">
+                  <component :is="item.icon" class="w-4 h-4 shrink-0" style="color: var(--accent)" />
                   <span>{{ item.platformLabel }}</span>
                 </div>
-                <n-tag size="tiny" :type="item.tagType">{{ item.badge }}</n-tag>
+                <span class="ops-badge" :class="item.badgeClass">{{ item.badge }}</span>
               </div>
-              <div class="text-xs mono break-all" style="color: var(--text-secondary)">{{ item.asset.name }}</div>
-              <div class="text-xs" style="color: var(--text-muted)">{{ item.hint }}</div>
+              <div class="text-sm mono break-all" style="color: var(--text-secondary)">{{ item.asset.name }}</div>
+              <div v-if="item.hint" class="text-xs" style="color: var(--text-muted)">{{ item.hint }}</div>
             </div>
 
-            <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--border-subtle)">
-              <span class="text-xs mono" style="color: var(--text-secondary)">
+            <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--border-subtle)">
+              <span class="text-xs mono" style="color: var(--text-muted)">
                 {{ formatBytes(item.asset.size) }} · {{ item.asset.download_count }} 次
               </span>
               <div class="flex items-center gap-1.5">
-                <n-button size="tiny" quaternary @click="copyUrl(item.asset.browser_download_url)">复制</n-button>
-                <n-button size="tiny" type="primary" tag="a" :href="item.asset.browser_download_url" target="_blank">下载</n-button>
+                <n-button size="small" quaternary @click="copyUrl(item.asset.browser_download_url)">复制</n-button>
+                <n-button size="small" type="primary" tag="a" :href="item.asset.browser_download_url" target="_blank">下载</n-button>
               </div>
             </div>
           </div>
@@ -155,39 +164,38 @@ git push origin v1.0.0</pre>
 
       <!-- Server Binaries Section -->
       <div class="surface-card p-5 space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold">服务端程序（单二进制内嵌 Web 控制台）</h2>
-            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">下载解压后直接运行 <span class="mono">./server-master</span> 即可启动完整服务</p>
+            <h3 class="text-base font-semibold">服务端程序（单二进制内嵌 Web 控制台）</h3>
+            <p class="text-sm mt-0.5" style="color: var(--text-secondary)">下载解压后直接运行 <span class="mono">./server-master</span> 即可启动完整服务</p>
           </div>
-          <span class="text-xs mono" style="color: var(--text-secondary)">{{ serverAssets.length }} 个文件</span>
+          <span class="ops-badge ops-badge-neutral mono">{{ serverAssets.length }} 个文件</span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div
             v-for="item in serverAssets"
             :key="item.asset.name"
-            class="p-4 rounded-lg border flex flex-col justify-between gap-3"
-            style="border-color: var(--border-subtle)"
+            class="surface-elevated p-4 flex flex-col justify-between gap-3"
           >
-            <div class="space-y-1.5">
+            <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 font-medium text-sm">
-                  <Server class="w-4 h-4" style="color: var(--accent)" />
+                <div class="flex items-center gap-2 font-semibold text-sm">
+                  <Server class="w-4 h-4 shrink-0" style="color: var(--accent)" />
                   <span>{{ item.platformLabel }}</span>
                 </div>
-                <n-tag size="tiny" type="default" class="mono">{{ item.badge }}</n-tag>
+                <span class="ops-badge ops-badge-neutral mono">{{ item.badge }}</span>
               </div>
-              <div class="text-xs mono break-all" style="color: var(--text-secondary)">{{ item.asset.name }}</div>
+              <div class="text-sm mono break-all" style="color: var(--text-secondary)">{{ item.asset.name }}</div>
             </div>
 
-            <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--border-subtle)">
-              <span class="text-xs mono" style="color: var(--text-secondary)">
+            <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--border-subtle)">
+              <span class="text-xs mono" style="color: var(--text-muted)">
                 {{ formatBytes(item.asset.size) }} · {{ item.asset.download_count }} 次
               </span>
               <div class="flex items-center gap-1.5">
-                <n-button size="tiny" quaternary @click="copyUrl(item.asset.browser_download_url)">复制</n-button>
-                <n-button size="tiny" secondary tag="a" :href="item.asset.browser_download_url" target="_blank">下载</n-button>
+                <n-button size="small" quaternary @click="copyUrl(item.asset.browser_download_url)">复制</n-button>
+                <n-button size="small" secondary tag="a" :href="item.asset.browser_download_url" target="_blank">下载</n-button>
               </div>
             </div>
           </div>
@@ -196,36 +204,35 @@ git push origin v1.0.0</pre>
 
       <!-- Other Assets & Release Notes -->
       <div v-if="otherAssets.length > 0" class="surface-card p-5 space-y-3">
-        <h2 class="text-sm font-semibold">校验文件与其它产物</h2>
+        <h3 class="text-base font-semibold">校验文件与其它产物</h3>
         <div class="space-y-2">
           <div
             v-for="asset in otherAssets"
             :key="asset.name"
-            class="flex items-center justify-between p-2.5 rounded border text-xs"
-            style="border-color: var(--border-subtle)"
+            class="surface-elevated flex items-center justify-between p-3 text-sm"
           >
             <span class="mono">{{ asset.name }} ({{ formatBytes(asset.size) }})</span>
-            <n-button size="tiny" secondary tag="a" :href="asset.browser_download_url" target="_blank">下载</n-button>
+            <n-button size="small" secondary tag="a" :href="asset.browser_download_url" target="_blank">下载</n-button>
           </div>
         </div>
       </div>
 
-      <div v-if="release.body" class="surface-card p-5 space-y-2">
+      <div v-if="release.body" class="surface-card p-5 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold">更新说明 (Release Notes)</h2>
+          <h3 class="text-base font-semibold">更新说明 (Release Notes)</h3>
           <span class="text-xs" style="color: var(--text-muted)">发布于 {{ formatTime(release.published_at) }}</span>
         </div>
-        <pre class="text-xs whitespace-pre-wrap p-3 rounded border" style="border-color: var(--border-subtle); background: var(--bg-canvas); color: var(--text-secondary)">{{ release.body }}</pre>
+        <pre class="ops-code-block whitespace-pre-wrap">{{ release.body }}</pre>
       </div>
     </template>
 
     <!-- Admin GitHub Repo Config Modal -->
-    <n-modal v-model:show="showRepoModal" preset="card" title="配置 GitHub Release 仓库" class="max-w-md">
+    <n-modal v-model:show="showRepoModal" preset="card" title="配置 GitHub Release 仓库" style="max-width: 460px">
       <n-form @submit.prevent="saveRepoConfig" class="space-y-3">
         <n-form-item label="GitHub 仓库 (owner/repo 或完整 URL)">
-          <n-input v-model:value="repoInput" placeholder="imlinhanchao/svr" />
+          <n-input v-model:value="repoInput" placeholder="imlinhanchao/svr" class="mono" />
         </n-form-item>
-        <div class="text-xs" style="color: var(--text-secondary)">
+        <div class="text-sm" style="color: var(--text-secondary)">
           页面将直接请求 GitHub API <span class="mono">/repos/{owner}/{repo}/releases/latest</span> 获取最新版本与下载地址。
         </div>
         <div class="flex justify-end gap-2">
@@ -240,9 +247,9 @@ git push origin v1.0.0</pre>
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { NAlert, NButton, NForm, NFormItem, NInput, NModal, NTag, useMessage } from 'naive-ui'
+import { NAlert, NButton, NForm, NFormItem, NInput, NModal, useMessage } from 'naive-ui'
 import {
-  Download, ExternalLink, Laptop, Monitor, RefreshCw, Server, Settings, Smartphone
+  Download, ExternalLink, Laptop, Monitor, Moon, RefreshCw, Server, Settings, Smartphone, Sun
 } from 'lucide-vue-next'
 import { apiFetch, formatBytes } from '@/api/client'
 import { useAppStore } from '@/stores/app'
@@ -268,7 +275,7 @@ interface ClassifiedAsset {
   osKey: string
   platformLabel: string
   badge: string
-  tagType: 'default' | 'success' | 'info' | 'warning'
+  badgeClass: string
   hint: string
   icon: typeof Smartphone
   asset: ReleaseAsset
@@ -318,7 +325,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       osKey: 'server',
       platformLabel: label,
       badge,
-      tagType: 'default',
+      badgeClass: 'ops-badge-neutral',
       hint: '',
       icon: Server,
       asset
@@ -331,8 +338,8 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       osKey: 'android',
       platformLabel: 'Android 客户端',
       badge: 'APK',
-      tagType: 'success',
-      hint: 'Android 8.0+ 通用安装包',
+      badgeClass: 'ops-badge-ok',
+      hint: 'Android 8.0+ 通用签名安装包 (com.sxisa.svr)',
       icon: Smartphone,
       asset
     }
@@ -343,7 +350,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       osKey: 'harmonyos',
       platformLabel: 'HarmonyOS NEXT',
       badge: 'HAP 未签名',
-      tagType: 'info',
+      badgeClass: 'ops-badge-info',
       hint: '纯血鸿蒙安装包（未签名，需签名后安装或调试）',
       icon: Smartphone,
       asset
@@ -355,7 +362,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       osKey: 'windows',
       platformLabel: 'Windows 桌面端',
       badge: 'Win x64',
-      tagType: 'info',
+      badgeClass: 'ops-badge-info',
       hint: '解压后运行 server_master_app.exe',
       icon: Monitor,
       asset
@@ -367,7 +374,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       osKey: 'macos',
       platformLabel: 'macOS 桌面端',
       badge: 'macOS',
-      tagType: 'default',
+      badgeClass: 'ops-badge-neutral',
       hint: '解压后拖入“应用程序”运行',
       icon: Laptop,
       asset
@@ -379,7 +386,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
       osKey: 'linux',
       platformLabel: 'Linux 桌面端',
       badge: 'GTK x64',
-      tagType: 'default',
+      badgeClass: 'ops-badge-neutral',
       hint: '解压后运行 bundle 内的可执行文件',
       icon: Monitor,
       asset
@@ -390,7 +397,7 @@ function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
     osKey: 'other',
     platformLabel: asset.name,
     badge: 'Asset',
-    tagType: 'default',
+    badgeClass: 'ops-badge-neutral',
     hint: '',
     icon: Download,
     asset
@@ -504,7 +511,6 @@ async function loadAll(forceRefresh = false) {
       }
       return
     } catch {
-      // Fallback to server proxy when direct browser access fails or hits rate limits
       const proxied = await fetchFromServerProxy(forceRefresh)
       sourceMode.value = '服务端代理'
       if (proxied === 'not_found') {

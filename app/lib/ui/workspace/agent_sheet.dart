@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
+import '../../core/theme/app_theme.dart';
 
 class AgentChatItem {
   final String kind; // user, assistant, tool, approval, error
@@ -45,12 +46,41 @@ class CompanionAgentPanel extends ConsumerStatefulWidget {
 }
 
 class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
+  static const _starterPrompts = [
+    '检查系统 CPU / 内存占用最高的进程',
+    '检查磁盘与 inode 使用情况',
+    '排查最近异常的 systemd 服务',
+  ];
+
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final List<AgentChatItem> _items = [];
+  List<Map<String, dynamic>> _providers = [];
+  String _selectedProviderId = '';
   String _conversationId = '';
   String _safetyMode = 'smart';
   bool _streaming = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProviders();
+  }
+
+  Future<void> _loadProviders() async {
+    try {
+      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/llm-providers') as List;
+      final cast = list.cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      final def = cast.where((p) => p['is_default'] == true).firstOrNull ?? cast.firstOrNull;
+      setState(() {
+        _providers = cast;
+        if (_selectedProviderId.isEmpty && def != null) {
+          _selectedProviderId = def['id'] as String? ?? '';
+        }
+      });
+    } catch (_) {}
+  }
 
   List<String> _extractCodeBlocks(String txt) {
     final reg = RegExp(r'```(?:bash|sh|shell)?\n([\s\S]*?)```');
@@ -70,6 +100,7 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
     final conv = await ref.read(appProvider.notifier).api.request('POST', '/api/v1/agent/conversations', body: {
       'title': 'App Assistant',
       'server_id': widget.serverId,
+      'provider_id': _selectedProviderId,
       'safety_mode': _safetyMode,
     }) as Map<String, dynamic>;
     _conversationId = conv['id'] as String;
@@ -115,10 +146,10 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
     _scrollBottom();
   }
 
-  Future<void> _send() async {
-    final txt = _inputCtrl.text.trim();
+  Future<void> _send([String? quick]) async {
+    final txt = (quick ?? _inputCtrl.text).trim();
     if (txt.isEmpty || _streaming) return;
-    _inputCtrl.clear();
+    if (quick == null) _inputCtrl.clear();
     setState(() {
       _items.add(AgentChatItem(kind: 'user', text: txt));
       _streaming = true;
@@ -129,6 +160,7 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
       await for (final ev in ref.read(appProvider.notifier).api.postSSE('/api/v1/agent/conversations/$cid/chat', {
         'message': txt,
         'server_id': widget.serverId,
+        'provider_id': _selectedProviderId,
         'safety_mode': _safetyMode,
         'terminal_session_id': widget.terminalSessionId ?? '',
       })) {
@@ -165,154 +197,235 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final c = OpsColors.of(context);
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: Column(
             children: [
-              const Icon(Icons.smart_toy, size: 18, color: Color(0xFF38BDF8)),
-              const SizedBox(width: 8),
-              const Text('Linux AI 助手', style: TextStyle(fontWeight: FontWeight.w600)),
-              const Spacer(),
-              DropdownButton<String>(
-                value: _safetyMode,
-                isDense: true,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(value: 'smart', child: Text('智能分级', style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(value: 'strict', child: Text('严格确认', style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(value: 'auto', child: Text('全自动', style: TextStyle(fontSize: 12))),
+              Row(
+                children: [
+                  Icon(Icons.smart_toy_outlined, size: 19, color: c.accent),
+                  const SizedBox(width: 8),
+                  Text('Linux AI 助手', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: c.textPrimary)),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.add_comment_outlined, size: 19),
+                    tooltip: '新对话',
+                    onPressed: () => setState(() {
+                      _conversationId = '';
+                      _items.clear();
+                    }),
+                  ),
                 ],
-                onChanged: (v) => setState(() => _safetyMode = v ?? 'smart'),
               ),
-              IconButton(
-                icon: const Icon(Icons.add_comment_outlined, size: 18),
-                tooltip: '新对话',
-                onPressed: () => setState(() {
-                  _conversationId = '';
-                  _items.clear();
-                }),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _safetyMode,
+                      isDense: true,
+                      decoration: const InputDecoration(labelText: '安全策略', isDense: true),
+                      items: const [
+                        DropdownMenuItem(value: 'smart', child: Text('智能分级', style: TextStyle(fontSize: 13))),
+                        DropdownMenuItem(value: 'strict', child: Text('严格确认', style: TextStyle(fontSize: 13))),
+                        DropdownMenuItem(value: 'auto', child: Text('全自动', style: TextStyle(fontSize: 13))),
+                      ],
+                      onChanged: (v) => setState(() => _safetyMode = v ?? 'smart'),
+                    ),
+                  ),
+                  if (_providers.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _providers.any((p) => p['id'] == _selectedProviderId) ? _selectedProviderId : null,
+                        isDense: true,
+                        decoration: const InputDecoration(labelText: '模型渠道', isDense: true),
+                        items: _providers
+                            .map((p) => DropdownMenuItem(
+                                  value: p['id'] as String,
+                                  child: Text(p['name'] as String? ?? '', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setState(() => _selectedProviderId = v ?? ''),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: c.borderSubtle),
         Expanded(
-          child: ListView.builder(
-            controller: _scrollCtrl,
-            padding: const EdgeInsets.all(12),
-            itemCount: _items.length,
-            itemBuilder: (_, i) {
-              final item = _items[i];
-              if (item.kind == 'user') {
-                return Align(
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8, left: 32),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(item.text, style: const TextStyle(fontSize: 13)),
-                  ),
-                );
-              }
-              if (item.kind == 'assistant') {
-                final blocks = _extractCodeBlocks(item.text);
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
+          child: _items.isEmpty
+              ? Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(item.text, style: const TextStyle(fontSize: 13)),
-                        for (final cmd in blocks)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: FilledButton.tonalIcon(
-                                onPressed: () => widget.onInsertCommand(cmd),
-                                icon: const Icon(Icons.input, size: 14),
-                                label: const Text('填入终端', style: TextStyle(fontSize: 11)),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              if (item.kind == 'tool') {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('⚙ ${item.toolName} ${item.args ?? ''}', style: const TextStyle(fontSize: 11, color: Color(0xFF38BDF8))),
-                        if ((item.output ?? '').isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(item.output!, maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              if (item.kind == 'approval') {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  color: Colors.amber.withValues(alpha: 0.08),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('⚠ 确认执行命令: ${item.approval?['risk_reason'] ?? ''}', style: const TextStyle(fontSize: 12, color: Colors.amber, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 6),
-                        TextField(controller: item.cmdCtrl, enabled: !item.resolved, maxLines: 2, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                        Icon(Icons.auto_awesome_outlined, size: 30, color: c.accent),
                         const SizedBox(height: 8),
-                        if (!item.resolved)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(onPressed: () => _resolve(item, 'reject'), child: const Text('拒绝')),
-                              const SizedBox(width: 8),
-                              FilledButton(onPressed: () => _resolve(item, 'approve'), child: const Text('批准执行')),
-                            ],
-                          )
-                        else
-                          Text('已处理: ${item.resolvedStatus}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text('已注入主机与终端现场上下文', style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.center,
+                          children: _starterPrompts
+                              .map((q) => ActionChip(label: Text(q, style: const TextStyle(fontSize: 12)), onPressed: () => _send(q)))
+                              .toList(),
+                        ),
                       ],
                     ),
                   ),
-                );
-              }
-              return Text(item.text, style: const TextStyle(color: Colors.redAccent, fontSize: 12));
-            },
-          ),
+                )
+              : ListView.builder(
+                  controller: _scrollCtrl,
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _items.length,
+                  itemBuilder: (_, i) {
+                    final item = _items[i];
+                    if (item.kind == 'user') {
+                      return Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10, left: 32),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: c.accentSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(item.text, style: TextStyle(fontSize: 14, color: c.textPrimary)),
+                        ),
+                      );
+                    }
+                    if (item.kind == 'assistant') {
+                      final blocks = _extractCodeBlocks(item.text);
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item.text, style: TextStyle(fontSize: 14, height: 1.45, color: c.textPrimary)),
+                              for (final cmd in blocks)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: FilledButton.tonalIcon(
+                                      onPressed: () => widget.onInsertCommand(cmd),
+                                      icon: const Icon(Icons.input_rounded, size: 15),
+                                      label: const Text('填入终端', style: TextStyle(fontSize: 12)),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    if (item.kind == 'tool') {
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ExpansionTile(
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                          leading: Icon(Icons.build_circle_outlined, size: 18, color: c.accent),
+                          title: Text(item.toolName ?? 'tool', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.accent)),
+                          subtitle: (item.args ?? '').isNotEmpty
+                              ? Text(item.args!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.textMuted))
+                              : null,
+                          children: [
+                            if ((item.output ?? '').isNotEmpty)
+                              Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: c.bgElevated, borderRadius: BorderRadius.circular(8)),
+                                child: SelectableText(item.output!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                              ),
+                          ],
+                        ),
+                      );
+                    }
+                    if (item.kind == 'approval') {
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: c.warnSoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.warn.withValues(alpha: 0.5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.warning_amber_rounded, size: 18, color: c.warn),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    '命令审批: ${item.approval?['risk_reason'] ?? ''}',
+                                    style: TextStyle(color: c.warn, fontWeight: FontWeight.w600, fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: item.cmdCtrl,
+                              enabled: !item.resolved,
+                              maxLines: 2,
+                              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                            ),
+                            const SizedBox(height: 8),
+                            if (!item.resolved)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton(onPressed: () => _resolve(item, 'reject'), child: const Text('拒绝')),
+                                  const SizedBox(width: 8),
+                                  FilledButton(onPressed: () => _resolve(item, 'approve'), child: const Text('批准执行')),
+                                ],
+                              )
+                            else
+                              Text('状态: ${item.resolvedStatus}', style: TextStyle(fontSize: 12, color: c.textMuted)),
+                          ],
+                        ),
+                      );
+                    }
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: c.critSoft, borderRadius: BorderRadius.circular(8)),
+                      child: Text(item.text, style: TextStyle(color: c.crit, fontSize: 13)),
+                    );
+                  },
+                ),
         ),
         Padding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: _inputCtrl,
-                  decoration: const InputDecoration(hintText: '输入排查需求或命令意图...', isDense: true),
+                  decoration: const InputDecoration(hintText: '输入排障需求或命令意图...'),
                   onSubmitted: (_) => _send(),
                 ),
               ),
               const SizedBox(width: 8),
               FilledButton(
-                onPressed: _streaming ? null : _send,
-                child: _streaming ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('发送'),
+                onPressed: _streaming ? null : () => _send(),
+                child: _streaming
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('发送'),
               ),
             ],
           ),

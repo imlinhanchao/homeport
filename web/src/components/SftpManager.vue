@@ -1,62 +1,98 @@
 <template>
-  <div class="flex flex-col h-full min-h-0 p-3 space-y-3" style="background: var(--bg-surface)">
-    <!-- Toolbar -->
+  <div class="flex flex-col h-full min-h-0 p-3 space-y-2.5" style="background: var(--bg-surface)">
+    <!-- Breadcrumbs & Actions Toolbar -->
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-1.5 flex-1 min-w-0">
-        <n-button size="tiny" @click="goUp" title="上一级目录">↑</n-button>
-        <n-input v-model:value="currentPath" size="tiny" class="mono" @keyup.enter="loadDir(currentPath)" />
-        <n-button size="tiny" @click="loadDir(currentPath)">跳转</n-button>
+        <n-button size="small" secondary @click="goUp" title="上一级目录" aria-label="返回上级目录">
+          <template #icon><ArrowUp class="w-3.5 h-3.5" /></template>
+        </n-button>
+        <n-input v-model:value="currentPath" size="small" class="mono" @keyup.enter="loadDir(currentPath)" />
+        <n-button size="small" secondary @click="loadDir(currentPath)">跳转</n-button>
       </div>
       <div class="flex items-center gap-1.5">
-        <n-button size="tiny" @click="openMkdir">新建目录</n-button>
+        <n-button size="small" secondary @click="loadDir(currentPath)" title="刷新目录" aria-label="刷新目录">
+          <template #icon><RefreshCw class="w-3.5 h-3.5" /></template>
+        </n-button>
+        <n-button size="small" secondary @click="openMkdir">
+          <template #icon><FolderPlus class="w-3.5 h-3.5" /></template>
+          新建目录
+        </n-button>
         <label class="cursor-pointer">
           <input type="file" class="hidden" @change="handleUpload" />
-          <n-button size="tiny" type="primary" tag="span">上传文件</n-button>
+          <n-button size="small" type="primary" tag="span">
+            <template #icon><Upload class="w-3.5 h-3.5" /></template>
+            上传文件
+          </n-button>
         </label>
       </div>
     </div>
 
+    <!-- Interactive Breadcrumbs -->
+    <div class="flex items-center gap-1 flex-wrap text-xs mono px-1" style="color: var(--text-muted)">
+      <button type="button" class="hover:underline cursor-pointer" style="color: var(--accent)" @click="loadDir('/')">/</button>
+      <template v-for="(seg, idx) in pathSegments" :key="seg.fullPath">
+        <span>/</span>
+        <button
+          type="button"
+          class="hover:underline cursor-pointer"
+          :style="idx === pathSegments.length - 1 ? { color: 'var(--text-primary)', fontWeight: 600 } : { color: 'var(--accent)' }"
+          @click="loadDir(seg.fullPath)"
+        >
+          {{ seg.name }}
+        </button>
+      </template>
+    </div>
+
     <!-- File List -->
-    <div class="flex-1 min-h-0 overflow-auto border rounded" style="border-color: var(--border-subtle)">
-      <table class="w-full text-xs">
-        <thead class="sticky top-0" style="background: var(--bg-elevated); color: var(--text-secondary)">
+    <div class="flex-1 min-h-0 overflow-auto border rounded-lg" style="border-color: var(--border-subtle)">
+      <table class="w-full text-sm">
+        <thead class="sticky top-0 text-xs" style="background: var(--bg-elevated); color: var(--text-secondary)">
           <tr>
-            <th class="text-left p-2 font-medium">名称</th>
-            <th class="text-right p-2 font-medium">大小</th>
-            <th class="text-left p-2 font-medium">权限</th>
-            <th class="text-right p-2 font-medium">操作</th>
+            <th class="text-left p-2.5 font-medium">名称</th>
+            <th class="text-right p-2.5 font-medium">大小</th>
+            <th class="text-left p-2.5 font-medium">权限</th>
+            <th class="text-right p-2.5 font-medium">操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td colspan="4" class="p-6 text-center" style="color: var(--text-muted)">加载中...</td>
+            <td colspan="4" class="p-6 text-center text-sm" style="color: var(--text-muted)">加载中...</td>
+          </tr>
+          <tr v-else-if="entries.length === 0">
+            <td colspan="4" class="p-6 text-center text-sm" style="color: var(--text-muted)">当前目录为空</td>
           </tr>
           <tr
             v-for="item in entries"
             :key="item.path"
-            class="border-t hover:bg-sky-500/5"
+            class="border-t"
             style="border-color: var(--border-subtle)"
           >
-            <td class="p-2 mono">
-              <button v-if="item.is_dir" class="text-sky-400 hover:underline cursor-pointer flex items-center gap-1.5" @click="loadDir(item.path)">
-                <Folder class="w-3.5 h-3.5 shrink-0" />
+            <td class="p-2.5 mono">
+              <button
+                v-if="item.is_dir"
+                type="button"
+                class="hover:underline cursor-pointer flex items-center gap-2 font-medium"
+                style="color: var(--accent)"
+                @click="loadDir(item.path)"
+              >
+                <Folder class="w-4 h-4 shrink-0" />
                 {{ item.name }}
               </button>
-              <span v-else class="flex items-center gap-1.5">
-                <FileText class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted)" />
+              <span v-else class="flex items-center gap-2">
+                <FileText class="w-4 h-4 shrink-0" style="color: var(--text-muted)" />
                 {{ item.name }}
               </span>
             </td>
-            <td class="p-2 text-right mono">{{ item.is_dir ? '-' : formatBytes(item.size) }}</td>
-            <td class="p-2 mono">{{ item.mode_octal }}</td>
-            <td class="p-2 text-right space-x-1">
-              <n-button v-if="!item.is_dir" size="tiny" text type="primary" @click="editFile(item.path)">编辑</n-button>
-              <n-button v-if="!item.is_dir" size="tiny" text @click="downloadFile(item.path)">下载</n-button>
-              <n-button size="tiny" text @click="openChmod(item)">权限</n-button>
-              <n-button size="tiny" text @click="openRename(item)">重命名</n-button>
+            <td class="p-2.5 text-right mono text-xs" style="color: var(--text-secondary)">{{ item.is_dir ? '-' : formatBytes(item.size) }}</td>
+            <td class="p-2.5 mono text-xs" style="color: var(--text-muted)">{{ item.mode_octal }}</td>
+            <td class="p-2.5 text-right space-x-2 whitespace-nowrap">
+              <n-button v-if="!item.is_dir" size="tiny" secondary type="primary" @click="editFile(item.path)">编辑</n-button>
+              <n-button v-if="!item.is_dir" size="tiny" secondary @click="downloadFile(item.path)">下载</n-button>
+              <n-button size="tiny" quaternary @click="openChmod(item)">权限</n-button>
+              <n-button size="tiny" quaternary @click="openRename(item)">重命名</n-button>
               <n-popconfirm @positive-click="removeItem(item.path)">
                 <template #trigger>
-                  <n-button size="tiny" text type="error">删除</n-button>
+                  <n-button size="tiny" type="error" quaternary>删除</n-button>
                 </template>
                 确认删除 {{ item.name }}？
               </n-popconfirm>
@@ -68,7 +104,7 @@
 
     <!-- Online Text Editor Modal -->
     <n-modal v-model:show="showEditor" preset="card" :title="`编辑文件: ${editorPath}`" style="width: 780px; max-width: 95vw">
-      <n-input v-model:value="editorContent" type="textarea" :rows="18" class="mono text-xs" />
+      <n-input v-model:value="editorContent" type="textarea" :rows="18" class="mono text-sm" />
       <template #footer>
         <div class="flex justify-end gap-2">
           <n-button @click="showEditor = false">取消</n-button>
@@ -78,7 +114,7 @@
     </n-modal>
 
     <!-- Mkdir / Rename / Chmod Modal -->
-    <n-modal v-model:show="promptState.show" preset="card" :title="promptState.title" style="max-width: 420px">
+    <n-modal v-model:show="promptState.show" preset="card" :title="promptState.title" style="max-width: 440px">
       <n-input v-model:value="promptState.value" class="mono" />
       <template #footer>
         <div class="flex justify-end gap-2">
@@ -91,9 +127,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { NButton, NInput, NModal, NPopconfirm, useMessage } from 'naive-ui'
-import { FileText, Folder } from 'lucide-vue-next'
+import { ArrowUp, FileText, Folder, FolderPlus, RefreshCw, Upload } from 'lucide-vue-next'
 import { apiFetch, formatBytes, getAccessToken } from '@/api/client'
 
 const props = defineProps<{ serverId: string }>()
@@ -121,6 +157,15 @@ const promptState = reactive({
   title: '',
   value: '',
   action: null as null | ((v: string) => Promise<void>)
+})
+
+const pathSegments = computed(() => {
+  if (!currentPath.value || currentPath.value === '.' || currentPath.value === '/') return []
+  const parts = currentPath.value.split('/').filter(Boolean)
+  return parts.map((name, i) => ({
+    name,
+    fullPath: '/' + parts.slice(0, i + 1).join('/')
+  }))
 })
 
 async function loadDir(p = currentPath.value) {

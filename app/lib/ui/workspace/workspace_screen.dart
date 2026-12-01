@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:xterm/xterm.dart';
 import '../../core/state/app_state.dart';
+import '../../core/theme/app_theme.dart';
+import '../shared/ops_widgets.dart';
 import 'agent_sheet.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
@@ -32,9 +34,16 @@ class _TerminalTabSession {
 class WorkspaceScreen extends ConsumerStatefulWidget {
   final String? initialServerId;
   final bool openAgentOnStart;
+  final bool openSftpOnStart;
   final int openSeq;
 
-  const WorkspaceScreen({super.key, this.initialServerId, this.openAgentOnStart = false, this.openSeq = 0});
+  const WorkspaceScreen({
+    super.key,
+    this.initialServerId,
+    this.openAgentOnStart = false,
+    this.openSftpOnStart = false,
+    this.openSeq = 0,
+  });
 
   @override
   ConsumerState<WorkspaceScreen> createState() => _WorkspaceScreenState();
@@ -52,7 +61,12 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     super.initState();
     _showAgentSide = widget.openAgentOnStart;
     if (widget.initialServerId != null && widget.initialServerId!.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _focusOrOpenTab(widget.initialServerId!));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _focusOrOpenTab(widget.initialServerId!);
+        if (widget.openSftpOnStart) {
+          _openSftpSheet(widget.initialServerId!);
+        }
+      });
     }
   }
 
@@ -65,6 +79,11 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       _focusOrOpenTab(widget.initialServerId!);
       if (widget.openAgentOnStart) {
         _showAgentSide = true;
+      }
+      if (widget.openSftpOnStart) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openSftpSheet(widget.initialServerId!);
+        });
       }
     }
   }
@@ -200,10 +219,11 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       context: context,
       builder: (ctx) => ListView(
         shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          const ListTile(title: Text('新建 SSH 终端连接', style: TextStyle(fontWeight: FontWeight.bold))),
+          const ListTile(title: Text('新建 SSH 终端连接', style: TextStyle(fontWeight: FontWeight.w600))),
           ...app.servers.map((s) => ListTile(
-                leading: const Icon(Icons.terminal),
+                leading: const Icon(Icons.terminal_rounded),
                 title: Text(s.name),
                 subtitle: Text('${s.host}:${s.port}'),
                 onTap: () {
@@ -213,9 +233,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               )),
           if (detached.isNotEmpty) ...[
             const Divider(),
-            const ListTile(title: Text('恢复服务端驻留会话', style: TextStyle(fontWeight: FontWeight.bold))),
+            const ListTile(title: Text('恢复服务端驻留会话', style: TextStyle(fontWeight: FontWeight.w600))),
             ...detached.map((d) => ListTile(
-                  leading: const Icon(Icons.restore),
+                  leading: const Icon(Icons.restore_rounded),
                   title: Text(d['server_name'] as String? ?? ''),
                   subtitle: Text('Session: ${(d['session_id'] as String).substring(0, 8)}'),
                   onTap: () {
@@ -237,8 +257,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         context: context,
         builder: (ctx) => ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 8),
           children: list
               .map((sn) => ListTile(
+                    leading: const Icon(Icons.code_rounded),
                     title: Text(sn['name'] as String? ?? ''),
                     subtitle: Text(sn['content'] as String? ?? '', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
                     onTap: () {
@@ -256,7 +278,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) => SizedBox(height: MediaQuery.of(context).size.height * 0.78, child: SftpBrowserSheet(serverId: serverId)),
+      builder: (_) => SizedBox(height: MediaQuery.of(context).size.height * 0.82, child: SftpBrowserSheet(serverId: serverId)),
     );
   }
 
@@ -265,7 +287,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       context: context,
       isScrollControlled: true,
       builder: (_) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.78,
+        height: MediaQuery.of(context).size.height * 0.82,
         child: CompanionAgentPanel(
           serverId: tab.serverId,
           terminalSessionId: tab.sessionId,
@@ -278,26 +300,32 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final tab = _activeTab;
+    final c = OpsColors.of(context);
     final wide = MediaQuery.of(context).size.width >= 960;
+    final servers = ref.watch(appProvider).servers;
 
     return Column(
       children: [
         // Top Tab Strip
         Container(
-          height: 44,
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+          height: 48,
+          decoration: BoxDecoration(
+            color: c.bgSurface,
+            border: Border(bottom: BorderSide(color: c.borderSubtle)),
+          ),
           child: Row(
             children: [
               Expanded(
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   children: [
                     ..._tabs.map((t) => Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: InputChip(
                             selected: t.key == _activeKey,
-                            label: Text(t.label, style: const TextStyle(fontSize: 12)),
+                            avatar: Icon(Icons.circle, size: 9, color: t.connected ? c.ok : c.warn),
+                            label: Text(t.label, style: const TextStyle(fontSize: 13)),
                             onPressed: () => setState(() => _activeKey = t.key),
                             onDeleted: () {
                               t.sub?.cancel();
@@ -312,15 +340,19 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                             },
                           ),
                         )),
-                    ActionChip(label: const Text('+ 连接', style: TextStyle(fontSize: 12)), onPressed: _showConnectPicker),
+                    ActionChip(
+                      avatar: Icon(Icons.add_rounded, size: 16, color: c.accent),
+                      label: const Text('打开终端', style: TextStyle(fontSize: 13)),
+                      onPressed: _showConnectPicker,
+                    ),
                   ],
                 ),
               ),
               if (tab != null) ...[
-                IconButton(icon: const Icon(Icons.code, size: 18), tooltip: '快捷命令', onPressed: _showSnippets),
-                IconButton(icon: const Icon(Icons.folder_open, size: 18), tooltip: 'SFTP 文件', onPressed: () => _openSftpSheet(tab.serverId)),
+                IconButton(icon: const Icon(Icons.code_rounded, size: 20), tooltip: '快捷命令', onPressed: _showSnippets),
+                IconButton(icon: const Icon(Icons.folder_open_rounded, size: 20), tooltip: 'SFTP 文件', onPressed: () => _openSftpSheet(tab.serverId)),
                 IconButton(
-                  icon: Icon(Icons.smart_toy_outlined, size: 18, color: _showAgentSide ? const Color(0xFF38BDF8) : null),
+                  icon: Icon(Icons.smart_toy_outlined, size: 20, color: _showAgentSide ? c.accent : null),
                   tooltip: 'AI 伴随助手',
                   onPressed: () {
                     if (wide) {
@@ -330,7 +362,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                     }
                   },
                 ),
-                IconButton(icon: const Icon(Icons.refresh, size: 18), tooltip: '重连', onPressed: () => _connectTab(tab)),
+                IconButton(icon: const Icon(Icons.refresh_rounded, size: 20), tooltip: '重连', onPressed: () => _connectTab(tab)),
               ],
             ],
           ),
@@ -339,16 +371,37 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         // Terminal + Optional Wide Companion Agent
         Expanded(
           child: tab == null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.terminal, size: 48, color: Colors.grey),
-                      const SizedBox(height: 12),
-                      const Text('选择服务器开启 SSH 终端、SFTP 与 AI 伴随助手'),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(onPressed: _showConnectPicker, icon: const Icon(Icons.add), label: const Text('打开服务器终端')),
-                    ],
+              ? SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: OpsEmptyState(
+                        icon: Icons.terminal_rounded,
+                        title: '持久化 SSH 终端工作台',
+                        subtitle: '选择主机即可开启交互式 SSH Shell、SFTP 文件管理与终端上下文 AI 助手。',
+                        action: servers.isEmpty
+                            ? null
+                            : Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  for (final s in servers.take(6))
+                                    ActionChip(
+                                      avatar: Icon(Icons.terminal_rounded, size: 16, color: c.accent),
+                                      label: Text('${s.name} (${s.host})'),
+                                      onPressed: () => _openTab(s.id),
+                                    ),
+                                  FilledButton.icon(
+                                    onPressed: _showConnectPicker,
+                                    icon: const Icon(Icons.add_rounded),
+                                    label: const Text('更多 / 恢复会话'),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
                   ),
                 )
               : Row(
@@ -374,9 +427,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                       ),
                     ),
                     if (wide && _showAgentSide) ...[
-                      const VerticalDivider(width: 1),
+                      VerticalDivider(width: 1, color: c.borderSubtle),
                       SizedBox(
-                        width: 360,
+                        width: 380,
                         child: CompanionAgentPanel(
                           serverId: tab.serverId,
                           terminalSessionId: tab.sessionId,

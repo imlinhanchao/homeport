@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
+import '../../core/theme/app_theme.dart';
 
 class SftpBrowserSheet extends ConsumerStatefulWidget {
   final String serverId;
@@ -55,10 +56,10 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(filePath, style: const TextStyle(fontSize: 13)),
+          title: Text(filePath, style: const TextStyle(fontSize: 14)),
           content: SizedBox(
             width: 560,
-            child: TextField(controller: ctrl, maxLines: 16, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            child: TextField(controller: ctrl, maxLines: 16, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
@@ -79,7 +80,8 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
   }
 
   Future<void> _mkdir() async {
-    final ctrl = TextEditingController(text: '${_pathCtrl.text}/new_dir');
+    final base = _pathCtrl.text.replaceFirst(RegExp(r'/+$'), '');
+    final ctrl = TextEditingController(text: '${base.isEmpty ? '' : base}/new_dir');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -100,28 +102,99 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
     );
   }
 
+  Future<void> _rename(String oldPath, String name) async {
+    final ctrl = TextEditingController(text: oldPath);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('重命名 $name'),
+        content: TextField(controller: ctrl),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () async {
+              await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers/${widget.serverId}/sftp/rename', body: {
+                'old_path': oldPath,
+                'new_path': ctrl.text.trim(),
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _loadDir(_pathCtrl.text);
+            },
+            child: const Text('确认'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _chmod(String path, String currentMode) async {
+    final ctrl = TextEditingController(text: currentMode);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('修改权限 (例如 0755)'),
+        content: TextField(controller: ctrl),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () async {
+              await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers/${widget.serverId}/sftp/chmod', body: {
+                'path': path,
+                'mode': ctrl.text.trim(),
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _loadDir(_pathCtrl.text);
+            },
+            child: const Text('确认'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = OpsColors.of(context);
+    final segments = _pathCtrl.text.split('/').where((e) => e.isNotEmpty && e != '.').toList();
+
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
           child: Row(
             children: [
-              IconButton(onPressed: _goUp, icon: const Icon(Icons.arrow_upward, size: 18)),
+              IconButton(onPressed: _goUp, tooltip: '上一级', icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
               Expanded(
                 child: TextField(
                   controller: _pathCtrl,
-                  decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+                  decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10)),
                   onSubmitted: _loadDir,
                 ),
               ),
-              IconButton(onPressed: () => _loadDir(_pathCtrl.text), icon: const Icon(Icons.refresh, size: 18)),
-              IconButton(onPressed: _mkdir, icon: const Icon(Icons.create_new_folder_outlined, size: 18)),
+              IconButton(onPressed: () => _loadDir(_pathCtrl.text), tooltip: '刷新', icon: const Icon(Icons.refresh_rounded, size: 20)),
+              IconButton(onPressed: _mkdir, tooltip: '新建目录', icon: const Icon(Icons.create_new_folder_outlined, size: 20)),
             ],
           ),
         ),
-        const Divider(height: 1),
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              ActionChip(label: const Text('/'), onPressed: () => _loadDir('/')),
+              for (var i = 0; i < segments.length; i++) ...[
+                const SizedBox(width: 4),
+                ActionChip(
+                  label: Text(segments[i]),
+                  onPressed: () => _loadDir('/${segments.sublist(0, i + 1).join('/')}'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Divider(height: 1, color: c.borderSubtle),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
@@ -131,21 +204,34 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
                     final e = _entries[i];
                     final isDir = e['is_dir'] == true;
                     final p = e['path'] as String? ?? '';
+                    final name = e['name'] as String? ?? '';
+                    final mode = e['mode_octal'] as String? ?? '0644';
                     return ListTile(
                       dense: true,
-                      leading: Icon(isDir ? Icons.folder : Icons.description_outlined, color: isDir ? Colors.lightBlueAccent : Colors.grey),
-                      title: Text(e['name'] as String? ?? ''),
-                      subtitle: Text('${isDir ? 'DIR' : formatBytes((e['size'] as num?)?.toInt() ?? 0)} · ${e['mode_octal'] ?? ''}'),
+                      leading: Icon(isDir ? Icons.folder_rounded : Icons.description_outlined, color: isDir ? c.accent : c.textMuted),
+                      title: Text(name, style: TextStyle(fontSize: 14, color: c.textPrimary)),
+                      subtitle: Text('${isDir ? 'DIR' : formatBytes((e['size'] as num?)?.toInt() ?? 0)} · $mode',
+                          style: TextStyle(fontSize: 12, color: c.textMuted)),
                       onTap: () => isDir ? _loadDir(p) : _editFile(p),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                        onPressed: () async {
-                          await ref
-                              .read(appProvider.notifier)
-                              .api
-                              .request('DELETE', '/api/v1/servers/${widget.serverId}/sftp/remove?path=${Uri.encodeQueryComponent(p)}');
-                          await _loadDir(_pathCtrl.text);
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (action) async {
+                          if (action == 'rename') {
+                            _rename(p, name);
+                          } else if (action == 'chmod') {
+                            _chmod(p, mode);
+                          } else if (action == 'delete') {
+                            await ref
+                                .read(appProvider.notifier)
+                                .api
+                                .request('DELETE', '/api/v1/servers/${widget.serverId}/sftp/remove?path=${Uri.encodeQueryComponent(p)}');
+                            await _loadDir(_pathCtrl.text);
+                          }
                         },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                          const PopupMenuItem(value: 'chmod', child: Text('修改权限')),
+                          PopupMenuItem(value: 'delete', child: Text('删除', style: TextStyle(color: c.crit))),
+                        ],
                       ),
                     );
                   },

@@ -1,18 +1,21 @@
 <template>
   <div class="flex flex-col h-full min-h-0" style="background: var(--bg-surface)">
     <!-- Header Controls -->
-    <div class="p-3 border-b space-y-2" style="border-color: var(--border-subtle)">
+    <div class="p-3 border-b space-y-2.5" style="border-color: var(--border-subtle)">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 text-sm font-semibold">
-          <Bot class="w-4 h-4 text-sky-400" />
-          <span>Linux AI Agent</span>
+          <Bot class="w-4 h-4" style="color: var(--accent)" />
+          <span>Linux AI 助手</span>
         </div>
-        <n-button size="tiny" quaternary @click="newConversation">新对话</n-button>
+        <n-button size="tiny" secondary @click="newConversation">
+          <template #icon><Plus class="w-3.5 h-3.5" /></template>
+          新对话
+        </n-button>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <n-select
           v-model:value="safetyMode"
-          size="tiny"
+          size="small"
           :options="[
             { label: '智能分级 (只读放行)', value: 'smart' },
             { label: '严格步步确认', value: 'strict' },
@@ -21,7 +24,7 @@
         />
         <n-select
           v-model:value="selectedProviderId"
-          size="tiny"
+          size="small"
           placeholder="默认模型"
           :options="providers.map((p) => ({ label: `${p.name} (${p.default_model})`, value: p.id }))"
         />
@@ -29,45 +32,82 @@
     </div>
 
     <!-- Messages -->
-    <div ref="msgBox" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 text-xs">
-      <div v-if="items.length === 0" class="py-8 text-center space-y-2" style="color: var(--text-muted)">
-        <div>已自动注入当前服务器状态与终端现场上下文。</div>
-        <div>你可以让我排查负载、分析日志或生成运维命令。</div>
+    <div ref="msgBox" class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 text-sm">
+      <div v-if="items.length === 0" class="py-6 space-y-3 text-center">
+        <div class="w-10 h-10 rounded-xl mx-auto flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
+          <Sparkles class="w-5 h-5" />
+        </div>
+        <div class="text-sm font-medium">已自动关联当前服务器与终端上下文</div>
+        <div class="text-xs" style="color: var(--text-muted)">选择常见排障任务快速开始，或直接输入运维问题</div>
+        <div class="flex flex-wrap gap-1.5 justify-center pt-1">
+          <button
+            v-for="prompt in starterPrompts"
+            :key="prompt"
+            type="button"
+            @click="sendQuick(prompt)"
+            class="px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer text-left"
+            style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)"
+          >
+            {{ prompt }}
+          </button>
+        </div>
       </div>
 
       <div v-for="(item, idx) in items" :key="idx" class="space-y-1.5">
-        <div v-if="item.kind === 'user'" class="ml-6 p-2.5 rounded-lg" style="background: var(--accent-soft)">
+        <div v-if="item.kind === 'user'" class="ml-6 p-3 rounded-xl text-sm" style="background: var(--accent-soft); color: var(--text-primary)">
           {{ item.text }}
         </div>
 
-        <div v-else-if="item.kind === 'assistant'" class="p-2.5 rounded-lg space-y-2 border" style="background: var(--bg-elevated); border-color: var(--border-subtle)">
+        <div
+          v-else-if="item.kind === 'assistant'"
+          class="p-3 rounded-xl space-y-2.5 border text-sm"
+          style="background: var(--bg-elevated); border-color: var(--border-subtle)"
+        >
           <div class="whitespace-pre-wrap leading-relaxed">{{ item.text }}</div>
-          <div v-for="(cmd, cidx) in extractBashBlocks(item.text)" :key="cidx" class="p-2 rounded border space-y-1.5" style="background: #0a0e14; border-color: var(--border-strong)">
-            <pre class="mono text-[11px] overflow-x-auto text-slate-200">{{ cmd }}</pre>
+          <div v-for="(cmd, cidx) in extractBashBlocks(item.text)" :key="cidx" class="ops-code-block space-y-2">
+            <pre class="overflow-x-auto whitespace-pre-wrap">{{ cmd }}</pre>
             <div class="flex justify-end">
-              <n-button size="tiny" type="primary" secondary @click="emit('insert-command', cmd)">填入终端</n-button>
+              <n-button size="tiny" type="primary" @click="emit('insert-command', cmd)">填入终端</n-button>
             </div>
           </div>
         </div>
 
-        <div v-else-if="item.kind === 'tool'" class="p-2 rounded border mono text-[11px]" style="border-color: var(--border-subtle); color: var(--text-secondary)">
-          <div class="font-semibold text-sky-400">⚙ {{ item.tool }}</div>
-          <div v-if="item.args" class="truncate opacity-80">{{ item.args }}</div>
-          <pre v-if="item.output" class="mt-1 max-h-36 overflow-auto whitespace-pre-wrap text-[11px]">{{ item.output }}</pre>
-        </div>
+        <details
+          v-else-if="item.kind === 'tool'"
+          class="p-2.5 rounded-lg border mono text-xs"
+          style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)"
+        >
+          <summary class="flex items-center gap-1.5 font-semibold cursor-pointer" style="color: var(--accent)">
+            <Wrench class="w-3.5 h-3.5 shrink-0" />
+            <span class="truncate">{{ item.tool }}</span>
+          </summary>
+          <div v-if="item.args" class="mt-1.5 break-all opacity-80">{{ item.args }}</div>
+          <pre v-if="item.output" class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap">{{ item.output }}</pre>
+        </details>
 
-        <div v-else-if="item.kind === 'approval'" class="p-3 rounded-lg border space-y-2" style="border-color: var(--warn); background: rgba(245,158,11,0.08)">
-          <div class="font-semibold text-amber-400">⚠ 需要确认执行变更命令</div>
-          <div class="text-[11px]" style="color: var(--text-secondary)">{{ item.approval.risk_reason }}</div>
+        <div
+          v-else-if="item.kind === 'approval'"
+          class="p-3.5 rounded-xl border space-y-2.5"
+          style="border-color: var(--warn); background: var(--warn-soft)"
+        >
+          <div class="flex items-center gap-1.5 text-xs font-semibold" style="color: var(--warn)">
+            <TriangleAlert class="w-4 h-4 shrink-0" />
+            <span>需要确认执行变更命令</span>
+          </div>
+          <div class="text-xs" style="color: var(--text-secondary)">{{ item.approval.risk_reason }}</div>
           <n-input v-model:value="item.editableCommand" type="textarea" :rows="2" class="mono text-xs" :disabled="item.resolved" />
           <div v-if="!item.resolved" class="flex justify-end gap-2">
-            <n-button size="tiny" @click="resolveApproval(item, 'reject')">拒绝</n-button>
-            <n-button size="tiny" type="warning" @click="resolveApproval(item, 'approve')">批准执行</n-button>
+            <n-button size="small" @click="resolveApproval(item, 'reject')">拒绝</n-button>
+            <n-button size="small" type="warning" @click="resolveApproval(item, 'approve')">批准执行</n-button>
           </div>
-          <div v-else class="text-[11px] mono" style="color: var(--text-muted)">已处理: {{ item.resolvedStatus }}</div>
+          <div v-else class="text-xs mono" style="color: var(--text-muted)">已处理: {{ item.resolvedStatus }}</div>
         </div>
 
-        <div v-else-if="item.kind === 'error'" class="p-2 rounded text-red-400 border border-red-500/40">
+        <div
+          v-else-if="item.kind === 'error'"
+          class="p-2.5 rounded-lg text-xs border"
+          style="border-color: var(--crit); background: var(--crit-soft); color: var(--crit)"
+        >
           {{ item.text }}
         </div>
       </div>
@@ -82,7 +122,9 @@
         placeholder="输入排障需求或命令意图... (Enter 发送)"
         @keydown.enter.exact.prevent="sendMessage"
       />
-      <n-button type="primary" size="small" :loading="streaming" @click="sendMessage">发送</n-button>
+      <n-button type="primary" size="small" :loading="streaming" @click="sendMessage" aria-label="发送消息">
+        <template #icon><Send class="w-3.5 h-3.5" /></template>
+      </n-button>
     </div>
   </div>
 </template>
@@ -90,7 +132,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { NButton, NInput, NSelect } from 'naive-ui'
-import { Bot } from 'lucide-vue-next'
+import { Bot, Plus, Send, Sparkles, TriangleAlert, Wrench } from 'lucide-vue-next'
 import { apiFetch, postSSE } from '@/api/client'
 
 const props = defineProps<{
@@ -101,6 +143,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'insert-command', cmd: string): void
 }>()
+
+const starterPrompts = [
+  '查看占用 CPU / 内存最高的 Top 10 进程',
+  '检查系统磁盘与 inode 空间使用情况',
+  '排查最近失败的 systemd 服务和系统日志'
+]
 
 const msgBox = ref<HTMLElement>()
 const providers = ref<any[]>([])
@@ -176,6 +224,11 @@ function handleSSEEvent(event: string, data: any) {
   scrollToBottom()
 }
 
+function sendQuick(text: string) {
+  inputText.value = text
+  sendMessage()
+}
+
 async function sendMessage() {
   const txt = inputText.value.trim()
   if (!txt || streaming.value) return
@@ -205,7 +258,6 @@ async function sendMessage() {
 }
 
 async function resolveApproval(item: any, action: 'approve' | 'reject') {
-  if (streaming.value) return
   item.resolved = true
   item.resolvedStatus = action
   streaming.value = true

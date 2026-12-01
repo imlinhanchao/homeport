@@ -1,13 +1,22 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-6" style="background: var(--bg-canvas)">
-    <div class="surface-card w-full max-w-md p-7 space-y-5">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
+  <div class="min-h-screen flex items-center justify-center p-6 relative" style="background: var(--bg-canvas)">
+    <div class="absolute top-5 right-5">
+      <n-button quaternary size="small" @click="store.toggleTheme()" aria-label="切换主题">
+        <template #icon>
+          <Sun v-if="store.darkMode" class="w-4 h-4" />
+          <Moon v-else class="w-4 h-4" />
+        </template>
+      </n-button>
+    </div>
+
+    <div class="surface-card w-full max-w-md p-7 space-y-6">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent)">
           <Server class="w-5 h-5" />
         </div>
         <div>
-          <h1 class="text-lg font-semibold">初始化 Server Master</h1>
-          <p class="text-xs" style="color: var(--text-secondary)">创建首个超级管理员账号以启用自托管控制台</p>
+          <h1 class="text-xl font-semibold">初始化 Server Master</h1>
+          <p class="text-sm mt-0.5" style="color: var(--text-secondary)">创建首个超级管理员账号以启用自托管控制台</p>
         </div>
       </div>
 
@@ -21,7 +30,7 @@
         <n-form-item label="确认密码">
           <n-input v-model:value="confirm" type="password" show-password-on="click" placeholder="再次输入密码" />
         </n-form-item>
-        <n-button type="primary" block :loading="loading" attr-type="submit">完成初始化并进入控制台</n-button>
+        <n-button type="primary" block size="large" :loading="loading" attr-type="submit">完成初始化并进入控制台</n-button>
       </n-form>
     </div>
   </div>
@@ -31,7 +40,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
-import { Server } from 'lucide-vue-next'
+import { Moon, Server, Sun } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 

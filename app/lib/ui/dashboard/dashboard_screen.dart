@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
+import '../../core/theme/app_theme.dart';
+import '../shared/ops_widgets.dart';
 import 'server_detail_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  final void Function(String serverId, {bool openAgent}) onOpenWorkspace;
+  final void Function(String serverId, {bool openAgent, bool openSftp}) onOpenWorkspace;
   const DashboardScreen({super.key, required this.onOpenWorkspace});
 
   @override
@@ -19,6 +21,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider);
+    final c = OpsColors.of(context);
     final filtered = app.servers.where((s) {
       if (_selectedGroupId.isNotEmpty && s.groupId != _selectedGroupId) return false;
       if (_search.isNotEmpty) {
@@ -29,69 +32,120 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }).toList();
 
     final onlineCount = app.servers.where((s) => s.status == 'online').length;
+    final offlineCount = app.servers.where((s) => s.status == 'offline').length;
+    final sampled = app.servers.where((s) => s.latestMetrics != null).toList();
+    final avgCpu = sampled.isEmpty ? 0.0 : sampled.fold<double>(0, (acc, s) => acc + s.latestMetrics!.cpuPct) / sampled.length;
+    final avgMem = sampled.isEmpty ? 0.0 : sampled.fold<double>(0, (acc, s) => acc + s.latestMetrics!.memPct) / sampled.length;
 
     return RefreshIndicator(
       onRefresh: () => ref.read(appProvider.notifier).refreshAll(),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _kpiCard(context, '主机总数', '${app.servers.length}', '在线 $onlineCount'),
-              _kpiCard(context, '活跃告警', '${app.activeAlerts.length}', app.activeAlerts.isEmpty ? '系统正常' : '需关注',
-                  valueColor: app.activeAlerts.isEmpty ? Colors.greenAccent : Colors.redAccent),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ChoiceChip(
-                        label: const Text('全部'),
-                        selected: _selectedGroupId.isEmpty,
-                        onSelected: (_) => setState(() => _selectedGroupId = ''),
-                      ),
-                      const SizedBox(width: 6),
-                      ...app.groups.map((g) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(g['name'] as String? ?? ''),
-                              selected: _selectedGroupId == g['id'],
-                              onSelected: (_) => setState(() => _selectedGroupId = g['id'] as String),
-                            ),
-                          )),
-                    ],
+          LayoutBuilder(
+            builder: (context, box) {
+              final kpiCols = box.maxWidth >= 900 ? 4 : 2;
+              return GridView.count(
+                crossAxisCount: kpiCols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 118,
+                children: [
+                  OpsKpiTile(
+                    label: '纳管主机总数',
+                    value: '${app.servers.length}',
+                    subtitle: '在线 $onlineCount / 离线 $offlineCount',
+                    icon: Icons.dns_outlined,
+                    accentColor: c.accent,
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 160,
-                child: TextField(
-                  decoration: const InputDecoration(hintText: '搜索主机...', isDense: true, prefixIcon: Icon(Icons.search, size: 18)),
-                  onChanged: (v) => setState(() => _search = v),
-                ),
-              ),
-            ],
+                  OpsKpiTile(
+                    label: '活跃告警',
+                    value: '${app.activeAlerts.length}',
+                    subtitle: app.activeAlerts.isEmpty ? '全集群正常' : '请及时排查处理',
+                    icon: Icons.notifications_active_outlined,
+                    accentColor: app.activeAlerts.isEmpty ? c.ok : c.crit,
+                  ),
+                  OpsKpiTile(
+                    label: '集群平均 CPU',
+                    value: '${avgCpu.toStringAsFixed(1)}%',
+                    subtitle: 'SSH 无侵入采样',
+                    icon: Icons.memory_outlined,
+                    accentColor: avgCpu >= 80 ? c.warn : c.accent,
+                  ),
+                  OpsKpiTile(
+                    label: '集群平均内存',
+                    value: '${avgMem.toStringAsFixed(1)}%',
+                    subtitle: '含 30 天历史归档',
+                    icon: Icons.storage_outlined,
+                    accentColor: avgMem >= 85 ? c.warn : c.ok,
+                  ),
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 14),
-          if (filtered.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: Text('暂无服务器，请前往「主机」页添加 SSH 凭证与服务器')),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: Text('全部 (${app.servers.length})'),
+                          selected: _selectedGroupId.isEmpty,
+                          onSelected: (_) => setState(() => _selectedGroupId = ''),
+                        ),
+                        const SizedBox(width: 8),
+                        ...app.groups.map((g) {
+                          final gid = g['id'] as String? ?? '';
+                          final count = app.servers.where((s) => s.groupId == gid).length;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('${g['name'] ?? ''} ($count)'),
+                              selected: _selectedGroupId == gid,
+                              onSelected: (_) => setState(() => _selectedGroupId = gid),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 220,
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: '搜索主机名 / IP...',
+                        isDense: true,
+                        prefixIcon: Icon(Icons.search, size: 18),
+                      ),
+                      onChanged: (v) => setState(() => _search = v),
+                    ),
+                  ),
+                ],
               ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (filtered.isEmpty)
+            const OpsEmptyState(
+              icon: Icons.dns_outlined,
+              title: '暂无匹配服务器',
+              subtitle: '请前往「主机与凭证」选项卡添加 SSH 凭证并纳管你的 Linux 服务器。',
             )
           else
             LayoutBuilder(
-              builder: (context, c) {
-                final cols = c.maxWidth >= 1000 ? 3 : (c.maxWidth >= 640 ? 2 : 1);
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 1060 ? 3 : (constraints.maxWidth >= 660 ? 2 : 1);
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -99,7 +153,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     crossAxisCount: cols,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 220,
+                    mainAxisExtent: 266,
                   ),
                   itemCount: filtered.length,
                   itemBuilder: (_, i) => _serverCard(context, filtered[i], app.canOperate),
@@ -111,29 +165,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _kpiCard(BuildContext context, String label, String value, String sub, {Color? valueColor}) {
-    return SizedBox(
-      width: 180,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              const SizedBox(height: 4),
-              Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: valueColor, fontFeatures: const [FontFeature.tabularFigures()])),
-              Text(sub, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _serverCard(BuildContext context, ServerItem s, bool canOperate) {
+    final c = OpsColors.of(context);
     final m = s.latestMetrics;
-    final statusColor = s.status == 'online' ? Colors.greenAccent : (s.status == 'offline' ? Colors.redAccent : Colors.grey);
 
     return Card(
       child: InkWell(
@@ -146,65 +180,80 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             children: [
               Row(
                 children: [
-                  Container(width: 9, height: 9, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis)),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            s.name,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.textPrimary),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OpsStatusBadge.serverStatus(context, s.status),
+                      ],
+                    ),
+                  ),
                   if (canOperate) ...[
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: '打开终端',
-                      icon: const Icon(Icons.terminal, size: 18),
+                      icon: Icon(Icons.terminal, size: 19, color: c.accent),
                       onPressed: () => widget.onOpenWorkspace(s.id),
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'AI 伴随诊断',
-                      icon: const Icon(Icons.smart_toy_outlined, size: 18),
+                      tooltip: 'SFTP 文件',
+                      icon: Icon(Icons.folder_open_outlined, size: 19, color: c.textSecondary),
+                      onPressed: () => widget.onOpenWorkspace(s.id, openSftp: true),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'AI 诊断',
+                      icon: Icon(Icons.smart_toy_outlined, size: 19, color: c.textSecondary),
                       onPressed: () => widget.onOpenWorkspace(s.id, openAgent: true),
                     ),
                   ],
                 ],
               ),
-              Text('${s.host}:${s.port} ${s.osInfo}', style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 10),
+              Text(
+                '${s.host}:${s.port}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',
+                style: TextStyle(fontSize: 12, color: c.textMuted, fontFeatures: const [FontFeature.tabularFigures()]),
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
               if (m != null) ...[
-                _meterBar('CPU (${s.cpuCores}C)', m.cpuPct, 'Load ${m.load1.toStringAsFixed(2)}'),
-                const SizedBox(height: 6),
-                _meterBar('内存', m.memPct, '${formatBytes(m.memUsed)} / ${formatBytes(m.memTotal)}'),
-                const SizedBox(height: 6),
-                _meterBar('磁盘', m.diskPct, '${formatBytes(m.diskUsed)} / ${formatBytes(m.diskTotal)}'),
+                OpsMetricBar(label: 'CPU (${s.cpuCores}C)', pct: m.cpuPct, detail: 'Load ${m.load1.toStringAsFixed(2)}'),
+                const SizedBox(height: 8),
+                OpsMetricBar(label: '内存', pct: m.memPct, detail: '${formatBytes(m.memUsed)} / ${formatBytes(m.memTotal)}'),
+                const SizedBox(height: 8),
+                OpsMetricBar(label: '磁盘', pct: m.diskPct, detail: '${formatBytes(m.diskUsed)} / ${formatBytes(m.diskTotal)}'),
+                const Spacer(),
+                Divider(height: 12, color: c.borderSubtle),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '↓ ${formatRate(m.netRxBps)} / ↑ ${formatRate(m.netTxBps)}',
+                      style: TextStyle(fontSize: 11, color: c.textMuted, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                    Text(
+                      'Up ${formatUptime(m.uptimeSec)}',
+                      style: TextStyle(fontSize: 11, color: c.textMuted, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ],
+                ),
               ] else
-                const Expanded(child: Center(child: Text('等待首次采样...', style: TextStyle(fontSize: 12, color: Colors.grey)))),
+                Expanded(
+                  child: Center(
+                    child: Text('等待首次 SSH 采样...', style: TextStyle(fontSize: 13, color: c.textMuted)),
+                  ),
+                ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _meterBar(String label, double pct, String right) {
-    final c = pct >= 85 ? Colors.redAccent : (pct >= 70 ? Colors.amber : const Color(0xFF38BDF8));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            Text('$right (${pct.toStringAsFixed(1)}%)', style: const TextStyle(fontSize: 11, fontFeatures: [FontFeature.tabularFigures()])),
-          ],
-        ),
-        const SizedBox(height: 3),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: (pct / 100).clamp(0.0, 1.0),
-            minHeight: 5,
-            color: c,
-            backgroundColor: Colors.white.withValues(alpha: 0.08),
-          ),
-        ),
-      ],
     );
   }
 }
