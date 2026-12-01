@@ -298,10 +298,10 @@ class _SidebarTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
-        color: selected ? c.accentSoft : Colors.transparent,
+        color: selected ? c.bgSubtle : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: selected ? c.accent.withValues(alpha: 0.35) : Colors.transparent),
+          side: BorderSide(color: selected ? c.borderStrong.withValues(alpha: 0.45) : Colors.transparent),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -310,7 +310,7 @@ class _SidebarTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Row(
               children: [
-                Icon(selected ? item.selectedIcon : item.icon, size: 19, color: selected ? c.accent : c.textSecondary),
+                Icon(selected ? item.selectedIcon : item.icon, size: 19, color: selected ? c.brand : c.textSecondary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -318,7 +318,7 @@ class _SidebarTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? c.accent : c.textSecondary,
+                      color: selected ? c.textPrimary : c.textSecondary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -328,6 +328,12 @@ class _SidebarTile extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(color: c.critSoft, borderRadius: BorderRadius.circular(999)),
                     child: Text('$badgeCount', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.crit)),
+                  )
+                else if (selected)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
                   ),
               ],
             ),

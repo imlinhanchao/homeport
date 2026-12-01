@@ -52,30 +52,32 @@
   --text-primary: #f5f7f9;
   --text-secondary: #c6d2df;
   --text-muted: #889bb0;
-  --text-on-accent: #0a1b2a;
+  --text-on-accent: #062033;
   --text-terminal: #e6edf3;
 
-  --accent: #f2a33c;
-  --accent-hover: #f6b863;
-  --accent-soft: rgba(242, 163, 60, 0.14);
-  --accent-border: rgba(242, 163, 60, 0.38);
-  --focus-ring: rgba(242, 163, 60, 0.50);
+  --brand: #f2a33c;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(56, 189, 248, 0.36);
+  --focus-ring: rgba(56, 189, 248, 0.50);
 
   --ok: #10b981;
   --ok-soft: rgba(16, 185, 129, 0.14);
-  --warn: #facc15;
-  --warn-soft: rgba(250, 204, 21, 0.14);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.14);
   --crit: #f43f5e;
   --crit-soft: rgba(244, 63, 94, 0.15);
   --info: #38bdf8;
   --info-soft: rgba(56, 189, 248, 0.14);
+  --info-border: rgba(56, 189, 248, 0.32);
 
   --shadow-sm: 0 1px 2px rgba(4, 10, 18, 0.38);
   --shadow-md: 0 8px 24px rgba(4, 10, 18, 0.48);
 }
 
 /* ============================================================================
-   Tier 2: Semantic Tokens - Light Mode (Harbor Day · #F5F7F9 + #0A1B2A + Amber)
+   Tier 2: Semantic Tokens - Light Mode (Harbor Day · #F5F7F9 + #0A1B2A)
    ============================================================================ */
 html.light {
   --bg-canvas: #f5f7f9;
@@ -93,11 +95,12 @@ html.light {
   --text-on-accent: #ffffff;
   --text-terminal: #e6edf3;
 
-  --accent: #b45f06;
-  --accent-hover: #984f04;
-  --accent-soft: rgba(180, 95, 6, 0.10);
-  --accent-border: rgba(180, 95, 6, 0.32);
-  --focus-ring: rgba(180, 95, 6, 0.38);
+  --brand: #d98218;
+  --accent: #0284c7;
+  --accent-hover: #0369a1;
+  --accent-soft: rgba(2, 132, 199, 0.10);
+  --accent-border: rgba(2, 132, 199, 0.30);
+  --focus-ring: rgba(2, 132, 199, 0.40);
 
   --ok: #059669;
   --ok-soft: rgba(5, 150, 105, 0.10);
@@ -107,6 +110,7 @@ html.light {
   --crit-soft: rgba(220, 38, 38, 0.10);
   --info: #0284c7;
   --info-soft: rgba(2, 132, 199, 0.10);
+  --info-border: rgba(2, 132, 199, 0.28);
 
   --shadow-sm: 0 1px 2px rgba(10, 27, 42, 0.05);
   --shadow-md: 0 8px 24px rgba(10, 27, 42, 0.08);
@@ -274,9 +278,9 @@ a:focus-visible,
 }
 
 .ops-badge-info {
-  background-color: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent-border);
+  background-color: var(--info-soft);
+  color: var(--info);
+  border-color: var(--info-border);
 }
 
 .ops-badge-neutral {

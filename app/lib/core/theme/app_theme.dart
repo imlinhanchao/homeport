@@ -11,6 +11,7 @@ class OpsColors extends ThemeExtension<OpsColors> {
   final Color textPrimary;
   final Color textSecondary;
   final Color textMuted;
+  final Color brand;
   final Color accent;
   final Color accentSoft;
   final Color ok;
@@ -31,6 +32,7 @@ class OpsColors extends ThemeExtension<OpsColors> {
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
+    required this.brand,
     required this.accent,
     required this.accentSoft,
     required this.ok,
@@ -52,12 +54,13 @@ class OpsColors extends ThemeExtension<OpsColors> {
     textPrimary: Color(0xFFF5F7F9),
     textSecondary: Color(0xFFC6D2DF),
     textMuted: Color(0xFF889BB0),
-    accent: Color(0xFFF2A33C),
-    accentSoft: Color(0x24F2A33C),
+    brand: Color(0xFFF2A33C),
+    accent: Color(0xFF38BDF8),
+    accentSoft: Color(0x2438BDF8),
     ok: Color(0xFF10B981),
     okSoft: Color(0x2410B981),
-    warn: Color(0xFFFACC15),
-    warnSoft: Color(0x24FACC15),
+    warn: Color(0xFFF59E0B),
+    warnSoft: Color(0x24F59E0B),
     crit: Color(0xFFF43F5E),
     critSoft: Color(0x26F43F5E),
     terminalBg: Color(0xFF060F18),
@@ -73,8 +76,9 @@ class OpsColors extends ThemeExtension<OpsColors> {
     textPrimary: Color(0xFF0A1B2A),
     textSecondary: Color(0xFF33475B),
     textMuted: Color(0xFF566B80),
-    accent: Color(0xFFB45F06),
-    accentSoft: Color(0x1AB45F06),
+    brand: Color(0xFFD98218),
+    accent: Color(0xFF0284C7),
+    accentSoft: Color(0x1A0284C7),
     ok: Color(0xFF059669),
     okSoft: Color(0x1A059669),
     warn: Color(0xFFD97706),
@@ -101,6 +105,7 @@ class OpsColors extends ThemeExtension<OpsColors> {
     Color? textPrimary,
     Color? textSecondary,
     Color? textMuted,
+    Color? brand,
     Color? accent,
     Color? accentSoft,
     Color? ok,
@@ -121,6 +126,7 @@ class OpsColors extends ThemeExtension<OpsColors> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
+      brand: brand ?? this.brand,
       accent: accent ?? this.accent,
       accentSoft: accentSoft ?? this.accentSoft,
       ok: ok ?? this.ok,
@@ -146,6 +152,7 @@ class OpsColors extends ThemeExtension<OpsColors> {
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      brand: Color.lerp(brand, other.brand, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
       ok: Color.lerp(ok, other.ok, t)!,
@@ -160,9 +167,10 @@ class OpsColors extends ThemeExtension<OpsColors> {
 }
 
 class AppTheme {
-  static const Color accentAmber = Color(0xFFF2A33C);
+  static const Color accentCyan = Color(0xFF38BDF8);
+  static const Color brandAmber = Color(0xFFF2A33C);
   static const Color okEmerald = Color(0xFF10B981);
-  static const Color warnAmber = Color(0xFFFACC15);
+  static const Color warnAmber = Color(0xFFF59E0B);
   static const Color critRose = Color(0xFFF43F5E);
 
   static ThemeData dark() => _build(Brightness.dark, OpsColors.dark);
@@ -174,7 +182,7 @@ class AppTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: c.accent,
-      onPrimary: isDark ? const Color(0xFF0A1B2A) : Colors.white,
+      onPrimary: isDark ? const Color(0xFF062033) : Colors.white,
       secondary: c.ok,
       onSecondary: isDark ? const Color(0xFF052E1E) : Colors.white,
       error: c.crit,
@@ -307,6 +315,20 @@ class AppTheme {
         labelColor: c.accent,
         unselectedLabelColor: c.textSecondary,
         dividerColor: c.borderSubtle,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return c.textMuted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return c.ok;
+          return c.bgSubtle;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return c.ok;
+          return c.borderStrong;
+        }),
       ),
     );
   }

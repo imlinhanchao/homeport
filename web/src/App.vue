@@ -33,13 +33,13 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
   const dark = store.darkMode
   return {
     common: {
-      primaryColor: dark ? '#f2a33c' : '#b45f06',
-      primaryColorHover: dark ? '#f6b863' : '#984f04',
-      primaryColorPressed: dark ? '#d98b26' : '#7f4203',
-      primaryColorSuppl: dark ? '#f2a33c' : '#b45f06',
+      primaryColor: dark ? '#38bdf8' : '#0284c7',
+      primaryColorHover: dark ? '#7dd3fc' : '#0369a1',
+      primaryColorPressed: dark ? '#0ea5e9' : '#075985',
+      primaryColorSuppl: dark ? '#38bdf8' : '#0284c7',
       infoColor: dark ? '#38bdf8' : '#0284c7',
       successColor: dark ? '#10b981' : '#059669',
-      warningColor: dark ? '#facc15' : '#d97706',
+      warningColor: dark ? '#f59e0b' : '#d97706',
       errorColor: dark ? '#f43f5e' : '#dc2626',
       borderRadius: '10px',
       fontSize: '14px',
@@ -61,11 +61,14 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
       dividerColor: dark ? '#1f364e' : '#dce4ec'
     },
     Button: {
-      textColorPrimary: dark ? '#0a1b2a' : '#ffffff',
-      textColorHoverPrimary: dark ? '#0a1b2a' : '#ffffff',
-      textColorPressedPrimary: dark ? '#0a1b2a' : '#ffffff',
-      textColorFocusPrimary: dark ? '#0a1b2a' : '#ffffff',
+      textColorPrimary: dark ? '#062033' : '#ffffff',
+      textColorHoverPrimary: dark ? '#062033' : '#ffffff',
+      textColorPressedPrimary: dark ? '#062033' : '#ffffff',
+      textColorFocusPrimary: dark ? '#062033' : '#ffffff',
       fontWeight: '500'
+    },
+    Switch: {
+      railColorActive: dark ? '#10b981' : '#059669'
     },
     DataTable: {
       thColor: dark ? '#13263a' : '#f8fafc',

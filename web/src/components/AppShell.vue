@@ -38,15 +38,19 @@
             :style="
               isActive(item.path)
                 ? {
-                    background: 'var(--accent-soft)',
-                    borderColor: 'var(--accent-border)',
-                    color: 'var(--accent)',
+                    background: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
                     fontWeight: 600
                   }
                 : { borderColor: 'transparent', color: 'var(--text-secondary)' }
             "
           >
-            <component :is="item.icon" class="w-4 h-4 shrink-0" />
+            <component
+              :is="item.icon"
+              class="w-4 h-4 shrink-0"
+              :style="isActive(item.path) ? { color: 'var(--brand)' } : undefined"
+            />
             <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
             <span
               v-if="!collapsed && item.badge && item.badge > 0"
@@ -54,6 +58,11 @@
             >
               {{ item.badge }}
             </span>
+            <span
+              v-else-if="!collapsed && isActive(item.path)"
+              class="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
+              style="background: var(--brand)"
+            />
           </button>
         </div>
       </nav>
@@ -99,19 +108,28 @@
               :style="
                 isActive(item.path)
                   ? {
-                      background: 'var(--accent-soft)',
-                      borderColor: 'var(--accent-border)',
-                      color: 'var(--accent)',
+                      background: 'var(--bg-subtle)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-primary)',
                       fontWeight: 600
                     }
                   : { borderColor: 'transparent', color: 'var(--text-secondary)' }
               "
             >
-              <component :is="item.icon" class="w-4 h-4 shrink-0" />
+              <component
+                :is="item.icon"
+                class="w-4 h-4 shrink-0"
+                :style="isActive(item.path) ? { color: 'var(--brand)' } : undefined"
+              />
               <span class="truncate">{{ item.label }}</span>
               <span v-if="item.badge && item.badge > 0" class="ml-auto ops-badge ops-badge-crit mono">
                 {{ item.badge }}
               </span>
+              <span
+                v-else-if="isActive(item.path)"
+                class="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
+                style="background: var(--brand)"
+              />
             </button>
           </div>
         </nav>
