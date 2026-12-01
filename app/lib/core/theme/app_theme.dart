@@ -43,45 +43,45 @@ class OpsColors extends ThemeExtension<OpsColors> {
   });
 
   static const dark = OpsColors(
-    bgCanvas: Color(0xFF090D16),
-    bgSurface: Color(0xFF101726),
-    bgElevated: Color(0xFF162033),
-    bgSubtle: Color(0xFF1B273D),
-    borderSubtle: Color(0xFF223049),
-    borderStrong: Color(0xFF344766),
-    textPrimary: Color(0xFFF1F5F9),
-    textSecondary: Color(0xFFCBD5E1),
-    textMuted: Color(0xFF8B9BB4),
-    accent: Color(0xFF38BDF8),
-    accentSoft: Color(0x2438BDF8),
+    bgCanvas: Color(0xFF08131E),
+    bgSurface: Color(0xFF0D1C2B),
+    bgElevated: Color(0xFF13263A),
+    bgSubtle: Color(0xFF1A324B),
+    borderSubtle: Color(0xFF1F364E),
+    borderStrong: Color(0xFF314E6E),
+    textPrimary: Color(0xFFF5F7F9),
+    textSecondary: Color(0xFFC6D2DF),
+    textMuted: Color(0xFF889BB0),
+    accent: Color(0xFFF2A33C),
+    accentSoft: Color(0x24F2A33C),
     ok: Color(0xFF10B981),
     okSoft: Color(0x2410B981),
-    warn: Color(0xFFF59E0B),
-    warnSoft: Color(0x24F59E0B),
+    warn: Color(0xFFFACC15),
+    warnSoft: Color(0x24FACC15),
     crit: Color(0xFFF43F5E),
     critSoft: Color(0x26F43F5E),
-    terminalBg: Color(0xFF080C14),
+    terminalBg: Color(0xFF060F18),
   );
 
   static const light = OpsColors(
-    bgCanvas: Color(0xFFF3F6FB),
+    bgCanvas: Color(0xFFF5F7F9),
     bgSurface: Color(0xFFFFFFFF),
     bgElevated: Color(0xFFF8FAFC),
-    bgSubtle: Color(0xFFEEF2F7),
-    borderSubtle: Color(0xFFDCE3EE),
-    borderStrong: Color(0xFFB9C5D8),
-    textPrimary: Color(0xFF0F172A),
-    textSecondary: Color(0xFF334155),
-    textMuted: Color(0xFF526075),
-    accent: Color(0xFF0284C7),
-    accentSoft: Color(0x1A0284C7),
+    bgSubtle: Color(0xFFEBF0F5),
+    borderSubtle: Color(0xFFDCE4EC),
+    borderStrong: Color(0xFFB7C6D6),
+    textPrimary: Color(0xFF0A1B2A),
+    textSecondary: Color(0xFF33475B),
+    textMuted: Color(0xFF566B80),
+    accent: Color(0xFFB45F06),
+    accentSoft: Color(0x1AB45F06),
     ok: Color(0xFF059669),
     okSoft: Color(0x1A059669),
     warn: Color(0xFFD97706),
     warnSoft: Color(0x1CD97706),
     crit: Color(0xFFDC2626),
     critSoft: Color(0x1ADC2626),
-    terminalBg: Color(0xFF0B111D),
+    terminalBg: Color(0xFF0A1B2A),
   );
 
   static OpsColors of(BuildContext context) {
@@ -160,9 +160,9 @@ class OpsColors extends ThemeExtension<OpsColors> {
 }
 
 class AppTheme {
-  static const Color accentCyan = Color(0xFF38BDF8);
+  static const Color accentAmber = Color(0xFFF2A33C);
   static const Color okEmerald = Color(0xFF10B981);
-  static const Color warnAmber = Color(0xFFF59E0B);
+  static const Color warnAmber = Color(0xFFFACC15);
   static const Color critRose = Color(0xFFF43F5E);
 
   static ThemeData dark() => _build(Brightness.dark, OpsColors.dark);
@@ -174,7 +174,7 @@ class AppTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: c.accent,
-      onPrimary: isDark ? const Color(0xFF062033) : Colors.white,
+      onPrimary: isDark ? const Color(0xFF0A1B2A) : Colors.white,
       secondary: c.ok,
       onSecondary: isDark ? const Color(0xFF052E1E) : Colors.white,
       error: c.crit,

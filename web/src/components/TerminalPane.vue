@@ -231,10 +231,10 @@ onMounted(async () => {
     rescaleOverlappingGlyphs: true,
     fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono CJK SC', monospace",
     theme: {
-      background: '#080c14',
+      background: '#060f18',
       foreground: '#e6edf3',
-      cursor: '#38bdf8',
-      selectionBackground: 'rgba(56,189,248,0.28)'
+      cursor: '#f2a33c',
+      selectionBackground: 'rgba(242,163,60,0.24)'
     }
   })
   fitAddon = new FitAddon()

@@ -59,7 +59,7 @@ void main() {
                 value: '12',
                 subtitle: '在线 11 / 离线 1',
                 icon: Icons.dns_outlined,
-                accentColor: AppTheme.accentCyan,
+                accentColor: AppTheme.accentAmber,
               ),
               OpsMetricBar(label: 'CPU (8C)', pct: 74.2, detail: 'Load 1.20'),
             ],
