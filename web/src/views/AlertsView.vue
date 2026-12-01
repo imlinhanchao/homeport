@@ -26,7 +26,7 @@
               <n-button v-if="store.canOperate" size="small" type="primary" secondary @click="ackAll">全部确认</n-button>
             </div>
             <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-              <n-data-table :columns="eventCols" :data="filteredEvents" :bordered="false" />
+              <n-data-table :columns="eventCols" :data="filteredEvents" :bordered="false" :scroll-x="780" />
             </div>
           </div>
         </n-tab-pane>
@@ -40,7 +40,7 @@
               </n-button>
             </div>
             <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-              <n-data-table :columns="ruleCols" :data="rules" :bordered="false" />
+              <n-data-table :columns="ruleCols" :data="rules" :bordered="false" :scroll-x="740" />
             </div>
           </div>
         </n-tab-pane>
@@ -54,7 +54,7 @@
               </n-button>
             </div>
             <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-              <n-data-table :columns="channelCols" :data="channels" :bordered="false" />
+              <n-data-table :columns="channelCols" :data="channels" :bordered="false" :scroll-x="720" />
             </div>
           </div>
         </n-tab-pane>
@@ -96,7 +96,7 @@
               :options="[
                 { label: 'CPU %', value: 'cpu_pct' },
                 { label: '内存 %', value: 'mem_pct' },
-                { label: '磁盘最高 %', value: 'disk_pct' },
+                { label: '磁盘总占用 %', value: 'disk_pct' },
                 { label: 'Load 1', value: 'load1' },
                 { label: 'Load 5', value: 'load5' },
                 { label: '入站速率 B/s', value: 'net_rx_bps' },

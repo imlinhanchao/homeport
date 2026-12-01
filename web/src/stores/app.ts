@@ -16,6 +16,7 @@ export interface ServerItem {
   port: number
   credential_id: string
   jump_server_id: string
+  is_local?: boolean
   os_type?: string
   tags: string[]
   poll_interval_sec: number
@@ -43,6 +44,11 @@ export function serverOSLabel(s?: Partial<ServerItem> | null): string {
   if (os === 'windows') return 'Windows'
   if (os === 'darwin') return 'macOS'
   return 'Linux'
+}
+
+export function formatServerEndpoint(s?: Partial<ServerItem> | null): string {
+  if (s?.is_local) return '本机直管 (Local)'
+  return `${s?.host || ''}:${s?.port ?? 22}`
 }
 
 export interface MetricsSample {

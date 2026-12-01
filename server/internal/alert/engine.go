@@ -162,13 +162,7 @@ func extractMetric(metric string, sample *store.MetricsSample, online bool) (flo
 	case "mem_pct":
 		return sample.MemPct, true
 	case "disk_pct":
-		maxDisk := sample.DiskPct
-		for _, d := range sample.Disks {
-			if d.UsedPct > maxDisk {
-				maxDisk = d.UsedPct
-			}
-		}
-		return maxDisk, true
+		return sample.DiskPct, true
 	case "net_rx_bps":
 		return sample.NetRxBPS, true
 	case "net_tx_bps":

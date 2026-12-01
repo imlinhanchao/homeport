@@ -68,6 +68,11 @@ func (p *Pool) withSFTP(ctx context.Context, serverID string, fn func(*sftp.Clie
 
 // SFTPList lists a remote directory (defaulting to "." home directory).
 func (p *Pool) SFTPList(ctx context.Context, serverID, dirPath string) (string, []FileEntry, error) {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return "", nil, err
+	} else if isLocal {
+		return p.localList(dirPath)
+	}
 	dirPath = normalizeRemotePath(dirPath)
 	var resolved string
 	var entries []FileEntry
@@ -115,6 +120,11 @@ func (p *Pool) SFTPList(ctx context.Context, serverID, dirPath string) (string, 
 
 // SFTPReadText reads a text file up to 2MB.
 func (p *Pool) SFTPReadText(ctx context.Context, serverID, filePath string) (string, int64, error) {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return "", 0, err
+	} else if isLocal {
+		return p.localReadText(filePath)
+	}
 	filePath = normalizeRemotePath(filePath)
 	var content string
 	var size int64
@@ -147,6 +157,11 @@ func (p *Pool) SFTPReadText(ctx context.Context, serverID, filePath string) (str
 
 // SFTPWriteText writes text content to a remote file.
 func (p *Pool) SFTPWriteText(ctx context.Context, serverID, filePath, content string) error {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return err
+	} else if isLocal {
+		return p.localWriteText(filePath, content)
+	}
 	filePath = normalizeRemotePath(filePath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		f, err := sc.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
@@ -161,6 +176,11 @@ func (p *Pool) SFTPWriteText(ctx context.Context, serverID, filePath, content st
 
 // SFTPMkdir creates a directory (recursively).
 func (p *Pool) SFTPMkdir(ctx context.Context, serverID, dirPath string) error {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return err
+	} else if isLocal {
+		return p.localMkdir(dirPath)
+	}
 	dirPath = normalizeRemotePath(dirPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		return sc.MkdirAll(dirPath)
@@ -169,6 +189,11 @@ func (p *Pool) SFTPMkdir(ctx context.Context, serverID, dirPath string) error {
 
 // SFTPRename renames or moves a remote file or directory.
 func (p *Pool) SFTPRename(ctx context.Context, serverID, oldPath, newPath string) error {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return err
+	} else if isLocal {
+		return p.localRename(oldPath, newPath)
+	}
 	oldPath = normalizeRemotePath(oldPath)
 	newPath = normalizeRemotePath(newPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
@@ -178,6 +203,11 @@ func (p *Pool) SFTPRename(ctx context.Context, serverID, oldPath, newPath string
 
 // SFTPRemove removes a remote file or empty/recursive directory.
 func (p *Pool) SFTPRemove(ctx context.Context, serverID, targetPath string) error {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return err
+	} else if isLocal {
+		return p.localRemove(targetPath)
+	}
 	targetPath = normalizeRemotePath(targetPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		fi, err := sc.Stat(targetPath)
@@ -193,6 +223,11 @@ func (p *Pool) SFTPRemove(ctx context.Context, serverID, targetPath string) erro
 
 // SFTPChmod changes octal permissions (e.g., 0755) of a remote file/dir.
 func (p *Pool) SFTPChmod(ctx context.Context, serverID, targetPath string, mode os.FileMode) error {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return err
+	} else if isLocal {
+		return p.localChmod(targetPath, mode)
+	}
 	targetPath = normalizeRemotePath(targetPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		if err := sc.Chmod(targetPath, mode); err != nil {
@@ -208,6 +243,11 @@ func (p *Pool) SFTPChmod(ctx context.Context, serverID, targetPath string, mode 
 
 // SFTPUpload streams an uploaded file into a remote path.
 func (p *Pool) SFTPUpload(ctx context.Context, serverID, remotePath string, src io.Reader) (int64, error) {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return 0, err
+	} else if isLocal {
+		return p.localUpload(remotePath, src)
+	}
 	remotePath = normalizeRemotePath(remotePath)
 	var written int64
 	err := p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
@@ -225,6 +265,11 @@ func (p *Pool) SFTPUpload(ctx context.Context, serverID, remotePath string, src 
 
 // SFTPDownload streams a remote file to dst.
 func (p *Pool) SFTPDownload(ctx context.Context, serverID, remotePath string, dst io.Writer) (int64, error) {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return 0, err
+	} else if isLocal {
+		return p.localDownload(remotePath, dst)
+	}
 	remotePath = normalizeRemotePath(remotePath)
 	var copied int64
 	err := p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {

@@ -8,6 +8,16 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <n-button size="small" secondary @click="router.push('/credentials')">管理凭证库</n-button>
+        <n-button
+          v-if="store.isAdmin && !store.servers.some((s) => s.is_local)"
+          size="small"
+          secondary
+          type="primary"
+          :loading="addingLocal"
+          @click="addLocalHost"
+        >
+          一键纳管本机
+        </n-button>
         <n-button v-if="store.isAdmin" type="primary" size="small" @click="openModal()">
           <template #icon><Plus class="w-3.5 h-3.5" /></template>
           添加服务器
@@ -23,29 +33,40 @@
         <span v-if="store.groups.length === 0" class="text-sm" style="color: var(--text-muted)">暂无分组</span>
       </div>
       <div v-if="store.isAdmin" class="flex items-center gap-2">
-        <n-input v-model:value="newGroupName" size="small" placeholder="输入新分组名称" style="width: 160px" @keyup.enter="createGroup" />
+        <n-input v-model:value="newGroupName" size="small" placeholder="输入新分组名称" class="w-40" @keyup.enter="createGroup" />
         <n-button size="small" secondary @click="createGroup">添加分组</n-button>
       </div>
     </div>
 
     <!-- Servers Table -->
     <div class="surface-card overflow-hidden">
-      <n-data-table :columns="columns" :data="store.servers" :bordered="false" />
+      <n-data-table :columns="columns" :data="store.servers" :bordered="false" :scroll-x="780" />
     </div>
 
     <!-- Add/Edit Server Modal -->
-    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑服务器' : '添加服务器'" style="max-width: 600px">
+    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑服务器' : '添加服务器'" style="width: 600px; max-width: 95vw">
       <n-form class="space-y-3">
-        <n-alert v-if="credentials.length === 0" type="warning" title="尚无可用 SSH 凭证">
+        <n-alert v-if="!form.is_local && credentials.length === 0" type="warning" title="尚无可用 SSH 凭证">
           <div class="flex items-center justify-between gap-2 text-sm">
-            <span>添加服务器前需要先创建一条 SSH 私钥或密码凭证。</span>
+            <span>添加远程服务器前需要先创建一条 SSH 私钥或密码凭证（本机直管免凭证）。</span>
             <n-button size="tiny" type="primary" @click="goCreateCredential">前往创建凭证</n-button>
           </div>
         </n-alert>
 
+        <n-form-item label="连接模式">
+          <n-select
+            :value="form.is_local ? 'local' : 'ssh'"
+            :options="[
+              { label: '远程 SSH 主机 (Linux / macOS / Windows)', value: 'ssh' },
+              { label: '本机直管 (直接管理后端所在宿主机，免 SSH 凭证)', value: 'local' }
+            ]"
+            @update:value="(v) => (form.is_local = v === 'local')"
+          />
+        </n-form-item>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <n-form-item label="显示名称">
-            <n-input v-model:value="form.name" placeholder="prod-web-01" />
+            <n-input v-model:value="form.name" :placeholder="form.is_local ? '本机服务器' : 'prod-web-01'" />
           </n-form-item>
           <n-form-item label="所属分组">
             <n-select
@@ -57,37 +78,44 @@
           </n-form-item>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <n-form-item label="主机 IP / 域名" class="sm:col-span-2">
-            <n-input v-model:value="form.host" placeholder="192.168.1.100" class="mono" />
-          </n-form-item>
-          <n-form-item label="SSH 端口">
-            <n-input-number v-model:value="form.port" :min="1" :max="65535" class="w-full" />
-          </n-form-item>
+        <template v-if="!form.is_local">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <n-form-item label="主机 IP / 域名" class="sm:col-span-2">
+              <n-input v-model:value="form.host" placeholder="192.168.1.100" class="mono" />
+            </n-form-item>
+            <n-form-item label="SSH 端口">
+              <n-input-number v-model:value="form.port" :min="1" :max="65535" class="w-full" />
+            </n-form-item>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <n-form-item label="绑定 SSH 凭证">
+              <n-select
+                v-model:value="form.credential_id"
+                placeholder="请选择凭证"
+                :options="credentials.map((c) => ({ label: `${c.name} (${c.username})`, value: c.id }))"
+              />
+            </n-form-item>
+            <n-form-item label="SSH 跳板机 (ProxyJump 可选)">
+              <n-select
+                v-model:value="form.jump_server_id"
+                clearable
+                placeholder="直连 (无跳板)"
+                :options="store.servers.filter((s) => s.id !== editingId && !s.is_local).map((s) => ({ label: `${s.name} (${s.host})`, value: s.id }))"
+              />
+            </n-form-item>
+          </div>
+        </template>
+
+        <div v-else class="p-2.5 rounded-lg text-xs border" style="border-color: var(--accent-border); background: var(--accent-soft); color: var(--text-primary)">
+          将直接通过本机 Shell / PTY / 原生文件接口管理运行 Server Master 的宿主机，无需开放 SSH 服务或配置凭证。
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <n-form-item label="绑定 SSH 凭证">
-            <n-select
-              v-model:value="form.credential_id"
-              placeholder="请选择凭证"
-              :options="credentials.map((c) => ({ label: `${c.name} (${c.username})`, value: c.id }))"
-            />
-          </n-form-item>
-          <n-form-item label="SSH 跳板机 (ProxyJump 可选)">
-            <n-select
-              v-model:value="form.jump_server_id"
-              clearable
-              placeholder="直连 (无跳板)"
-              :options="store.servers.filter((s) => s.id !== editingId).map((s) => ({ label: `${s.name} (${s.host})`, value: s.id }))"
-            />
-          </n-form-item>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <n-form-item label="系统类型 (SSH 目标平台)">
+          <n-form-item label="系统类型">
             <n-select
               v-model:value="form.os_type"
+              :disabled="form.is_local"
               :options="[
                 { label: '自动识别 (推荐: Linux / macOS / Windows)', value: 'auto' },
                 { label: 'Linux (Ubuntu / Debian / CentOS / Alpine)', value: 'linux' },
@@ -100,10 +128,10 @@
             <n-input-number v-model:value="form.poll_interval_sec" :min="5" :max="3600" class="w-full" />
           </n-form-item>
         </div>
-        <div v-if="form.os_type === 'darwin'" class="p-2.5 rounded-lg text-xs border" style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)">
+        <div v-if="!form.is_local && form.os_type === 'darwin'" class="p-2.5 rounded-lg text-xs border" style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)">
           macOS 需开启「系统设置 → 通用 → 共享 → 远程登录 (SSH)」，凭证用户名填当前 macOS 账户名即可。
         </div>
-        <div v-else-if="form.os_type === 'windows'" class="p-2.5 rounded-lg text-xs border" style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)">
+        <div v-else-if="!form.is_local && form.os_type === 'windows'" class="p-2.5 rounded-lg text-xs border" style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)">
           Windows 需启用系统内置「OpenSSH Server」服务（端口 22），凭证支持本地/域管理员账号（如 Administrator）或公钥（administrators_authorized_keys）。
         </div>
         <n-form-item label="备注">
@@ -143,7 +171,7 @@ import {
 } from 'naive-ui'
 import { Plus } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
-import { serverOSLabel, useAppStore, type ServerItem } from '@/stores/app'
+import { formatServerEndpoint, serverOSLabel, useAppStore, type ServerItem } from '@/stores/app'
 
 const store = useAppStore()
 const router = useRouter()
@@ -153,6 +181,7 @@ const credentials = ref<Array<{ id: string; name: string; username: string }>>([
 const newGroupName = ref('')
 const showModal = ref(false)
 const saving = ref(false)
+const addingLocal = ref(false)
 const editingId = ref('')
 const testingId = ref('')
 const testingDraft = ref(false)
@@ -165,6 +194,7 @@ const form = reactive({
   port: 22,
   credential_id: '',
   jump_server_id: '' as string | null,
+  is_local: false,
   os_type: 'auto',
   poll_interval_sec: 15,
   notes: ''
@@ -199,6 +229,23 @@ function goCreateCredential() {
   router.push('/credentials')
 }
 
+async function addLocalHost() {
+  addingLocal.value = true
+  try {
+    const created = await apiFetch<ServerItem>('/api/v1/servers', {
+      method: 'POST',
+      body: JSON.stringify({ name: '本机服务器', is_local: true, poll_interval_sec: 15 })
+    })
+    await apiFetch(`/api/v1/servers/${created.id}/collect`, { method: 'POST' }).catch(() => null)
+    await store.refreshFleet()
+    message.success('已纳管后端宿主机并完成首次采样')
+  } catch (e: any) {
+    message.error(e.message)
+  } finally {
+    addingLocal.value = false
+  }
+}
+
 function openModal(s?: ServerItem) {
   editingId.value = s ? s.id : ''
   form.name = s?.name || ''
@@ -207,6 +254,7 @@ function openModal(s?: ServerItem) {
   form.port = s?.port || 22
   form.credential_id = s?.credential_id || (credentials.value[0]?.id || '')
   form.jump_server_id = s?.jump_server_id || null
+  form.is_local = Boolean(s?.is_local)
   form.os_type = s?.os_type || 'auto'
   form.poll_interval_sec = s?.poll_interval_sec || 15
   form.notes = s?.notes || ''
@@ -215,7 +263,7 @@ function openModal(s?: ServerItem) {
 }
 
 async function testDraftSSH() {
-  if (!form.host.trim() || !form.credential_id) {
+  if (!form.is_local && (!form.host.trim() || !form.credential_id)) {
     message.warning('请先填写主机地址并选择 SSH 凭证')
     return
   }
@@ -230,7 +278,8 @@ async function testDraftSSH() {
           host: form.host.trim(),
           port: form.port || 22,
           credential_id: form.credential_id,
-          jump_server_id: form.jump_server_id || ''
+          jump_server_id: form.jump_server_id || '',
+          is_local: form.is_local
         })
       }
     )
@@ -294,8 +343,16 @@ async function remove(id: string) {
 }
 
 const columns = [
-  { title: '名称', key: 'name' },
-  { title: '地址', key: 'host', render: (r: ServerItem) => h('span', { class: 'mono' }, `${r.host}:${r.port}`) },
+  {
+    title: '名称',
+    key: 'name',
+    render: (r: ServerItem) =>
+      h('div', { class: 'flex items-center gap-1.5 flex-wrap' }, [
+        h('span', { class: 'font-medium' }, r.name),
+        r.is_local ? h('span', { class: 'ops-badge ops-badge-info' }, '本机直管') : null
+      ])
+  },
+  { title: '地址 / 模式', key: 'host', render: (r: ServerItem) => h('span', { class: 'mono text-xs' }, formatServerEndpoint(r)) },
   {
     title: '状态',
     key: 'status',
@@ -318,7 +375,7 @@ const columns = [
     render: (r: ServerItem) =>
       h('div', { class: 'flex gap-1.5 flex-wrap' }, [
         store.canOperate
-          ? h(NButton, { size: 'small', loading: testingId.value === r.id, onClick: () => testSSH(r.id) }, () => '测试 SSH')
+          ? h(NButton, { size: 'small', loading: testingId.value === r.id, onClick: () => testSSH(r.id) }, () => (r.is_local ? '自检' : '测试 SSH'))
           : null,
         store.canOperate
           ? h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => router.push({ path: '/workspace', query: { server: r.id } }) }, () => '终端')

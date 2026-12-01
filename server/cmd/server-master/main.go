@@ -67,6 +67,9 @@ func runServe(args []string) {
 		log.Fatalf("open sqlite: %v", err)
 	}
 	defer st.Close()
+	if err := st.EnsureDefaultLocalServer(); err != nil {
+		log.Printf("seed local server: %v", err)
+	}
 
 	cipher, err := crypto.NewCipher(cfg.MasterKey)
 	if err != nil {

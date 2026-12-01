@@ -43,8 +43,13 @@ func (l *limitedBuffer) Write(p []byte) (int, error) {
 	return l.buf.Write(p)
 }
 
-// RunCommand executes a shell command on the target server with timeout, output capping, and safe sudo -S injection.
+// RunCommand executes a shell command on the target server (local direct or via SSH) with timeout, output capping, and safe sudo -S injection.
 func (p *Pool) RunCommand(ctx context.Context, serverID, command string, timeout time.Duration, useSudo bool) (*ExecResult, error) {
+	if srv, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return nil, err
+	} else if isLocal {
+		return p.runLocalCommand(ctx, srv, command, timeout, useSudo)
+	}
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}

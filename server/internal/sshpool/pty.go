@@ -64,11 +64,13 @@ type PTYSession struct {
 	ServerName string
 	CreatedAt  int64
 
-	client  *ssh.Client
-	cleanup func()
-	session *ssh.Session
-	stdin   io.WriteCloser
-	ring    *ringBuffer
+	client      *ssh.Client
+	cleanup     func()
+	session     *ssh.Session
+	stdin       io.WriteCloser
+	localResize func(cols, rows int) error
+	localKill   func()
+	ring        *ringBuffer
 
 	mu         sync.Mutex
 	subs       map[string]chan []byte
@@ -91,7 +93,7 @@ func (s *PTYSession) WriteInput(p []byte) error {
 	return err
 }
 
-// Resize updates the remote PTY window size.
+// Resize updates the PTY window size (local or remote SSH).
 func (s *PTYSession) Resize(cols, rows int) error {
 	if cols <= 0 || rows <= 0 {
 		return nil
@@ -99,8 +101,15 @@ func (s *PTYSession) Resize(cols, rows int) error {
 	s.mu.Lock()
 	closed := s.closed
 	sess := s.session
+	localResize := s.localResize
 	s.mu.Unlock()
-	if closed || sess == nil {
+	if closed {
+		return nil
+	}
+	if localResize != nil {
+		return localResize(cols, rows)
+	}
+	if sess == nil {
 		return nil
 	}
 	return sess.WindowChange(rows, cols)
@@ -177,8 +186,12 @@ func (s *PTYSession) closeWithCode(code int) {
 		_ = s.session.Close()
 	}
 	cleanup := s.cleanup
+	localKill := s.localKill
 	s.mu.Unlock()
 
+	if localKill != nil {
+		localKill()
+	}
 	if cleanup != nil {
 		cleanup()
 	}
@@ -317,6 +330,53 @@ func (m *PTYManager) OpenOrResume(ctx context.Context, serverID, serverName, ses
 	}
 	if rows <= 0 {
 		rows = 36
+	}
+
+	if srv, err := m.pool.GetServerRecord(serverID); err == nil && srv != nil && srv.IsLocal {
+		lp, err := startLocalPTY(cols, rows)
+		if err != nil {
+			return nil, false, err
+		}
+		id := uuid.NewString()
+		ps := &PTYSession{
+			ID:          id,
+			ServerID:    serverID,
+			ServerName:  serverName,
+			CreatedAt:   time.Now().Unix(),
+			stdin:       lp.rwc,
+			localResize: lp.resize,
+			localKill:   lp.kill,
+			ring:        newRingBuffer(ptyRingBufferSize),
+			subs:        make(map[string]chan []byte),
+		}
+
+		m.mu.Lock()
+		m.sessions[id] = ps
+		m.mu.Unlock()
+
+		doneRead := make(chan struct{})
+		go func() {
+			defer close(doneRead)
+			buf := make([]byte, 8192)
+			for {
+				n, err := lp.rwc.Read(buf)
+				if n > 0 {
+					ps.broadcast(buf[:n])
+				}
+				if err != nil {
+					return
+				}
+			}
+		}()
+		go func() {
+			code := lp.wait()
+			<-doneRead
+			m.mu.Lock()
+			delete(m.sessions, id)
+			m.mu.Unlock()
+			ps.closeWithCode(code)
+		}()
+		return ps, false, nil
 	}
 
 	client, cleanup, err := m.pool.DialEphemeral(ctx, serverID)

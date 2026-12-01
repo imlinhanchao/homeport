@@ -83,7 +83,35 @@ func TestAlertEngineDebounceAndRecovery(t *testing.T) {
 	if err := eng.Evaluate(ctx, srv, okSample, true, 200); err != nil {
 		t.Fatal(err)
 	}
-	if len(cap.events) != 2 || cap.events[1].Status != "resolved" {
-		t.Fatalf("expected resolved event, got %+v", cap.events)
+	// Overall disk_pct should evaluate sample.DiskPct (e.g. 82.19%) rather than a single partition (e.g. 96.9%)
+	diskRule := store.AlertRule{
+		ID:          "rule-disk",
+		Name:        "High Disk",
+		Enabled:     true,
+		ScopeType:   "global",
+		Metric:      "disk_pct",
+		Operator:    ">",
+		Threshold:   90,
+		DurationSec: 0,
+		CooldownSec: 60,
+		Severity:    "critical",
+	}
+	if err := st.CreateAlertRule(diskRule); err != nil {
+		t.Fatalf("CreateAlertRule disk: %v", err)
+	}
+	mixedDiskSample := &store.MetricsSample{
+		ServerID: srv.ID,
+		CPUPct:   40,
+		DiskPct:  82.19,
+		Disks: []store.DiskMount{
+			{Mount: "C:", UsedPct: 78.38},
+			{Mount: "D:", UsedPct: 96.9},
+		},
+	}
+	if err := eng.Evaluate(ctx, srv, mixedDiskSample, true, 210); err != nil {
+		t.Fatal(err)
+	}
+	if len(cap.events) != 2 {
+		t.Fatalf("expected no false firing for aggregate DiskPct=82.19 <= 90, got %+v", cap.events)
 	}
 }

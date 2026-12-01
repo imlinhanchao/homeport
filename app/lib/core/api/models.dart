@@ -110,6 +110,7 @@ class ServerItem {
   final int port;
   final String credentialId;
   final String jumpServerId;
+  final bool isLocal;
   final String osType;
   final int pollIntervalSec;
   final String status;
@@ -127,6 +128,7 @@ class ServerItem {
     required this.port,
     required this.credentialId,
     required this.jumpServerId,
+    this.isLocal = false,
     this.osType = 'auto',
     required this.pollIntervalSec,
     required this.status,
@@ -145,6 +147,7 @@ class ServerItem {
         port: port,
         credentialId: credentialId,
         jumpServerId: jumpServerId,
+        isLocal: isLocal,
         osType: osType,
         pollIntervalSec: pollIntervalSec,
         status: status ?? this.status,
@@ -163,6 +166,7 @@ class ServerItem {
         port: (j['port'] as num?)?.toInt() ?? 22,
         credentialId: j['credential_id'] as String? ?? '',
         jumpServerId: j['jump_server_id'] as String? ?? '',
+        isLocal: j['is_local'] == true,
         osType: j['os_type'] as String? ?? 'auto',
         pollIntervalSec: (j['poll_interval_sec'] as num?)?.toInt() ?? 15,
         status: j['status'] as String? ?? 'unknown',
@@ -190,6 +194,11 @@ String serverOSLabel(ServerItem? s) {
   if (os == 'windows') return 'Windows';
   if (os == 'darwin') return 'macOS';
   return 'Linux';
+}
+
+String serverEndpointLabel(ServerItem s) {
+  if (s.isLocal) return '本机直管 (Local)';
+  return '${s.host}:${s.port}';
 }
 
 class AlertEventItem {

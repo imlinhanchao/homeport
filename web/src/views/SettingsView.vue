@@ -21,7 +21,7 @@
               </n-button>
             </div>
             <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-              <n-data-table :columns="llmCols" :data="providers" :bordered="false" />
+              <n-data-table :columns="llmCols" :data="providers" :bordered="false" :scroll-x="700" />
             </div>
           </div>
         </n-tab-pane>
@@ -66,7 +66,7 @@
             </div>
 
             <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-              <n-data-table :columns="mcpCols" :data="mcpTokens" :bordered="false" />
+              <n-data-table :columns="mcpCols" :data="mcpTokens" :bordered="false" :scroll-x="700" />
             </div>
           </div>
         </n-tab-pane>
@@ -105,7 +105,7 @@
             <div class="space-y-2.5">
               <div class="text-sm font-semibold">活跃登录设备会话</div>
               <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-                <n-data-table :columns="sessionCols" :data="sessions" :bordered="false" />
+                <n-data-table :columns="sessionCols" :data="sessions" :bordered="false" :scroll-x="660" />
               </div>
             </div>
 
@@ -116,7 +116,7 @@
                 <n-button size="small" type="primary" @click="showUserModal = true">新增成员</n-button>
               </div>
               <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-                <n-data-table :columns="userCols" :data="users" :bordered="false" />
+                <n-data-table :columns="userCols" :data="users" :bordered="false" :scroll-x="560" />
               </div>
             </div>
           </div>
@@ -143,7 +143,7 @@
               <n-button size="small" secondary @click="loadAudit">刷新</n-button>
             </div>
             <div class="border rounded-lg overflow-hidden" style="border-color: var(--border-subtle)">
-              <n-data-table :columns="auditCols" :data="auditLogs" :bordered="false" />
+              <n-data-table :columns="auditCols" :data="auditLogs" :bordered="false" :scroll-x="780" />
             </div>
           </div>
         </n-tab-pane>

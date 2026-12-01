@@ -1,11 +1,11 @@
 <template>
-  <div class="flex flex-col h-[calc(100vh-6rem)] min-h-0 surface-card overflow-hidden">
+  <div class="flex flex-col h-[calc(100dvh-4.75rem)] sm:h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-6.5rem)] min-h-0 surface-card overflow-hidden">
     <!-- Top Tabs & Actions -->
     <div
-      class="px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2"
+      class="px-2.5 sm:px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2"
       style="border-color: var(--border-subtle); background: var(--bg-elevated)"
     >
-      <div class="flex items-center gap-1.5 overflow-x-auto">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
         <div
           v-for="tab in tabs"
           :key="tab.key"
@@ -19,7 +19,7 @@
           <button
             type="button"
             @click="activeKey = tab.key"
-            class="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer"
+            class="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm cursor-pointer"
           >
             <Terminal class="w-3.5 h-3.5" style="color: var(--accent)" />
             <span class="mono">{{ tab.label }}</span>
@@ -35,28 +35,31 @@
         </div>
 
         <n-dropdown :options="connectMenuOptions" @select="handleConnectSelect">
-          <n-button size="small" type="primary" secondary>
+          <n-button size="small" type="primary" secondary class="shrink-0">
             <template #icon><Plus class="w-3.5 h-3.5" /></template>
-            打开终端 / 恢复会话
+            <span class="hidden sm:inline">打开终端 / 恢复会话</span>
+            <span class="sm:hidden">新建终端</span>
           </n-button>
         </n-dropdown>
       </div>
 
-      <div v-if="activeTab" class="flex items-center gap-2">
+      <div v-if="activeTab" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <n-button size="small" :type="showSftp ? 'primary' : 'default'" @click="showSftp = !showSftp">
           <template #icon><FolderOpen class="w-3.5 h-3.5" /></template>
-          SFTP 文件
+          <span class="hidden sm:inline">SFTP 文件</span>
+          <span class="sm:hidden">SFTP</span>
         </n-button>
         <n-button size="small" :type="showAgent ? 'primary' : 'default'" @click="showAgent = !showAgent">
           <template #icon><Bot class="w-3.5 h-3.5" /></template>
-          AI 伴随助手
+          <span class="hidden sm:inline">AI 伴随助手</span>
+          <span class="sm:hidden">AI 助手</span>
         </n-button>
       </div>
     </div>
 
     <!-- Workspace Split Area -->
     <div v-if="activeTab" class="flex-1 min-h-0 flex overflow-hidden">
-      <!-- Left/Main Terminal + Optional SFTP Split -->
+      <!-- Left/Main Terminal + Optional Desktop SFTP Split -->
       <div class="flex-1 min-w-0 flex flex-col min-h-0">
         <div class="flex-1 min-h-0 relative">
           <TerminalPane
@@ -69,23 +72,57 @@
             @session-ready="(sid) => (tab.sessionId = sid)"
           />
         </div>
-        <div v-if="showSftp" class="h-72 border-t min-h-0" style="border-color: var(--border-subtle)">
-          <SftpManager :server-id="activeTab.serverId" />
-        </div>
+        <template v-if="showSftp && !isCompactViewport">
+          <div
+            @mousedown="startResizeSftp"
+            class="h-1.5 shrink-0 border-t cursor-row-resize hover:bg-sky-500/20 transition-colors"
+            style="border-color: var(--border-subtle); background: var(--bg-elevated)"
+            title="上下拖拽调整 SFTP 面板高度"
+          />
+          <div class="min-h-0 shrink-0" :style="{ height: `${sftpHeight}px` }">
+            <SftpManager :server-id="activeTab.serverId" closable @close="showSftp = false" />
+          </div>
+        </template>
       </div>
 
-      <!-- Right Companion Agent Drawer -->
-      <div v-if="showAgent" class="w-96 shrink-0 border-l min-h-0 hidden md:block" style="border-color: var(--border-subtle)">
+      <!-- Desktop Right Companion Agent Drawer -->
+      <div
+        v-if="showAgent && !isCompactViewport"
+        class="w-[350px] xl:w-96 shrink-0 border-l min-h-0"
+        style="border-color: var(--border-subtle)"
+      >
         <AgentDrawer
           :server-id="activeTab.serverId"
           :terminal-session-id="activeTab.sessionId"
+          closable
+          @close="showAgent = false"
           @insert-command="insertToActiveTerminal"
         />
       </div>
     </div>
 
+    <!-- Mobile / Tablet SFTP Bottom Drawer -->
+    <n-drawer v-if="activeTab && isCompactViewport" v-model:show="showSftp" placement="bottom" height="80dvh">
+      <n-drawer-content :body-content-style="{ padding: '0', height: '100%' }">
+        <SftpManager :server-id="activeTab.serverId" closable @close="showSftp = false" />
+      </n-drawer-content>
+    </n-drawer>
+
+    <!-- Mobile / Tablet Companion Agent Bottom Drawer -->
+    <n-drawer v-if="activeTab && isCompactViewport" v-model:show="showAgent" placement="bottom" height="82dvh">
+      <n-drawer-content :body-content-style="{ padding: '0', height: '100%' }">
+        <AgentDrawer
+          :server-id="activeTab.serverId"
+          :terminal-session-id="activeTab.sessionId"
+          closable
+          @close="showAgent = false"
+          @insert-command="onCompactInsertCommand"
+        />
+      </n-drawer-content>
+    </n-drawer>
+
     <!-- Empty State -->
-    <div v-else class="flex-1 flex flex-col items-center justify-center p-8 space-y-5 text-center">
+    <div v-if="!activeTab" class="flex-1 flex flex-col items-center justify-center p-8 space-y-5 text-center">
       <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
         <Terminal class="w-7 h-7" />
       </div>
@@ -105,7 +142,7 @@
         >
           <div class="min-w-0">
             <div class="text-sm font-semibold truncate">{{ s.name }}</div>
-            <div class="text-xs mono truncate" style="color: var(--text-muted)">{{ s.host }}:{{ s.port }}</div>
+            <div class="text-xs mono truncate" style="color: var(--text-muted)">{{ formatServerEndpoint(s) }}</div>
           </div>
           <Terminal class="w-4 h-4 shrink-0" style="color: var(--accent)" />
         </button>
@@ -116,12 +153,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NButton, NDropdown } from 'naive-ui'
+import { NButton, NDrawer, NDrawerContent, NDropdown } from 'naive-ui'
 import { Bot, FolderOpen, Plus, Terminal, X } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
-import { useAppStore } from '@/stores/app'
+import { formatServerEndpoint, useAppStore } from '@/stores/app'
 import TerminalPane from '@/components/TerminalPane.vue'
 import SftpManager from '@/components/SftpManager.vue'
 import AgentDrawer from '@/components/AgentDrawer.vue'
@@ -142,6 +179,12 @@ const tabs = ref<TermTab[]>([])
 const activeKey = ref('')
 const showSftp = ref(false)
 const showAgent = ref(false)
+const sftpHeight = ref(210)
+const isCompactViewport = ref(typeof window !== 'undefined' ? window.innerWidth < 1024 : false)
+let compactMQ: MediaQueryList | null = null
+const updateCompactViewport = () => {
+  if (compactMQ) isCompactViewport.value = compactMQ.matches
+}
 const detachedSessions = ref<Array<{ session_id: string; server_id: string; server_name: string }>>([])
 const termRefs = new Map<string, any>()
 
@@ -154,7 +197,7 @@ const activeTab = computed(() => tabs.value.find((t) => t.key === activeKey.valu
 
 const connectMenuOptions = computed(() => {
   const srvOpts = store.servers.map((s) => ({
-    label: `新建连接: ${s.name} (${s.host})`,
+    label: `新建连接: ${s.name} (${s.is_local ? '本机直管' : s.host})`,
     key: `new:${s.id}`
   }))
   const resOpts = detachedSessions.value.map((d) => ({
@@ -201,6 +244,27 @@ function insertToActiveTerminal(cmd: string) {
   comp?.sendCommand(cmd)
 }
 
+function onCompactInsertCommand(cmd: string) {
+  insertToActiveTerminal(cmd)
+  showAgent.value = false
+}
+
+function startResizeSftp(ev: MouseEvent) {
+  ev.preventDefault()
+  const startY = ev.clientY
+  const startH = sftpHeight.value
+  const onMove = (m: MouseEvent) => {
+    const next = startH + (startY - m.clientY)
+    sftpHeight.value = Math.min(460, Math.max(150, next))
+  }
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+  }
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
+}
+
 function consumeRouteQuery() {
   if (route.path !== '/workspace') return
   const qSrv = route.query.server as string | undefined
@@ -225,8 +289,17 @@ async function refreshDetachedSessions() {
 }
 
 onMounted(async () => {
+  if (typeof window !== 'undefined') {
+    compactMQ = window.matchMedia('(max-width: 1023px)')
+    isCompactViewport.value = compactMQ.matches
+    compactMQ.addEventListener('change', updateCompactViewport)
+  }
   await refreshDetachedSessions()
   consumeRouteQuery()
+})
+
+onBeforeUnmount(() => {
+  compactMQ?.removeEventListener('change', updateCompactViewport)
 })
 
 onActivated(async () => {

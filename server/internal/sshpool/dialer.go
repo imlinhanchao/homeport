@@ -121,8 +121,13 @@ func (p *Pool) DialEphemeral(ctx context.Context, serverID string) (*ssh.Client,
 	return client, cleanup, nil
 }
 
-// TestConnection tests dialing a saved server (including ProxyJump), measures latency, and fetches basic OS info.
+// TestConnection tests dialing a saved server (or running local check for is_local), measures latency, and fetches basic OS info.
 func (p *Pool) TestConnection(ctx context.Context, serverID string) (int64, string, error) {
+	if _, isLocal, err := p.getLocalServer(serverID); err != nil {
+		return 0, "", err
+	} else if isLocal {
+		return p.TestLocalConnection(ctx)
+	}
 	start := time.Now()
 	client, cleanup, err := p.DialEphemeral(ctx, serverID)
 	if err != nil {
@@ -255,6 +260,9 @@ func (p *Pool) dialFreshChain(ctx context.Context, serverID string, visited map[
 	srv, cred, sec, err := p.GetCredentialSecret(serverID)
 	if err != nil {
 		return nil, nil, err
+	}
+	if srv.IsLocal {
+		return nil, nil, errors.New("local server uses direct execution, not SSH")
 	}
 
 	sshCfg, err := buildSSHConfig(cred, sec)

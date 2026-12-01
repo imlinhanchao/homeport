@@ -1,7 +1,7 @@
 <template>
   <div class="ops-page">
     <!-- Top Fleet KPI Summary -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="ops-kpi-card">
         <div class="flex items-center justify-between gap-2">
           <span class="text-sm font-medium" style="color: var(--text-secondary)">纳管服务器总数</span>
@@ -57,15 +57,16 @@
     </div>
 
     <!-- Filter & View Mode Toolbar -->
-    <div class="surface-card p-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <n-button size="small" :type="selectedGroup === '' ? 'primary' : 'default'" @click="selectedGroup = ''">
+    <div class="surface-card p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
+        <n-button size="small" class="shrink-0" :type="selectedGroup === '' ? 'primary' : 'default'" @click="selectedGroup = ''">
           全部主机 ({{ store.servers.length }})
         </n-button>
         <n-button
           v-for="g in store.groups"
           :key="g.id"
           size="small"
+          class="shrink-0"
           :type="selectedGroup === g.id ? 'primary' : 'default'"
           @click="selectedGroup = g.id"
         >
@@ -73,8 +74,8 @@
         </n-button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <n-input v-model:value="keyword" size="small" placeholder="搜索主机名 / IP..." clearable style="width: 210px">
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <n-input v-model:value="keyword" size="small" placeholder="搜索主机名 / IP..." clearable class="w-full sm:w-[210px]">
           <template #prefix><Search class="w-3.5 h-3.5" style="color: var(--text-muted)" /></template>
         </n-input>
         <n-button-group size="small">
@@ -134,9 +135,10 @@
                   {{ statusLabel(s.status) }}
                 </span>
                 <span class="ops-badge ops-badge-neutral mono">{{ serverOSLabel(s) }}</span>
+                <span v-if="s.is_local" class="ops-badge ops-badge-info">本机直管</span>
               </div>
               <div class="text-xs mono mt-1 truncate" style="color: var(--text-muted)">
-                {{ s.host }}:{{ s.port }} <span v-if="s.os_info">· {{ s.os_info }}</span>
+                {{ formatServerEndpoint(s) }} <span v-if="s.os_info">· {{ s.os_info }}</span>
               </div>
             </div>
 
@@ -213,7 +215,7 @@
 
     <!-- Dense Table View -->
     <div v-else class="surface-card overflow-hidden">
-      <n-data-table :columns="tableCols" :data="filteredServers" :bordered="false" />
+      <n-data-table :columns="tableCols" :data="filteredServers" :bordered="false" :scroll-x="780" />
     </div>
   </div>
 </template>
@@ -225,7 +227,7 @@ import { NButton, NButtonGroup, NDataTable, NInput } from 'naive-ui'
 import {
   Bot, Cpu, FolderOpen, HardDrive, LayoutGrid, LineChart, List, Plus, RefreshCw, Search, Server, ShieldAlert, Terminal
 } from 'lucide-vue-next'
-import { serverOSLabel, useAppStore, type ServerItem } from '@/stores/app'
+import { formatServerEndpoint, serverOSLabel, useAppStore, type ServerItem } from '@/stores/app'
 import { formatBytes, formatRate, formatUptime } from '@/api/client'
 
 const store = useAppStore()
@@ -306,7 +308,7 @@ const tableCols = [
     render: (r: ServerItem) =>
       h('button', { class: 'font-semibold hover:underline cursor-pointer', onClick: () => router.push(`/servers/${r.id}`) }, r.name)
   },
-  { title: '地址', key: 'host', render: (r: ServerItem) => h('span', { class: 'mono' }, `${r.host}:${r.port}`) },
+  { title: '地址 / 模式', key: 'host', render: (r: ServerItem) => h('span', { class: 'mono text-xs' }, formatServerEndpoint(r)) },
   {
     title: '状态',
     key: 'status',

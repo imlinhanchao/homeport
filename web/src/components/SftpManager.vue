@@ -1,29 +1,32 @@
 <template>
-  <div class="flex flex-col h-full min-h-0 p-3 space-y-2.5" style="background: var(--bg-surface)">
+  <div class="flex flex-col h-full min-h-0 p-2.5 space-y-2" style="background: var(--bg-surface)">
     <!-- Breadcrumbs & Actions Toolbar -->
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 flex-1 min-w-0">
+      <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
         <n-button size="small" secondary @click="goUp" title="上一级目录" aria-label="返回上级目录">
           <template #icon><ArrowUp class="w-3.5 h-3.5" /></template>
         </n-button>
         <n-input v-model:value="currentPath" size="small" class="mono" @keyup.enter="loadDir(currentPath)" />
         <n-button size="small" secondary @click="loadDir(currentPath)">跳转</n-button>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
         <n-button size="small" secondary @click="loadDir(currentPath)" title="刷新目录" aria-label="刷新目录">
           <template #icon><RefreshCw class="w-3.5 h-3.5" /></template>
         </n-button>
         <n-button size="small" secondary @click="openMkdir">
           <template #icon><FolderPlus class="w-3.5 h-3.5" /></template>
-          新建目录
+          <span class="hidden sm:inline">新建目录</span>
         </n-button>
         <label class="cursor-pointer">
           <input type="file" class="hidden" @change="handleUpload" />
           <n-button size="small" type="primary" tag="span">
             <template #icon><Upload class="w-3.5 h-3.5" /></template>
-            上传文件
+            上传
           </n-button>
         </label>
+        <n-button v-if="closable" size="small" quaternary @click="emit('close')" title="收起 SFTP" aria-label="收起 SFTP">
+          <template #icon><X class="w-3.5 h-3.5" /></template>
+        </n-button>
       </div>
     </div>
 
@@ -48,10 +51,10 @@
       <table class="w-full text-sm">
         <thead class="sticky top-0 text-xs" style="background: var(--bg-elevated); color: var(--text-secondary)">
           <tr>
-            <th class="text-left p-2.5 font-medium">名称</th>
-            <th class="text-right p-2.5 font-medium">大小</th>
-            <th class="text-left p-2.5 font-medium">权限</th>
-            <th class="text-right p-2.5 font-medium">操作</th>
+            <th class="text-left p-2 font-medium">名称</th>
+            <th class="text-right p-2 font-medium">大小</th>
+            <th class="text-left p-2 font-medium hidden sm:table-cell">权限</th>
+            <th class="text-right p-2 font-medium">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -83,9 +86,9 @@
                 {{ item.name }}
               </span>
             </td>
-            <td class="p-2.5 text-right mono text-xs" style="color: var(--text-secondary)">{{ item.is_dir ? '-' : formatBytes(item.size) }}</td>
-            <td class="p-2.5 mono text-xs" style="color: var(--text-muted)">{{ item.mode_octal }}</td>
-            <td class="p-2.5 text-right space-x-2 whitespace-nowrap">
+            <td class="p-2 text-right mono text-xs" style="color: var(--text-secondary)">{{ item.is_dir ? '-' : formatBytes(item.size) }}</td>
+            <td class="p-2 mono text-xs hidden sm:table-cell" style="color: var(--text-muted)">{{ item.mode_octal }}</td>
+            <td class="p-2 text-right space-x-1.5 whitespace-nowrap">
               <n-button v-if="!item.is_dir" size="tiny" secondary type="primary" @click="editFile(item.path)">编辑</n-button>
               <n-button v-if="!item.is_dir" size="tiny" secondary @click="downloadFile(item.path)">下载</n-button>
               <n-button v-if="!isWindowsServer" size="tiny" quaternary @click="openChmod(item)">权限</n-button>
@@ -129,11 +132,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { NButton, NInput, NModal, NPopconfirm, useMessage } from 'naive-ui'
-import { ArrowUp, FileText, Folder, FolderPlus, RefreshCw, Upload } from 'lucide-vue-next'
+import { ArrowUp, FileText, Folder, FolderPlus, RefreshCw, Upload, X } from 'lucide-vue-next'
 import { apiFetch, formatBytes, getAccessToken } from '@/api/client'
 import { detectServerOS, useAppStore } from '@/stores/app'
 
-const props = defineProps<{ serverId: string }>()
+const props = defineProps<{ serverId: string; closable?: boolean }>()
+const emit = defineEmits<{ (e: 'close'): void }>()
 const store = useAppStore()
 const message = useMessage()
 const isWindowsServer = computed(() => detectServerOS(store.servers.find((s) => s.id === props.serverId)) === 'windows')

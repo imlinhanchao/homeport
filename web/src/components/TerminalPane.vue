@@ -2,29 +2,37 @@
   <div class="flex flex-col h-full min-h-0">
     <!-- Snippets & Session Controls -->
     <div
-      class="px-3.5 py-2 border-b flex items-center justify-between gap-2 text-xs"
+      class="px-2.5 sm:px-3.5 py-1.5 border-b flex items-center justify-between gap-2 text-xs"
       style="background: var(--bg-surface); border-color: var(--border-subtle)"
     >
-      <div class="flex items-center gap-2 overflow-x-auto">
-        <span class="ops-badge mono" :class="connected ? 'ops-badge-ok' : 'ops-badge-warn'">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+        <span class="ops-badge mono shrink-0" :class="connected ? 'ops-badge-ok' : 'ops-badge-warn'">
           <span class="w-1.5 h-1.5 rounded-full" :style="{ background: connected ? 'var(--ok)' : 'var(--warn)' }" />
-          {{ connected ? 'PTY 已连接' : '已断开' }}
+          {{ connected ? '已连接' : '已断开' }}
         </span>
-        <span v-if="sessionId" class="mono text-xs" style="color: var(--text-muted)">SID: {{ sessionId.slice(0, 8) }}</span>
-        <div class="h-3.5 w-px" style="background: var(--border-subtle)"></div>
-        <span style="color: var(--text-muted)" class="shrink-0">快捷命令:</span>
-        <n-button
-          v-for="sn in filteredSnippets"
-          :key="sn.id"
-          size="tiny"
-          secondary
-          @click="sendCommand(sn.content + '\n')"
-          :title="sn.content"
-        >
-          {{ sn.name }}
-        </n-button>
+        <span v-if="sessionId" class="mono text-xs shrink-0 hidden xl:inline" style="color: var(--text-muted)">
+          SID: {{ sessionId.slice(0, 8) }}
+        </span>
+        <div class="h-3.5 w-px shrink-0 hidden sm:block" style="background: var(--border-subtle)"></div>
+        <span style="color: var(--text-muted)" class="shrink-0 hidden md:inline">快捷命令:</span>
+        <div class="hidden sm:flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto no-scrollbar py-0.5">
+          <n-button
+            v-for="sn in filteredSnippets"
+            :key="sn.id"
+            size="tiny"
+            secondary
+            class="shrink-0"
+            @click="sendCommand(sn.content + '\n')"
+            :title="sn.content"
+          >
+            {{ sn.name }}
+          </n-button>
+        </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <n-dropdown v-if="snippetMenuOptions.length > 0" :options="snippetMenuOptions" @select="onSelectSnippet">
+          <n-button size="tiny" secondary>快捷指令</n-button>
+        </n-dropdown>
         <n-button size="tiny" secondary @click="reconnect">
           <template #icon><RefreshCw class="w-3 h-3" /></template>
           重连
@@ -32,14 +40,33 @@
       </div>
     </div>
 
-    <!-- XTerm Mount -->
-    <div ref="termContainer" class="flex-1 min-h-0 p-2" style="background: var(--bg-terminal)"></div>
+    <!-- Mobile / Tablet Virtual Key Bar -->
+    <div
+      class="lg:hidden px-2 py-1 border-b flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
+      style="background: var(--bg-elevated); border-color: var(--border-subtle)"
+    >
+      <n-button
+        v-for="vk in virtualKeys"
+        :key="vk.label"
+        size="tiny"
+        secondary
+        class="shrink-0 mono"
+        @click="sendCommand(vk.seq)"
+      >
+        {{ vk.label }}
+      </n-button>
+    </div>
+
+    <!-- XTerm Mount (zero padding on mount container so FitAddon computes exact row height without clipping bottom row) -->
+    <div class="flex-1 min-h-0 px-2 sm:px-2.5 py-1.5 flex flex-col overflow-hidden" style="background: var(--bg-terminal)">
+      <div ref="termContainer" class="flex-1 min-h-0 w-full h-full overflow-hidden"></div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
-import { NButton } from 'naive-ui'
+import { NButton, NDropdown } from 'naive-ui'
 import { RefreshCw } from 'lucide-vue-next'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -75,10 +102,51 @@ const filteredSnippets = computed(() => {
   return snippets.value.filter((sn) => sn.category !== 'windows' && sn.category !== 'macos')
 })
 
+const snippetMenuOptions = computed(() =>
+  filteredSnippets.value.map((sn) => ({
+    label: sn.name,
+    key: sn.content
+  }))
+)
+
+const virtualKeys = [
+  { label: 'Esc', seq: '\x1b' },
+  { label: 'Tab', seq: '\t' },
+  { label: 'Ctrl+C', seq: '\x03' },
+  { label: 'Ctrl+D', seq: '\x04' },
+  { label: 'Ctrl+L', seq: '\x0c' },
+  { label: '↑', seq: '\x1b[A' },
+  { label: '↓', seq: '\x1b[B' },
+  { label: '←', seq: '\x1b[D' },
+  { label: '→', seq: '\x1b[C' },
+  { label: '/', seq: '/' },
+  { label: '-', seq: '-' },
+  { label: '|', seq: '|' }
+]
+
+function onSelectSnippet(cmd: string | number) {
+  sendCommand(String(cmd) + '\n')
+}
+
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let ws: WebSocket | null = null
 let resizeObs: ResizeObserver | null = null
+let fitRaf = 0
+
+function safeFit(focus = false) {
+  if (fitRaf) cancelAnimationFrame(fitRaf)
+  fitRaf = requestAnimationFrame(() => {
+    fitRaf = 0
+    if (!fitAddon || !term || !termContainer.value) return
+    if (termContainer.value.clientWidth === 0 || termContainer.value.clientHeight === 0) return
+    fitAddon.fit()
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }))
+    }
+    if (focus) term.focus()
+  })
+}
 
 function sendCommand(text: string) {
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -173,7 +241,10 @@ onMounted(async () => {
   term.loadAddon(fitAddon)
   if (termContainer.value) {
     term.open(termContainer.value)
-    fitAddon.fit()
+    safeFit()
+  }
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    document.fonts.ready.then(() => safeFit()).catch(() => {})
   }
 
   const encoder = new TextEncoder()
@@ -184,12 +255,7 @@ onMounted(async () => {
   })
 
   resizeObs = new ResizeObserver(() => {
-    if (!fitAddon || !term || !termContainer.value) return
-    if (termContainer.value.clientWidth === 0 || termContainer.value.clientHeight === 0) return
-    fitAddon.fit()
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }))
-    }
+    safeFit()
   })
   if (termContainer.value) {
     resizeObs.observe(termContainer.value)
@@ -199,15 +265,11 @@ onMounted(async () => {
 })
 
 onActivated(() => {
-  nextTick(() => {
-    if (fitAddon && term && termContainer.value && termContainer.value.clientWidth > 0 && termContainer.value.clientHeight > 0) {
-      fitAddon.fit()
-      term.focus()
-    }
-  })
+  nextTick(() => safeFit(true))
 })
 
 onBeforeUnmount(() => {
+  if (fitRaf) cancelAnimationFrame(fitRaf)
   resizeObs?.disconnect()
   if (ws) ws.close()
   term?.dispose()

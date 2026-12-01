@@ -1,6 +1,9 @@
 package store
 
-import "strings"
+import (
+	"runtime"
+	"strings"
+)
 
 // User represents an account in Server Master.
 type User struct {
@@ -68,6 +71,7 @@ type Server struct {
 	Port            int      `json:"port"`
 	CredentialID    string   `json:"credential_id"`
 	JumpServerID    string   `json:"jump_server_id"`
+	IsLocal         bool     `json:"is_local"`
 	OSType          string   `json:"os_type"`
 	Tags            []string `json:"tags"`
 	PollIntervalSec int      `json:"poll_interval_sec"`
@@ -102,6 +106,9 @@ func EffectiveOSType(srv Server) string {
 	explicit := NormalizeOSType(srv.OSType)
 	if explicit != "auto" {
 		return explicit
+	}
+	if srv.IsLocal {
+		return runtime.GOOS
 	}
 	info := strings.ToLower(srv.OSInfo)
 	if strings.Contains(info, "windows") || strings.Contains(info, "microsoft") {

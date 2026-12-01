@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-[calc(100vh-6rem)] min-h-0 surface-card overflow-hidden">
+  <div class="flex h-[calc(100dvh-4.75rem)] sm:h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-6.5rem)] min-h-0 surface-card overflow-hidden">
     <!-- Desktop Conversation Sidebar -->
     <aside
       class="hidden lg:flex w-64 shrink-0 border-r flex-col"
@@ -80,8 +80,8 @@
 
     <!-- Main Chat Area -->
     <div class="flex-1 flex flex-col min-w-0 min-h-0">
-      <div class="p-3.5 border-b flex flex-wrap items-center gap-2.5" style="border-color: var(--border-subtle)">
-        <n-button class="lg:hidden" size="small" secondary @click="showHistoryDrawer = true" aria-label="打开对话历史">
+      <div class="p-2.5 sm:p-3.5 border-b flex flex-wrap items-center gap-2" style="border-color: var(--border-subtle)">
+        <n-button class="lg:hidden shrink-0" size="small" secondary @click="showHistoryDrawer = true" aria-label="打开对话历史">
           <template #icon><History class="w-4 h-4" /></template>
           历史
         </n-button>
@@ -90,13 +90,13 @@
           clearable
           size="small"
           placeholder="全局多机模式 (可选定目标服务器)"
-          style="width: 240px"
-          :options="store.servers.map((s) => ({ label: `${s.name} (${s.host})`, value: s.id }))"
+          class="flex-1 min-w-[160px] sm:flex-none sm:w-[240px]"
+          :options="store.servers.map((s) => ({ label: `${s.name} (${s.is_local ? '本机直管' : s.host})`, value: s.id }))"
         />
         <n-select
           v-model:value="safetyMode"
           size="small"
-          style="width: 190px"
+          class="flex-1 min-w-[140px] sm:flex-none sm:w-[190px]"
           :options="[
             { label: '智能分级 (只读放行)', value: 'smart' },
             { label: '严格步步确认', value: 'strict' },
@@ -107,12 +107,12 @@
           v-model:value="providerId"
           size="small"
           placeholder="默认模型"
-          style="width: 220px"
+          class="flex-1 min-w-[140px] sm:flex-none sm:w-[220px]"
           :options="providers.map((p) => ({ label: `${p.name} (${p.default_model})`, value: p.id }))"
         />
       </div>
 
-      <div ref="chatScroll" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 text-sm">
+      <div ref="chatScroll" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4 text-sm">
         <div v-if="items.length === 0" class="py-12 text-center space-y-4 max-w-2xl mx-auto">
           <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
             <Bot class="w-6 h-6" />

@@ -23,6 +23,7 @@ if [ "$OS" = "Darwin" ]; then
   echo "===CPU_DARWIN==="; top -l 1 -n 0 2>/dev/null | grep "CPU usage:" | head -n 1
   echo "===MEM_DARWIN==="; sysctl -n hw.memsize 2>/dev/null; vm_stat 2>/dev/null; sysctl -n vm.swapusage 2>/dev/null
   echo "===DISK_DARWIN==="; df -k -P 2>/dev/null | tail -n +2
+  echo "===PURGE_DARWIN==="; /usr/bin/osascript -l JavaScript -e "ObjC.import(\"Foundation\"); var v=Ref(); \$.NSURL.fileURLWithPath(\"/\").getResourceValueForKeyError(v, \$.NSURLVolumeAvailableCapacityForImportantUsageKey, null); v[0] ? ObjC.unwrap(v[0]) : \"\"" 2>/dev/null || true
   echo "===DISKIO_DARWIN==="; ioreg -c IOBlockStorageDriver -r -w 0 2>/dev/null | grep "\"Statistics\""
   echo "===NET_DARWIN==="; netstat -ibn 2>/dev/null
   echo "===INFO==="
@@ -242,8 +243,8 @@ func parseLinuxProbe(sections map[string]string, ts int64, prev *RawCounters, ou
 	out.Sample.SwapTotal = swapTotal
 	out.Sample.SwapUsed = swapUsed
 
-	// 5. Disks (df -B1 -P)
-	seenFS := map[string]bool{}
+	// 5. Disks (df -B1 -P) - skip loop/ram/ephemeral mounts and deduplicate bind mounts by device
+	diskByFS := map[string]int{}
 	var diskTotalSum, diskUsedSum uint64
 	for _, line := range strings.Split(sections["DISK"], "\n") {
 		fields := strings.Fields(line)
@@ -251,7 +252,7 @@ func parseLinuxProbe(sections map[string]string, ts int64, prev *RawCounters, ou
 			continue
 		}
 		fs := fields[0]
-		if !strings.HasPrefix(fs, "/") {
+		if !strings.HasPrefix(fs, "/") || strings.HasPrefix(fs, "/dev/loop") || strings.HasPrefix(fs, "/dev/ram") {
 			continue
 		}
 		totalB, err1 := strconv.ParseUint(fields[1], 10, 64)
@@ -261,22 +262,30 @@ func parseLinuxProbe(sections map[string]string, ts int64, prev *RawCounters, ou
 			continue
 		}
 		mount := strings.Join(fields[5:], " ")
+		if shouldSkipLinuxMount(mount) {
+			continue
+		}
 		usedPct := round2(float64(usedB) / float64(usedB+availB) * 100.0)
 		if usedB+availB == 0 {
 			usedPct = round2(float64(usedB) / float64(totalB) * 100.0)
 		}
-		out.Sample.Disks = append(out.Sample.Disks, store.DiskMount{
+		entry := store.DiskMount{
 			Mount:      mount,
 			Filesystem: fs,
 			TotalBytes: totalB,
 			UsedBytes:  usedB,
 			UsedPct:    usedPct,
-		})
-		if !seenFS[fs] {
-			seenFS[fs] = true
-			diskTotalSum += totalB
-			diskUsedSum += usedB
 		}
+		if idx, exists := diskByFS[fs]; exists {
+			if len(mount) < len(out.Sample.Disks[idx].Mount) {
+				out.Sample.Disks[idx] = entry
+			}
+			continue
+		}
+		diskByFS[fs] = len(out.Sample.Disks)
+		out.Sample.Disks = append(out.Sample.Disks, entry)
+		diskTotalSum += totalB
+		diskUsedSum += usedB
 	}
 	out.Sample.DiskTotal = diskTotalSum
 	out.Sample.DiskUsed = diskUsedSum
@@ -355,7 +364,37 @@ var (
 	reDarwinSwapUsed  = regexp.MustCompile(`used\s*=\s*([\d.]+)([KMGTP])?`)
 	reIORegRead       = regexp.MustCompile(`"Bytes \(Read\)"=(\d+)`)
 	reIORegWrite      = regexp.MustCompile(`"Bytes \(Write\)"=(\d+)`)
+	reAPFSContainer   = regexp.MustCompile(`^(/dev/disk\d+)s\d+`)
 )
+
+func shouldSkipLinuxMount(mount string) bool {
+	return strings.HasPrefix(mount, "/snap/") ||
+		strings.HasPrefix(mount, "/var/lib/docker/") ||
+		strings.HasPrefix(mount, "/run/") ||
+		strings.HasPrefix(mount, "/tmp/") ||
+		strings.Contains(mount, "/@appdata/ContainerManager/")
+}
+
+func shouldSkipDarwinMount(mount string) bool {
+	for _, prefix := range []string{
+		"/System/Volumes/",
+		"/private/",
+		"/Library/Developer/",
+		"/Volumes/Recovery",
+		"/Volumes/Preboot",
+		"/Volumes/VM",
+		"/Volumes/Update",
+		"/Volumes/xarts",
+		"/Volumes/iSCPreboot",
+		"/Volumes/Hardware",
+		"/dev/",
+	} {
+		if strings.HasPrefix(mount, prefix) {
+			return true
+		}
+	}
+	return mount == "/dev"
+}
 
 func parseDarwinProbe(sections map[string]string, ts int64, prev *RawCounters, out *ParsedProbe) {
 	// 1. Loadavg (sysctl -n vm.loadavg)
@@ -433,8 +472,15 @@ func parseDarwinProbe(sections map[string]string, ts int64, prev *RawCounters, o
 		out.Sample.MemPct = round2(float64(memUsed) / float64(memTotal) * 100.0)
 	}
 
-	// 5. Disks (df -k -P, skip APFS internal firmlink volumes & virtual fs)
+	// 5. Disks (df -k -P, skip APFS internal/simulator mounts, include purgeable capacity, deduplicate APFS container)
+	var darwinImportantAvail uint64
+	if line := firstNonEmptyLine(sections["PURGE_DARWIN"]); line != "" {
+		if v, err := strconv.ParseUint(strings.TrimSpace(line), 10, 64); err == nil {
+			darwinImportantAvail = v
+		}
+	}
 	seenMount := map[string]bool{}
+	seenContainer := map[string]bool{}
 	var diskTotalSum, diskUsedSum uint64
 	for _, line := range strings.Split(sections["DISK_DARWIN"], "\n") {
 		fields := strings.Fields(line)
@@ -452,15 +498,23 @@ func parseDarwinProbe(sections map[string]string, ts int64, prev *RawCounters, o
 			continue
 		}
 		mount := strings.Join(fields[5:], " ")
-		if strings.HasPrefix(mount, "/System/Volumes/") {
+		if shouldSkipDarwinMount(mount) || seenMount[mount] {
 			continue
 		}
+		seenMount[mount] = true
+
 		totalB := totalKB * 1024
 		usedB := usedKB * 1024
 		availB := availKB * 1024
-		if mount == "/" && availB <= totalB && totalB-availB > usedB {
-			// On APFS root snapshot, '/' df used only shows snapshot bytes; include container space used.
-			usedB = totalB - availB
+		if mount == "/" {
+			if darwinImportantAvail > availB && darwinImportantAvail <= totalB {
+				availB = darwinImportantAvail
+			}
+			if availB <= totalB && totalB-availB > usedB {
+				usedB = totalB - availB
+			} else if darwinImportantAvail > 0 && darwinImportantAvail <= totalB {
+				usedB = totalB - darwinImportantAvail
+			}
 		}
 		usedPct := round2(float64(usedB) / float64(totalB) * 100.0)
 		out.Sample.Disks = append(out.Sample.Disks, store.DiskMount{
@@ -470,8 +524,13 @@ func parseDarwinProbe(sections map[string]string, ts int64, prev *RawCounters, o
 			UsedBytes:  usedB,
 			UsedPct:    usedPct,
 		})
-		if !seenMount[mount] {
-			seenMount[mount] = true
+
+		containerKey := fs
+		if m := reAPFSContainer.FindStringSubmatch(fs); len(m) == 2 {
+			containerKey = m[1]
+		}
+		if !seenContainer[containerKey] {
+			seenContainer[containerKey] = true
 			diskTotalSum += totalB
 			diskUsedSum += usedB
 		}

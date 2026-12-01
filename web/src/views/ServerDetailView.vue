@@ -13,10 +13,11 @@
             {{ server.status === 'online' ? '在线' : server.status }}
           </span>
           <span class="ops-badge ops-badge-info mono">{{ serverOSLabel(server) }}</span>
+          <span v-if="server.is_local" class="ops-badge ops-badge-ok">本机直管</span>
           <span v-if="latest" class="ops-badge ops-badge-neutral mono">Up {{ formatUptime(latest.uptime_sec) }}</span>
         </div>
         <div class="text-sm mono flex flex-wrap gap-x-3 gap-y-1" style="color: var(--text-secondary)">
-          <span>{{ server.host }}:{{ server.port }}</span>
+          <span>{{ formatServerEndpoint(server) }}</span>
           <span>· {{ server.os_info || serverOSLabel(server) }}</span>
           <span>· Kernel {{ server.kernel_info || '-' }}</span>
           <span>· {{ server.cpu_model || '-' }} ({{ server.cpu_cores }}C)</span>
@@ -57,7 +58,7 @@
         <div class="text-xs mono" style="color: var(--text-muted)">{{ formatBytes(latest.mem_used) }} / {{ formatBytes(latest.mem_total) }}</div>
       </div>
       <div class="ops-kpi-card">
-        <div class="text-sm" style="color: var(--text-secondary)">磁盘峰值</div>
+        <div class="text-sm" style="color: var(--text-secondary)">磁盘总占用</div>
         <div class="ops-kpi-value">{{ latest.disk_pct.toFixed(1) }}%</div>
         <div class="text-xs mono" style="color: var(--text-muted)">{{ formatBytes(latest.disk_used) }} / {{ formatBytes(latest.disk_total) }}</div>
       </div>
@@ -75,7 +76,7 @@
         <div ref="cpuChartRef" class="h-64 w-full"></div>
       </div>
       <div class="surface-card p-5">
-        <div class="text-base font-semibold mb-3">内存与磁盘峰值使用率 (%)</div>
+        <div class="text-base font-semibold mb-3">内存与磁盘总占用使用率 (%)</div>
         <div ref="memChartRef" class="h-64 w-full"></div>
       </div>
       <div class="surface-card p-5">
@@ -116,7 +117,7 @@ import { NButton, NButtonGroup, useMessage } from 'naive-ui'
 import { ArrowLeft, Bot, Terminal, Zap } from 'lucide-vue-next'
 import * as echarts from 'echarts'
 import { apiFetch, formatBytes, formatRate, formatUptime } from '@/api/client'
-import { serverOSLabel, useAppStore, type MetricsSample, type ServerItem } from '@/stores/app'
+import { formatServerEndpoint, serverOSLabel, useAppStore, type MetricsSample, type ServerItem } from '@/stores/app'
 
 const route = useRoute()
 const router = useRouter()

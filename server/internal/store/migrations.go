@@ -1,6 +1,13 @@
 package store
 
-import "time"
+import (
+	"context"
+	"os"
+	"runtime"
+	"time"
+
+	"github.com/google/uuid"
+)
 
 const schemaSQL = `
 CREATE TABLE IF NOT EXISTS system_settings (
@@ -57,8 +64,9 @@ CREATE TABLE IF NOT EXISTS servers (
 	group_id TEXT REFERENCES server_groups(id) ON DELETE SET NULL,
 	host TEXT NOT NULL,
 	port INTEGER NOT NULL DEFAULT 22,
-	credential_id TEXT NOT NULL REFERENCES credentials(id) ON DELETE RESTRICT,
+	credential_id TEXT REFERENCES credentials(id) ON DELETE RESTRICT,
 	jump_server_id TEXT REFERENCES servers(id) ON DELETE SET NULL,
+	is_local INTEGER NOT NULL DEFAULT 0,
 	os_type TEXT NOT NULL DEFAULT 'auto',
 	tags_json TEXT NOT NULL DEFAULT '[]',
 	poll_interval_sec INTEGER NOT NULL DEFAULT 15,
@@ -292,6 +300,9 @@ func (s *Store) Migrate() error {
 	if err := s.migrateServersOSType(); err != nil {
 		return err
 	}
+	if err := s.migrateServersLocalSupport(); err != nil {
+		return err
+	}
 	if err := s.migrateLLMProvidersConstraint(); err != nil {
 		return err
 	}
@@ -309,6 +320,120 @@ func (s *Store) migrateServersOSType() error {
 	}
 	_, err = s.DB.Exec(`ALTER TABLE servers ADD COLUMN os_type TEXT NOT NULL DEFAULT 'auto'`)
 	return err
+}
+
+func (s *Store) migrateServersLocalSupport() error {
+	var ddl string
+	err := s.DB.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='servers'`).Scan(&ddl)
+	if err != nil {
+		return nil
+	}
+	hasIsLocal := containsSubstring(ddl, "is_local")
+	hasNotNullCred := containsSubstring(ddl, "credential_id TEXT NOT NULL")
+	if hasIsLocal && !hasNotNullCred {
+		return nil
+	}
+
+	ctx := context.Background()
+	conn, err := s.DB.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+		return err
+	}
+	defer func() {
+		_, _ = conn.ExecContext(ctx, `PRAGMA foreign_keys = ON`)
+	}()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	isLocalExpr := "0"
+	if hasIsLocal {
+		isLocalExpr = "COALESCE(is_local, 0)"
+	}
+
+	stmts := []string{
+		`CREATE TABLE servers_new (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			group_id TEXT REFERENCES server_groups(id) ON DELETE SET NULL,
+			host TEXT NOT NULL,
+			port INTEGER NOT NULL DEFAULT 22,
+			credential_id TEXT REFERENCES credentials(id) ON DELETE RESTRICT,
+			jump_server_id TEXT REFERENCES servers(id) ON DELETE SET NULL,
+			is_local INTEGER NOT NULL DEFAULT 0,
+			os_type TEXT NOT NULL DEFAULT 'auto',
+			tags_json TEXT NOT NULL DEFAULT '[]',
+			poll_interval_sec INTEGER NOT NULL DEFAULT 15,
+			status TEXT NOT NULL DEFAULT 'unknown',
+			last_seen_at INTEGER NOT NULL DEFAULT 0,
+			os_info TEXT NOT NULL DEFAULT '',
+			kernel_info TEXT NOT NULL DEFAULT '',
+			cpu_model TEXT NOT NULL DEFAULT '',
+			cpu_cores INTEGER NOT NULL DEFAULT 0,
+			probe_token_hash TEXT NOT NULL DEFAULT '',
+			notes TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
+		`INSERT INTO servers_new (id, name, group_id, host, port, credential_id, jump_server_id, is_local, os_type, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at)
+		 SELECT id, name, group_id, host, port, NULLIF(credential_id, ''), jump_server_id, ` + isLocalExpr + `, COALESCE(NULLIF(os_type, ''), 'auto'), tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at FROM servers`,
+		`DROP TABLE servers`,
+		`ALTER TABLE servers_new RENAME TO servers`,
+	}
+	for _, q := range stmts {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// EnsureDefaultLocalServer seeds the local backend host server once on startup if no local server exists yet.
+func (s *Store) EnsureDefaultLocalServer() error {
+	seeded, err := s.GetSetting("local_server_seeded")
+	if err == nil && seeded == "1" {
+		return nil
+	}
+	srvs, err := s.ListServers()
+	if err != nil {
+		return err
+	}
+	for _, srv := range srvs {
+		if srv.IsLocal {
+			return s.SetSetting("local_server_seeded", "1")
+		}
+	}
+	hostname, err := os.Hostname()
+	if err != nil || hostname == "" {
+		hostname = "local"
+	}
+	now := time.Now().Unix()
+	localSrv := Server{
+		ID:              uuid.NewString(),
+		Name:            "本机 (" + hostname + ")",
+		Host:            "127.0.0.1",
+		Port:            0,
+		IsLocal:         true,
+		OSType:          runtime.GOOS,
+		Tags:            []string{"local"},
+		PollIntervalSec: 15,
+		Status:          "unknown",
+		Notes:           "Server Master 后端所在宿主机（本机直管，免 SSH 凭证）",
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}
+	if err := s.CreateServer(localSrv); err != nil {
+		return err
+	}
+	return s.SetSetting("local_server_seeded", "1")
 }
 
 func (s *Store) migrateLLMProvidersConstraint() error {

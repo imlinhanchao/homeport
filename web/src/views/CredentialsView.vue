@@ -12,7 +12,7 @@
     </div>
 
     <div class="surface-card overflow-hidden">
-      <n-data-table :columns="columns" :data="credentials" :bordered="false" />
+      <n-data-table :columns="columns" :data="credentials" :bordered="false" :scroll-x="680" />
     </div>
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑凭证' : '新建凭证'" style="max-width: 560px">

@@ -112,7 +112,7 @@ func (d *ToolDispatcher) ListTools(tok *store.MCPToken) []ToolDef {
 		}},
 		{3, ToolDef{
 			Name:        "manage_server",
-			Description: "Create or update a managed server (Linux, macOS, or Windows OpenSSH) referencing an existing credential_id.",
+			Description: "Create or update a managed server (local host via is_local=true, or remote Linux/macOS/Windows via SSH credential_id).",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -121,12 +121,13 @@ func (d *ToolDispatcher) ListTools(tok *store.MCPToken) []ToolDef {
 					"name":           map[string]any{"type": "string"},
 					"host":           map[string]any{"type": "string"},
 					"port":           map[string]any{"type": "integer"},
+					"is_local":       map[string]any{"type": "boolean"},
 					"os_type":        map[string]any{"type": "string", "enum": []string{"auto", "linux", "darwin", "windows"}},
 					"credential_id":  map[string]any{"type": "string"},
 					"group_id":       map[string]any{"type": "string"},
 					"jump_server_id": map[string]any{"type": "string"},
 				},
-				"required": []string{"action", "name", "host", "credential_id"},
+				"required": []string{"action", "name"},
 			},
 		}},
 		{3, ToolDef{
@@ -406,21 +407,41 @@ func (d *ToolDispatcher) CallTool(ctx context.Context, tok *store.MCPToken, name
 			return errJSON("forbidden: requires ops_readwrite"), true
 		}
 		action := str("action")
+		isLocal, hasIsLocal := args["is_local"].(bool)
 		credID := str("credential_id")
-		if cred, err := d.st.GetCredential(credID); err != nil || cred == nil {
-			return errJSON("credential_id not found"), true
+		hostVal := str("host")
+		if isLocal {
+			if !tok.AllowAllServers {
+				return errJSON("forbidden: managing local host requires allow_all_servers MCP token scope"), true
+			}
+			if hostVal == "" {
+				hostVal = "127.0.0.1"
+			}
+		} else if action == "create" || (!hasIsLocal && credID != "") {
+			if credID != "" {
+				if cred, err := d.st.GetCredential(credID); err != nil || cred == nil {
+					return errJSON("credential_id not found"), true
+				}
+			}
 		}
 		now := time.Now().Unix()
 		port := num("port", 22)
 		if action == "create" {
+			if !isLocal && (hostVal == "" || credID == "") {
+				return errJSON("host and credential_id are required unless is_local=true"), true
+			}
+			if isLocal {
+				port = 0
+			}
 			srv := store.Server{
 				ID:              uuid.NewString(),
 				Name:            str("name"),
 				GroupID:         str("group_id"),
-				Host:            str("host"),
+				Host:            hostVal,
 				Port:            port,
 				CredentialID:    credID,
 				JumpServerID:    str("jump_server_id"),
+				IsLocal:         isLocal,
 				OSType:          store.NormalizeOSType(str("os_type")),
 				Tags:            []string{},
 				PollIntervalSec: 15,
@@ -438,12 +459,39 @@ func (d *ToolDispatcher) CallTool(ctx context.Context, tok *store.MCPToken, name
 		if errText != "" {
 			return errText, true
 		}
-		srv.Name = str("name")
-		srv.Host = str("host")
-		srv.Port = port
-		srv.CredentialID = credID
+		if hasIsLocal {
+			srv.IsLocal = isLocal
+		}
+		if str("name") != "" {
+			srv.Name = str("name")
+		}
+		if srv.IsLocal {
+			if !tok.AllowAllServers {
+				return errJSON("forbidden: managing local host requires allow_all_servers MCP token scope"), true
+			}
+			if hostVal != "" {
+				srv.Host = hostVal
+			}
+			srv.Port = 0
+			srv.CredentialID = credID
+			srv.JumpServerID = ""
+		} else {
+			if hostVal != "" {
+				srv.Host = hostVal
+			}
+			srv.Port = port
+			if credID != "" {
+				if cred, err := d.st.GetCredential(credID); err != nil || cred == nil {
+					return errJSON("credential_id not found"), true
+				}
+				srv.CredentialID = credID
+			}
+			if srv.CredentialID == "" {
+				return errJSON("credential_id is required unless is_local=true"), true
+			}
+			srv.JumpServerID = str("jump_server_id")
+		}
 		srv.GroupID = str("group_id")
-		srv.JumpServerID = str("jump_server_id")
 		if str("os_type") != "" {
 			srv.OSType = store.NormalizeOSType(str("os_type"))
 		}

@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-screen overflow-hidden" style="background: var(--bg-canvas); color: var(--text-primary)">
+  <div class="flex h-dvh overflow-hidden" style="background: var(--bg-canvas); color: var(--text-primary)">
     <!-- Desktop Left Navigation Rail -->
     <aside
       class="hidden lg:flex flex-col shrink-0 border-r transition-all duration-150"
@@ -166,7 +166,7 @@
             <template #icon><BellRing class="w-4 h-4" /></template>
           </n-button>
 
-          <n-popover trigger="click" placement="bottom-end" :width="360">
+          <n-popover trigger="click" placement="bottom-end" :style="{ width: 'min(350px, calc(100vw - 24px))' }">
             <template #trigger>
               <n-badge :value="store.unreadAlertCount" :max="99">
                 <n-button quaternary size="small" aria-label="查看活跃告警">
@@ -214,14 +214,14 @@
 
           <n-dropdown :options="userMenuOptions" @select="handleUserAction">
             <n-button secondary size="small" class="mono">
-              {{ store.user?.username }} · {{ store.user?.role }}
+              {{ store.user?.username }}<span class="hidden sm:inline"> · {{ store.user?.role }}</span>
             </n-button>
           </n-dropdown>
         </div>
       </header>
 
       <!-- Main Viewport -->
-      <main class="flex-1 overflow-auto p-4 lg:p-6">
+      <main class="flex-1 overflow-auto p-2.5 sm:p-4 lg:p-6">
         <slot />
       </main>
     </div>

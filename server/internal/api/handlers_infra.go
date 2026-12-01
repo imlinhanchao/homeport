@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"runtime"
 	"strings"
 	"time"
 
@@ -243,6 +244,7 @@ func (a *App) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		Port            int      `json:"port"`
 		CredentialID    string   `json:"credential_id"`
 		JumpServerID    string   `json:"jump_server_id"`
+		IsLocal         bool     `json:"is_local"`
 		OSType          string   `json:"os_type"`
 		Tags            []string `json:"tags"`
 		PollIntervalSec int      `json:"poll_interval_sec"`
@@ -252,12 +254,26 @@ func (a *App) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
-	if strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Host) == "" || req.CredentialID == "" {
-		writeErr(w, http.StatusBadRequest, "name, host, and credential_id are required")
-		return
-	}
-	if req.Port <= 0 {
-		req.Port = 22
+	if req.IsLocal {
+		if strings.TrimSpace(req.Name) == "" {
+			req.Name = "本机服务器"
+		}
+		if strings.TrimSpace(req.Host) == "" {
+			req.Host = "127.0.0.1"
+		}
+		req.Port = 0
+		req.JumpServerID = ""
+		if strings.TrimSpace(req.OSType) == "" || strings.EqualFold(strings.TrimSpace(req.OSType), "auto") {
+			req.OSType = runtime.GOOS
+		}
+	} else {
+		if strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Host) == "" || req.CredentialID == "" {
+			writeErr(w, http.StatusBadRequest, "name, host, and credential_id are required")
+			return
+		}
+		if req.Port <= 0 {
+			req.Port = 22
+		}
 	}
 	if req.PollIntervalSec < 5 {
 		req.PollIntervalSec = 15
@@ -274,6 +290,7 @@ func (a *App) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		Port:            req.Port,
 		CredentialID:    req.CredentialID,
 		JumpServerID:    req.JumpServerID,
+		IsLocal:         req.IsLocal,
 		OSType:          store.NormalizeOSType(req.OSType),
 		Tags:            req.Tags,
 		PollIntervalSec: req.PollIntervalSec,
@@ -316,6 +333,7 @@ func (a *App) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		Port            int      `json:"port"`
 		CredentialID    string   `json:"credential_id"`
 		JumpServerID    string   `json:"jump_server_id"`
+		IsLocal         *bool    `json:"is_local"`
 		OSType          string   `json:"os_type"`
 		Tags            []string `json:"tags"`
 		PollIntervalSec int      `json:"poll_interval_sec"`
@@ -333,16 +351,36 @@ func (a *App) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		srv.Name = strings.TrimSpace(req.Name)
 	}
 	srv.GroupID = req.GroupID
-	if strings.TrimSpace(req.Host) != "" {
-		srv.Host = strings.TrimSpace(req.Host)
+	if req.IsLocal != nil {
+		srv.IsLocal = *req.IsLocal
 	}
-	if req.Port > 0 {
-		srv.Port = req.Port
-	}
-	if req.CredentialID != "" {
+	if srv.IsLocal {
+		if strings.TrimSpace(req.Host) != "" {
+			srv.Host = strings.TrimSpace(req.Host)
+		} else if strings.TrimSpace(srv.Host) == "" {
+			srv.Host = "127.0.0.1"
+		}
+		srv.Port = 0
 		srv.CredentialID = req.CredentialID
+		srv.JumpServerID = ""
+	} else {
+		if strings.TrimSpace(req.Host) != "" {
+			srv.Host = strings.TrimSpace(req.Host)
+		}
+		if req.Port > 0 {
+			srv.Port = req.Port
+		} else if srv.Port <= 0 {
+			srv.Port = 22
+		}
+		if req.CredentialID != "" {
+			srv.CredentialID = req.CredentialID
+		}
+		if srv.CredentialID == "" {
+			writeErr(w, http.StatusBadRequest, "credential_id is required for SSH server")
+			return
+		}
+		srv.JumpServerID = req.JumpServerID
 	}
-	srv.JumpServerID = req.JumpServerID
 	if req.OSType != "" {
 		srv.OSType = store.NormalizeOSType(req.OSType)
 	}
@@ -396,9 +434,23 @@ func (a *App) handleTestDraftServer(w http.ResponseWriter, r *http.Request) {
 		Port         int    `json:"port"`
 		CredentialID string `json:"credential_id"`
 		JumpServerID string `json:"jump_server_id"`
+		IsLocal      bool   `json:"is_local"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if req.IsLocal {
+		latency, osLine, err := a.Pool.TestLocalConnection(r.Context())
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":         true,
+			"latency_ms": latency,
+			"uname":      strings.TrimSpace(osLine),
+		})
 		return
 	}
 	req.Host = strings.TrimSpace(req.Host)

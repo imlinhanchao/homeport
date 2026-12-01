@@ -1,6 +1,8 @@
 package monitor
 
 import (
+	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -22,6 +24,8 @@ SwapTotal:       2097152 kB
 SwapFree:        1048576 kB
 ===DISK===
 /dev/sda1 107374182400 42949672960 64424509440 40% /
+/dev/loop0 28296192 27000000 1296192 96% /tmp/SynologyAuthService
+/dev/sdb1 214748364800 21474836480 193273528320 10% /data/@appdata/ContainerManager/all_shares/docker
 /dev/sdb1 214748364800 21474836480 193273528320 10% /data
 ===DISKIO===
    8       0 sda 100 0 2000 10 50 0 1000 5 0 0 0
@@ -85,6 +89,17 @@ Ubuntu 24.04.1 LTS
 	if p2.Sample.DiskReadBPS != 5120.0 || p2.Sample.DiskWriteBPS != 10240.0 {
 		t.Fatalf("unexpected disk bps: r=%v w=%v", p2.Sample.DiskReadBPS, p2.Sample.DiskWriteBPS)
 	}
+	// Verify CompositeProbeCommand executes cleanly under local sh without quoting errors
+	if runtime.GOOS == "linux" {
+		out, err := exec.Command("sh", "-c", CompositeProbeCommand).CombinedOutput()
+		if err != nil {
+			t.Fatalf("CompositeProbeCommand sh execution failed: %v\n%s", err, string(out))
+		}
+		pLocal := ParseCompositeOutput("local", 2000, string(out), nil)
+		if len(pLocal.Sample.Disks) == 0 || pLocal.Sample.MemTotal == 0 {
+			t.Fatalf("expected non-empty local disk and mem metrics, got %+v", pLocal.Sample)
+		}
+	}
 }
 
 func TestParseDarwinCompositeOutput(t *testing.T) {
@@ -111,6 +126,10 @@ vm.swapusage: total = 2048.00M  used = 512.00M  free = 1536.00M  (encrypted)
 ===DISK_DARWIN===
 /dev/disk3s1s1 482797652 10000000 200000000 5% /
 /dev/disk3s5   482797652 250000000 200000000 56% /System/Volumes/Data
+/dev/disk3s3   482797652 1486180 200000000 1% /Volumes/Recovery
+/dev/disk5s1   18622464 18074320 548144 98% /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime
+===PURGE_DARWIN===
+300000000000
 ===DISKIO_DARWIN===
     "Statistics" = {"Bytes (Read)"=1048576,"Bytes (Write)"=2097152}
 ===NET_DARWIN===
@@ -133,7 +152,10 @@ macOS 15.1 (arm64)
 		t.Fatalf("expected 50%% mem on 16GB/16384B page mac, got %v (used=%d total=%d)", p1.Sample.MemPct, p1.Sample.MemUsed, p1.Sample.MemTotal)
 	}
 	if len(p1.Sample.Disks) != 1 || p1.Sample.Disks[0].Mount != "/" {
-		t.Fatalf("expected 1 APFS root volume excluding /System/Volumes/*, got %+v", p1.Sample.Disks)
+		t.Fatalf("expected 1 APFS root volume excluding /System/Volumes/*, /Volumes/Recovery, and Simulator cryptex mounts, got %+v", p1.Sample.Disks)
+	}
+	if p1.Sample.DiskPct < 39.0 || p1.Sample.DiskPct > 40.0 {
+		t.Fatalf("expected purgeable-adjusted APFS usage ~39.32%%, got %v", p1.Sample.DiskPct)
 	}
 	if p1.OSInfo != "macOS 15.1 (arm64)" || p1.CPUCores != 10 {
 		t.Fatalf("unexpected macOS info: os=%q cores=%d", p1.OSInfo, p1.CPUCores)

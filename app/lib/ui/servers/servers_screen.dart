@@ -70,12 +70,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
   }
 
   void _showServerDialog({ServerItem? existing}) {
-    if (_credentials.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先在「SSH 凭证库」选项卡创建一个 SSH 凭证')));
-      _tabCtrl.animateTo(1);
-      return;
-    }
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    var isLocal = existing?.isLocal ?? _credentials.isEmpty;
+    final nameCtrl = TextEditingController(text: existing?.name ?? (isLocal ? '本机服务器' : ''));
     final hostCtrl = TextEditingController(text: existing?.host ?? '');
     final portCtrl = TextEditingController(text: '${existing?.port ?? 22}');
     final intervalCtrl = TextEditingController(text: '${existing?.pollIntervalSec ?? 15}');
@@ -83,7 +79,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
     var osType = (existing?.osType.isNotEmpty ?? false) ? existing!.osType : 'auto';
     var credId = (existing != null && _credentials.any((c) => c['id'] == existing.credentialId))
         ? existing.credentialId
-        : (_credentials.first['id'] as String);
+        : (_credentials.isNotEmpty ? _credentials.first['id'] as String : '');
     var jumpId = existing?.jumpServerId ?? '';
     var testingDraft = false;
     var testOk = false;
@@ -95,7 +91,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
         builder: (ctx, setS) {
           final c = OpsColors.of(ctx);
           final groups = ref.read(appProvider).groups;
-          final servers = ref.read(appProvider).servers.where((s) => s.id != existing?.id).toList();
+          final servers = ref.read(appProvider).servers.where((s) => s.id != existing?.id && !s.isLocal).toList();
           return AlertDialog(
             title: Text(existing == null ? '添加服务器' : '编辑服务器'),
             content: SingleChildScrollView(
@@ -103,6 +99,28 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  DropdownButtonFormField<bool>(
+                    initialValue: isLocal,
+                    decoration: const InputDecoration(labelText: '连接模式'),
+                    items: const [
+                      DropdownMenuItem(value: false, child: Text('远程 SSH 主机')),
+                      DropdownMenuItem(value: true, child: Text('本机直管 (后端所在宿主机，免凭证)')),
+                    ],
+                    onChanged: (v) {
+                      final next = v ?? false;
+                      if (!next && _credentials.isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('请先在「SSH 凭证库」选项卡创建一个 SSH 凭证')));
+                        return;
+                      }
+                      setS(() {
+                        isLocal = next;
+                        if (isLocal && nameCtrl.text.trim().isEmpty) {
+                          nameCtrl.text = '本机服务器';
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 10),
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '显示名称')),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
@@ -115,57 +133,63 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                     onChanged: (v) => setS(() => groupId = v ?? ''),
                   ),
                   const SizedBox(height: 10),
-                  TextField(controller: hostCtrl, decoration: const InputDecoration(labelText: '主机 IP / 域名')),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(controller: portCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SSH 端口')),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(controller: intervalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '采样间隔(秒)')),
-                      ),
+                  if (!isLocal) ...[
+                    TextField(controller: hostCtrl, decoration: const InputDecoration(labelText: '主机 IP / 域名')),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(controller: portCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SSH 端口')),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(controller: intervalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '采样间隔(秒)')),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: credId.isNotEmpty ? credId : null,
+                      decoration: const InputDecoration(labelText: '绑定 SSH 凭证'),
+                      items: _credentials
+                          .map((cr) => DropdownMenuItem(value: cr['id'] as String, child: Text('${cr['name']} (${cr['username']})')))
+                          .toList(),
+                      onChanged: (v) => setS(() => credId = v ?? credId),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: osType,
+                      decoration: const InputDecoration(labelText: '系统类型 (SSH 目标平台)'),
+                      items: const [
+                        DropdownMenuItem(value: 'auto', child: Text('自动识别 (Linux / macOS / Windows)')),
+                        DropdownMenuItem(value: 'linux', child: Text('Linux')),
+                        DropdownMenuItem(value: 'darwin', child: Text('macOS (远程登录 SSH)')),
+                        DropdownMenuItem(value: 'windows', child: Text('Windows (OpenSSH Server)')),
+                      ],
+                      onChanged: (v) => setS(() => osType = v ?? 'auto'),
+                    ),
+                    if (osType == 'darwin') ...[
+                      const SizedBox(height: 6),
+                      Text('macOS 需在系统设置 → 共享中开启「远程登录 (SSH)」。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                    ] else if (osType == 'windows') ...[
+                      const SizedBox(height: 6),
+                      Text('Windows 需启用 OpenSSH Server（端口 22）及 PowerShell。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
                     ],
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: credId,
-                    decoration: const InputDecoration(labelText: '绑定 SSH 凭证'),
-                    items: _credentials
-                        .map((cr) => DropdownMenuItem(value: cr['id'] as String, child: Text('${cr['name']} (${cr['username']})')))
-                        .toList(),
-                    onChanged: (v) => setS(() => credId = v ?? credId),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: osType,
-                    decoration: const InputDecoration(labelText: '系统类型 (SSH 目标平台)'),
-                    items: const [
-                      DropdownMenuItem(value: 'auto', child: Text('自动识别 (Linux / macOS / Windows)')),
-                      DropdownMenuItem(value: 'linux', child: Text('Linux')),
-                      DropdownMenuItem(value: 'darwin', child: Text('macOS (远程登录 SSH)')),
-                      DropdownMenuItem(value: 'windows', child: Text('Windows (OpenSSH Server)')),
-                    ],
-                    onChanged: (v) => setS(() => osType = v ?? 'auto'),
-                  ),
-                  if (osType == 'darwin') ...[
-                    const SizedBox(height: 6),
-                    Text('macOS 需在系统设置 → 共享中开启「远程登录 (SSH)」。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
-                  ] else if (osType == 'windows') ...[
-                    const SizedBox(height: 6),
-                    Text('Windows 需启用 OpenSSH Server（端口 22）及 PowerShell。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: servers.any((s) => s.id == jumpId) ? jumpId : '',
+                      decoration: const InputDecoration(labelText: 'SSH 跳板机 (可选)'),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('直连 (无跳板机)')),
+                        ...servers.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))),
+                      ],
+                      onChanged: (v) => setS(() => jumpId = v ?? ''),
+                    ),
+                  ] else ...[
+                    TextField(controller: intervalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '监控采样间隔(秒)')),
+                    const SizedBox(height: 8),
+                    Text('将直接管理 Server Master 后端所在宿主机，免 SSH 凭证。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
                   ],
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: servers.any((s) => s.id == jumpId) ? jumpId : '',
-                    decoration: const InputDecoration(labelText: 'SSH 跳板机 (可选)'),
-                    items: [
-                      const DropdownMenuItem(value: '', child: Text('直连 (无跳板机)')),
-                      ...servers.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))),
-                    ],
-                    onChanged: (v) => setS(() => jumpId = v ?? ''),
-                  ),
                   if (testMsg.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Container(
@@ -186,22 +210,23 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                 onPressed: testingDraft
                     ? null
                     : () async {
-                        if (hostCtrl.text.trim().isEmpty) {
+                        if (!isLocal && (hostCtrl.text.trim().isEmpty || credId.isEmpty)) {
                           setS(() {
                             testOk = false;
-                            testMsg = '请先填写主机地址';
+                            testMsg = '请先填写主机地址并选择 SSH 凭证';
                           });
                           return;
                         }
                         setS(() {
                           testingDraft = true;
-                          testMsg = '正在测试 SSH 连接...';
+                          testMsg = isLocal ? '正在检测本机通道...' : '正在测试 SSH 连接...';
                         });
                         try {
                           final res = await ref.read(appProvider.notifier).api.request(
                             'POST',
                             '/api/v1/servers/test-connection',
                             body: {
+                              'is_local': isLocal,
                               'host': hostCtrl.text.trim(),
                               'port': int.tryParse(portCtrl.text) ?? 22,
                               'credential_id': credId,
@@ -221,18 +246,23 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                           });
                         }
                       },
-                child: Text(testingDraft ? '测试中...' : '测试连接'),
+                child: Text(testingDraft ? '测试中...' : (isLocal ? '自检' : '测试连接')),
               ),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
               FilledButton(
                 onPressed: () async {
+                  if (!isLocal && credId.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('请选择 SSH 凭证')));
+                    return;
+                  }
                   final body = {
                     'name': nameCtrl.text.trim(),
                     'group_id': groupId,
-                    'host': hostCtrl.text.trim(),
-                    'port': int.tryParse(portCtrl.text) ?? 22,
-                    'credential_id': credId,
-                    'jump_server_id': jumpId,
+                    'is_local': isLocal,
+                    'host': isLocal ? '127.0.0.1' : hostCtrl.text.trim(),
+                    'port': isLocal ? 0 : (int.tryParse(portCtrl.text) ?? 22),
+                    'credential_id': isLocal ? '' : credId,
+                    'jump_server_id': isLocal ? '' : jumpId,
                     'os_type': osType,
                     'poll_interval_sec': int.tryParse(intervalCtrl.text) ?? 15,
                   };
@@ -402,7 +432,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                                 OpsStatusBadge(label: serverOSLabel(s), color: c.accent, backgroundColor: c.accentSoft),
                               ],
                             ),
-                            subtitle: Text('${s.host}:${s.port}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',
+                            subtitle: Text('${serverEndpointLabel(s)}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',
                                 style: TextStyle(color: c.textSecondary)),
                             trailing: Wrap(
                               spacing: 2,

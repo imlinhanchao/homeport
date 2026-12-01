@@ -222,7 +222,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ],
               ),
               Text(
-                '${s.host}:${s.port}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',
+                '${serverEndpointLabel(s)}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',
                 style: TextStyle(fontSize: 12, color: c.textMuted, fontFeatures: const [FontFeature.tabularFigures()]),
                 overflow: TextOverflow.ellipsis,
               ),

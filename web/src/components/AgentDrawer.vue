@@ -2,15 +2,20 @@
   <div class="flex flex-col h-full min-h-0" style="background: var(--bg-surface)">
     <!-- Header Controls -->
     <div class="p-3 border-b space-y-2.5" style="border-color: var(--border-subtle)">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-sm font-semibold">
           <Bot class="w-4 h-4" style="color: var(--accent)" />
           <span>AI 运维助手</span>
         </div>
-        <n-button size="tiny" secondary @click="newConversation">
-          <template #icon><Plus class="w-3.5 h-3.5" /></template>
-          新对话
-        </n-button>
+        <div class="flex items-center gap-1.5">
+          <n-button size="tiny" secondary @click="newConversation">
+            <template #icon><Plus class="w-3.5 h-3.5" /></template>
+            新对话
+          </n-button>
+          <n-button v-if="closable" size="tiny" quaternary @click="emit('close')" title="收起助手" aria-label="收起助手">
+            <template #icon><X class="w-3.5 h-3.5" /></template>
+          </n-button>
+        </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <n-select
@@ -132,17 +137,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { NButton, NInput, NSelect } from 'naive-ui'
-import { Bot, Plus, Send, Sparkles, TriangleAlert, Wrench } from 'lucide-vue-next'
+import { Bot, Plus, Send, Sparkles, TriangleAlert, Wrench, X } from 'lucide-vue-next'
 import { apiFetch, postSSE } from '@/api/client'
 import { detectServerOS, useAppStore } from '@/stores/app'
 
 const props = defineProps<{
   serverId: string
   terminalSessionId?: string
+  closable?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'insert-command', cmd: string): void
+  (e: 'close'): void
 }>()
 
 const store = useAppStore()
