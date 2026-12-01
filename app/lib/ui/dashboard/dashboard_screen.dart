@@ -45,13 +45,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           LayoutBuilder(
             builder: (context, box) {
               final kpiCols = box.maxWidth >= 900 ? 4 : 2;
-              return GridView.count(
-                crossAxisCount: kpiCols,
+              return GridView(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                mainAxisExtent: 118,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: kpiCols,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: 118,
+                ),
                 children: [
                   OpsKpiTile(
                     label: '纳管主机总数',

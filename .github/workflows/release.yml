@@ -127,7 +127,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -255,9 +255,13 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag_name }}
           APP_VER: ${{ needs.prepare.outputs.app_version }}
         run: |
+          $ErrorActionPreference = 'Stop'
           flutter config --enable-windows-desktop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter build windows --release --build-name="$env:APP_VER" --build-number="${{ github.run_number }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path "../dist-windows" | Out-Null
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "../dist-windows/server-master-windows-x64-$env:TAG.zip"
 
@@ -304,7 +308,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
