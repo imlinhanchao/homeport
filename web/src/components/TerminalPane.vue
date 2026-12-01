@@ -156,10 +156,15 @@ onMounted(async () => {
   term = new Terminal({
     cursorBlink: true,
     fontSize: 13,
-    fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
+    lineHeight: 1.25,
+    fontWeight: '400',
+    fontWeightBold: '600',
+    customGlyphs: true,
+    rescaleOverlappingGlyphs: true,
+    fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono CJK SC', monospace",
     theme: {
       background: '#080c14',
-      foreground: '#e2e8f0',
+      foreground: '#e6edf3',
       cursor: '#38bdf8',
       selectionBackground: 'rgba(56,189,248,0.28)'
     }

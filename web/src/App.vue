@@ -45,6 +45,7 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
       fontSize: '14px',
       fontSizeMedium: '14px',
       fontSizeLarge: '15px',
+      fontFamilyMono: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono CJK SC', monospace",
       bodyColor: dark ? '#090d16' : '#f3f6fb',
       cardColor: dark ? '#101726' : '#ffffff',
       modalColor: dark ? '#101726' : '#ffffff',
