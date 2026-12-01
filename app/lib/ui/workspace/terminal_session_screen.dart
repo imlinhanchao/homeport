@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xterm/xterm.dart';
 import '../../core/api/models.dart';
+import '../../core/platform/screen_wakelock.dart';
 import '../../core/state/app_state.dart';
 import '../../core/state/terminal_sessions_state.dart';
 import '../../core/theme/app_theme.dart';
@@ -9,6 +11,68 @@ import '../shared/ops_widgets.dart';
 import 'agent_sheet.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
+
+class TerminalDisconnectedBanner extends StatelessWidget {
+  final VoidCallback onReconnect;
+
+  const TerminalDisconnectedBanner({
+    super.key,
+    required this.onReconnect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = OpsColors.of(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.critSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.crit.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.link_off_rounded, size: 19, color: c.crit),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  '连接已断开',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
+                ),
+                Text(
+                  '点击右侧按钮立即重新建立 SSH 会话',
+                  style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.72)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton.icon(
+            key: const Key('terminal_reconnect_button'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              onReconnect();
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 17),
+            label: const Text('重新连接', style: TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class TerminalSessionScreen extends ConsumerStatefulWidget {
   final bool openAgentOnStart;
@@ -30,6 +94,7 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenWakelock.acquire();
     _showAgentSide = widget.openAgentOnStart;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -41,6 +106,12 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
         _openAgentSheet(active);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    ScreenWakelock.release();
+    super.dispose();
   }
 
   void _openSftpSheet(String serverId) {
@@ -242,11 +313,11 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                OpsStatusDot(color: tab.connected ? c.ok : c.warn, size: 7),
+                                OpsStatusDot(color: tab.connected ? c.ok : c.crit, size: 7),
                                 const SizedBox(width: 7),
                                 Flexible(
                                   child: Text(
-                                    '${tab.label}${tState.sessions.length > 1 ? ' (${tState.sessions.length})' : ''}',
+                                    '${tab.label}${tab.connected ? '' : ' · 已断开'}${tState.sessions.length > 1 ? ' (${tState.sessions.length})' : ''}',
                                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -319,6 +390,10 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                             backgroundOpacity: 1.0,
                           ),
                         ),
+                        if (!tab.connected)
+                          TerminalDisconnectedBanner(
+                            onReconnect: () => ref.read(terminalSessionsProvider.notifier).reconnect(tab.key),
+                          ),
                         TerminalKeyBar(
                           ctrlActive: tState.ctrlActive,
                           altActive: tState.altActive,

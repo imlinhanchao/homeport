@@ -189,7 +189,7 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
-          flutter build apk --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+          flutter build apk --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="${APP_VER}"
           mkdir -p ../dist-android
           cp build/app/outputs/flutter-apk/app-release.apk "../dist-android/homeport-android-${TAG}.apk"
 
@@ -227,7 +227,7 @@ jobs:
         run: |
           flutter config --enable-linux-desktop
           flutter pub get
-          flutter build linux --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+          flutter build linux --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="${APP_VER}"
           mkdir -p ../dist-linux
           tar -czf "../dist-linux/homeport-linux-x64-${TAG}.tar.gz" -C build/linux/x64/release/bundle .
 
@@ -260,7 +260,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter pub get
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter build windows --release --build-name="$env:APP_VER" --build-number="${{ github.run_number }}"
+          flutter build windows --release --build-name="$env:APP_VER" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="$env:APP_VER"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path "../dist-windows" | Out-Null
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "../dist-windows/homeport-windows-x64-$env:TAG.zip"
@@ -290,7 +290,7 @@ jobs:
         run: |
           flutter config --enable-macos-desktop
           flutter pub get
-          flutter build macos --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+          flutter build macos --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="${APP_VER}"
           mkdir -p ../dist-macos
           APP_BUNDLE="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$APP_BUNDLE"
@@ -344,11 +344,11 @@ jobs:
         run: |
           export PATH="${{ runner.temp }}/harmonyos/flutter_flutter/bin:${HARMONYOS_CLT}/bin:${HARMONYOS_CLT}/tool/node/bin:${HARMONYOS_CLT}/sdk/default/openharmony/toolchains:$PATH"
           flutter pub get
-          flutter build hap --release --no-codesign --build-name="${APP_VER}" --build-number="${{ github.run_number }}" || true
+          flutter build hap --release --no-codesign --build-name="${APP_VER}" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="${APP_VER}" || true
           HAP_FILE="$(find ohos -name '*.hap' -type f | head -n 1)"
           if [ -z "$HAP_FILE" ]; then
             echo "Release unsigned HAP not produced, falling back to debug HAP..."
-            flutter build hap --debug --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
+            flutter build hap --debug --build-name="${APP_VER}" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="${APP_VER}"
             HAP_FILE="$(find ohos -name '*.hap' -type f | head -n 1)"
           fi
           test -n "$HAP_FILE"

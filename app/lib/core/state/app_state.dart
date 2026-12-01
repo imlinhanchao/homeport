@@ -110,6 +110,30 @@ class AppController extends StateNotifier<AppState> {
     await setThemePreference(nextPref);
   }
 
+  Future<void> setAutoCheckUpdates(bool enabled) async {
+    final next = state.config.copyWith(autoCheckUpdates: enabled);
+    state = state.copyWith(config: next);
+    await LocalConfigStore.save(next);
+  }
+
+  Future<void> setUpdateMirrorMode(String mode) async {
+    final next = state.config.copyWith(updateMirrorMode: mode);
+    state = state.copyWith(config: next);
+    await LocalConfigStore.save(next);
+  }
+
+  Future<void> setCustomUpdateMirrorPrefix(String prefix) async {
+    final next = state.config.copyWith(customUpdateMirrorPrefix: prefix);
+    state = state.copyWith(config: next);
+    await LocalConfigStore.save(next);
+  }
+
+  Future<void> setSkippedUpdateVersion(String version) async {
+    final next = state.config.copyWith(skippedUpdateVersion: version);
+    state = state.copyWith(config: next);
+    await LocalConfigStore.save(next);
+  }
+
   Future<bool> restoreSession() async {
     try {
       final me = await api.request('GET', '/api/v1/auth/me') as Map<String, dynamic>;

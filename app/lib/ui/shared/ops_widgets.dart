@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/update/update_service.dart';
 
 class OpsStatusDot extends StatelessWidget {
   final Color color;
@@ -760,38 +762,60 @@ class MobileFormScaffold extends StatelessWidget {
   }
 }
 
-class MobileAvatarButton extends StatelessWidget {
+class MobileAvatarButton extends ConsumerWidget {
   final String username;
   final VoidCallback onTap;
+  final bool? showBadge;
 
   const MobileAvatarButton({
     super.key,
     required this.username,
     required this.onTap,
+    this.showBadge,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = OpsColors.of(context);
     final letter = username.trim().isEmpty ? 'U' : username.trim().substring(0, 1).toUpperCase();
+    final hasUpdate = showBadge ?? (ref.watch(updateStateProvider).valueOrNull?.hasUpdate == true);
     return Tooltip(
-      message: '设置与系统管理',
+      message: hasUpdate ? '设置与系统管理（有新版本可用）' : '设置与系统管理',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
-        child: Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: c.brandSoft,
-            shape: BoxShape.circle,
-            border: Border.all(color: c.brand.withValues(alpha: 0.4)),
-          ),
-          child: Text(
-            letter,
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.brand),
-          ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.brandSoft,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.brand.withValues(alpha: 0.4)),
+              ),
+              child: Text(
+                letter,
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.brand),
+              ),
+            ),
+            if (hasUpdate)
+              Positioned(
+                right: -1,
+                top: -1,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: c.brand,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.bgCanvas, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

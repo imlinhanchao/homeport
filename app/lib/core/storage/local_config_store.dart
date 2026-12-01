@@ -7,6 +7,10 @@ class AppLocalConfig {
   final String accessToken;
   final String refreshToken;
   final String themePreference;
+  final bool autoCheckUpdates;
+  final String updateMirrorMode;
+  final String customUpdateMirrorPrefix;
+  final String skippedUpdateVersion;
 
   const AppLocalConfig({
     this.serverUrl = 'http://127.0.0.1:8080',
@@ -14,6 +18,10 @@ class AppLocalConfig {
     this.accessToken = '',
     this.refreshToken = '',
     this.themePreference = 'dark',
+    this.autoCheckUpdates = true,
+    this.updateMirrorMode = 'auto',
+    this.customUpdateMirrorPrefix = '',
+    this.skippedUpdateVersion = '',
   });
 
   bool get darkMode => themePreference != 'light';
@@ -24,6 +32,10 @@ class AppLocalConfig {
     String? accessToken,
     String? refreshToken,
     String? themePreference,
+    bool? autoCheckUpdates,
+    String? updateMirrorMode,
+    String? customUpdateMirrorPrefix,
+    String? skippedUpdateVersion,
   }) {
     return AppLocalConfig(
       serverUrl: serverUrl ?? this.serverUrl,
@@ -31,6 +43,10 @@ class AppLocalConfig {
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
       themePreference: themePreference ?? this.themePreference,
+      autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
+      updateMirrorMode: updateMirrorMode ?? this.updateMirrorMode,
+      customUpdateMirrorPrefix: customUpdateMirrorPrefix ?? this.customUpdateMirrorPrefix,
+      skippedUpdateVersion: skippedUpdateVersion ?? this.skippedUpdateVersion,
     );
   }
 
@@ -41,6 +57,10 @@ class AppLocalConfig {
         'refresh_token': refreshToken,
         'theme_preference': themePreference,
         'dark_mode': darkMode,
+        'auto_check_updates': autoCheckUpdates,
+        'update_mirror_mode': updateMirrorMode,
+        'custom_update_mirror_prefix': customUpdateMirrorPrefix,
+        'skipped_update_version': skippedUpdateVersion,
       };
 
   factory AppLocalConfig.fromJson(Map<String, dynamic> json) {
@@ -60,6 +80,10 @@ class AppLocalConfig {
       accessToken: (json['access_token'] as String?) ?? '',
       refreshToken: (json['refresh_token'] as String?) ?? '',
       themePreference: pref,
+      autoCheckUpdates: (json['auto_check_updates'] as bool?) ?? true,
+      updateMirrorMode: (json['update_mirror_mode'] as String?) ?? 'auto',
+      customUpdateMirrorPrefix: (json['custom_update_mirror_prefix'] as String?) ?? '',
+      skippedUpdateVersion: (json['skipped_update_version'] as String?) ?? '',
     );
   }
 }

@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/update/app_download_manager.dart';
+import '../../core/update/update_models.dart';
+import '../../core/update/update_service.dart';
 import '../shared/ops_widgets.dart';
+import '../update/update_sheet.dart';
 
 class LlmProvidersScreen extends ConsumerStatefulWidget {
   const LlmProvidersScreen({super.key});
@@ -744,146 +747,321 @@ class _AuditLogsScreenState extends ConsumerState<AuditLogsScreen> {
   }
 }
 
-class ReleasesScreen extends ConsumerStatefulWidget {
-  const ReleasesScreen({super.key});
+typedef ReleasesScreen = UpdateSettingsScreen;
+
+class UpdateSettingsScreen extends ConsumerStatefulWidget {
+  const UpdateSettingsScreen({super.key});
 
   @override
-  ConsumerState<ReleasesScreen> createState() => _ReleasesScreenState();
+  ConsumerState<UpdateSettingsScreen> createState() => _UpdateSettingsScreenState();
 }
 
-class _ReleasesScreenState extends ConsumerState<ReleasesScreen> {
-  String _githubRepo = 'imlinhanchao/svr';
-  Map<String, dynamic>? _latestRelease;
-  bool _loading = true;
-  String? _note;
+class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
+  late final TextEditingController _customPrefixCtrl;
+  String _currentVersion = '1.0.0';
+  String? _detectedCountry;
+  bool _detectingIp = false;
+  bool _checking = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    final cfg = ref.read(appProvider).config;
+    _customPrefixCtrl = TextEditingController(text: cfg.customUpdateMirrorPrefix);
+    _loadInitial();
   }
 
-  Future<void> _load({bool forceRefresh = false}) async {
-    setState(() {
-      _loading = true;
-      _note = null;
-    });
-    final api = ref.read(appProvider.notifier).api;
+  @override
+  void dispose() {
+    _customPrefixCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInitial() async {
+    final service = ref.read(updateServiceProvider);
+    final v = await service.bridge.getAppVersion();
+    if (mounted) {
+      setState(() => _currentVersion = v);
+    }
+    await _detectIpRegion();
+  }
+
+  Future<void> _detectIpRegion() async {
+    if (!mounted) return;
+    setState(() => _detectingIp = true);
     try {
-      try {
-        final cfg = await api.request('GET', '/api/v1/releases/config') as Map<String, dynamic>;
-        final r = cfg['github_repo'] as String?;
-        if (r != null && r.isNotEmpty) _githubRepo = r;
-      } catch (_) {}
-
-      Map<String, dynamic>? rel;
-      try {
-        final resp = await http
-            .get(
-              Uri.parse('https://api.github.com/repos/$_githubRepo/releases/latest'),
-              headers: const {'Accept': 'application/vnd.github+json'},
-            )
-            .timeout(const Duration(seconds: 10));
-        if (resp.statusCode == 200) {
-          rel = jsonDecode(resp.body) as Map<String, dynamic>;
-        } else if (resp.statusCode == 404) {
-          _note = '仓库 $_githubRepo 尚未发布 Release';
-        }
-      } catch (_) {}
-
-      if (rel == null && _note == null) {
-        final suffix = forceRefresh ? '?refresh=1' : '';
-        try {
-          rel = await api.request('GET', '/api/v1/releases/latest$suffix') as Map<String, dynamic>;
-        } catch (e) {
-          _note = '暂未获取到最新 Release ($e)';
-        }
-      }
-
+      final code = await ref.read(updateServiceProvider).detectCountryCode();
       if (mounted) {
         setState(() {
-          _latestRelease = rel;
-          _loading = false;
+          _detectedCountry = code;
+          _detectingIp = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _detectingIp = false);
+    }
+  }
+
+  Future<void> _triggerCheck() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    try {
+      final info = await ref.read(updateStateProvider.notifier).check(
+            forceRefresh: true,
+            explicitCountryCode: _detectedCountry,
+          );
+      if (!mounted) return;
+      setState(() => _checking = false);
+      if (info != null) {
+        showUpdateResultSheet(context, info: info);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _checking = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('检查更新失败: $e')));
+    }
+  }
+
+  Future<void> _pickMirrorMode(UpdateMirrorMode current) async {
+    final picked = await showMobilePickerSheet<UpdateMirrorMode>(
+      context: context,
+      title: '更新包下载通道',
+      currentValue: current,
+      options: [
+        for (final mode in UpdateMirrorMode.values)
+          MobilePickerOption(
+            value: mode,
+            label: mode.label,
+            icon: mode == UpdateMirrorMode.auto ? Icons.public_rounded : Icons.cloud_download_outlined,
+          ),
+      ],
+    );
+    if (picked != null) {
+      await ref.read(appProvider.notifier).setUpdateMirrorMode(picked.id);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = OpsColors.of(context);
-    final serverUrl = ref.watch(appProvider).config.serverUrl;
-    final assets = (_latestRelease?['assets'] as List?) ?? const [];
+    final app = ref.watch(appProvider);
+    final cfg = app.config;
+    final mirrorMode = UpdateMirrorMode.fromId(cfg.updateMirrorMode);
+    final updateInfo = ref.watch(updateStateProvider).valueOrNull;
+    final downloadState = ref.watch(appDownloadManagerProvider);
+    final bridge = ref.read(updateServiceProvider).bridge;
+    final allAssets = updateInfo?.allAssets ?? const <ReleaseAssetInfo>[];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('版本与客户端下载'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loading ? null : () => _load(forceRefresh: true),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('软件更新与镜像设置')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          MobileGroupedSection(
-            header: '发行信息',
-            footer: 'Web 下载页: $serverUrl/downloads',
-            children: [
-              MobileGroupedRow(
-                icon: Icons.code_rounded,
-                iconColor: c.brand,
-                title: 'GitHub 仓库',
-                valueText: _githubRepo,
-              ),
-              if (_latestRelease != null)
-                MobileGroupedRow(
-                  icon: Icons.new_releases_outlined,
-                  iconColor: c.ok,
-                  title: '最新版本',
-                  trailing: OpsStatusBadge(
-                    label: '${_latestRelease!['tag_name'] ?? '-'}',
-                    color: c.ok,
-                    backgroundColor: c.okSoft,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_loading)
-            const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
-          else if (_note != null)
-            OpsEmptyState(icon: Icons.info_outline_rounded, title: '检查结果', subtitle: _note!)
-          else if (assets.isNotEmpty)
-            MobileGroupedSection(
-              header: '安装包资源',
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final raw in assets)
-                  if (raw is Map<String, dynamic>)
-                    MobileGroupedRow(
-                      icon: Icons.download_rounded,
-                      iconColor: c.info,
-                      title: raw['name'] as String? ?? '',
-                      subtitle: '${(((raw['size'] as num?) ?? 0) / (1024 * 1024)).toStringAsFixed(1)} MB',
-                      trailing: TextButton(
-                        onPressed: () {
-                          final url = raw['browser_download_url'] as String? ?? '';
-                          if (url.isNotEmpty) {
-                            Clipboard.setData(ClipboardData(text: url));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('已复制下载链接: ${raw['name']}')),
-                            );
-                          }
-                        },
-                        child: const Text('复制链接'),
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.system_update_rounded, color: c.brand, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '当前版本：${formatVersionTag(_currentVersion)}',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.textPrimary),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            updateInfo == null
+                                ? '支持自动检测 GitHub Releases 并匹配下载通道'
+                                : (updateInfo.hasUpdate
+                                    ? '发现可用新版本 ${formatVersionTag(updateInfo.latestVersion)}'
+                                    : '已是最新版本 (${formatVersionTag(updateInfo.latestVersion)})'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: updateInfo?.hasUpdate == true ? c.brand : c.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (updateInfo?.hasUpdate == true)
+                      OpsStatusBadge(
+                        label: formatVersionTag(updateInfo!.latestVersion),
+                        color: c.brand,
+                        backgroundColor: c.brandSoft,
+                      ),
+                  ],
+                ),
+                if (downloadState.status == AppDownloadStatus.downloading) ...[
+                  const SizedBox(height: 14),
+                  LinearProgressIndicator(
+                    value: downloadState.totalBytes > 0 ? downloadState.progress : null,
+                    backgroundColor: c.brandSoft,
+                    color: c.brand,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '正在后台下载 ${downloadState.downloadingVersion ?? ''}',
+                        style: TextStyle(fontSize: 12, color: c.textSecondary),
+                      ),
+                      Text(
+                        downloadState.totalBytes > 0 ? '${(downloadState.progress * 100).toStringAsFixed(1)}%' : '',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.brand),
+                      ),
+                    ],
+                  ),
+                ] else if (downloadState.status == AppDownloadStatus.completed && downloadState.savePath != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => ref.read(appDownloadManagerProvider.notifier).installPackage(downloadState.savePath!),
+                    icon: const Icon(Icons.install_mobile_rounded, size: 18),
+                    label: const Text('安装包已就绪，点击安装'),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  key: const Key('check_update_now_button'),
+                  onPressed: _checking ? null : _triggerCheck,
+                  icon: _checking
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.sync_rounded, size: 18),
+                  label: Text(_checking ? '正在检查...' : '立即检查更新'),
+                ),
               ],
             ),
+          ),
+          const SizedBox(height: 18),
+
+          MobileGroupedSection(
+            header: '更新策略',
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('启动时自动检查更新', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.textPrimary)),
+                  subtitle: Text('打开应用时静默检查新版本并提醒', style: TextStyle(fontSize: 12.5, color: c.textMuted)),
+                  value: cfg.autoCheckUpdates,
+                  onChanged: (v) => ref.read(appProvider.notifier).setAutoCheckUpdates(v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          MobileGroupedSection(
+            header: '下载镜像网络设置',
+            footer: 'Web 下载页: ${cfg.serverUrl}/downloads',
+            children: [
+              MobileGroupedRow(
+                key: const Key('update_mirror_ip_tile'),
+                icon: Icons.public_rounded,
+                iconColor: c.info,
+                title: '当前 IP 探测归属',
+                subtitle: _detectingIp
+                    ? '正在探测 IP 归属地区...'
+                    : (_detectedCountry != null
+                        ? '探测结果：$_detectedCountry（${_detectedCountry == "CN" ? "中国大陆，自动模式走国内加速" : "非大陆地区，自动模式走直连"}）'
+                        : '探测失败（自动模式将安全回退直连）'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                  tooltip: '重新探测 IP',
+                  onPressed: _detectingIp ? null : _detectIpRegion,
+                ),
+              ),
+              MobileGroupedRow(
+                key: const Key('update_mirror_picker'),
+                icon: Icons.cloud_download_outlined,
+                iconColor: c.brand,
+                title: '更新包下载通道',
+                subtitle: mirrorMode.label,
+                showChevron: true,
+                onTap: () => _pickMirrorMode(mirrorMode),
+              ),
+            ],
+          ),
+
+          if (mirrorMode == UpdateMirrorMode.custom) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('自定义加速前缀', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const Key('update_custom_mirror_input'),
+                    controller: _customPrefixCtrl,
+                    decoration: const InputDecoration(hintText: '例如: https://mirror.example.com/'),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      key: const Key('update_custom_mirror_save'),
+                      onPressed: () {
+                        ref.read(appProvider.notifier).setCustomUpdateMirrorPrefix(_customPrefixCtrl.text.trim());
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已保存自定义加速前缀')));
+                      },
+                      child: const Text('保存前缀'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          if (allAssets.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            MobileGroupedSection(
+              header: '全部平台构建产物 (${allAssets.length})',
+              children: [
+                for (final asset in allAssets)
+                  MobileGroupedRow(
+                    icon: Icons.archive_outlined,
+                    iconColor: c.textSecondary,
+                    title: asset.name,
+                    subtitle: formatUpdateFileSize(asset.size),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      tooltip: '打开链接',
+                      onPressed: () {
+                        final resolved = UpdateService.resolveDownloadUrl(
+                          rawUrl: asset.browserDownloadUrl,
+                          mode: mirrorMode,
+                          detectedCountryCode: _detectedCountry ?? updateInfo?.detectedCountryCode,
+                          customPrefix: cfg.customUpdateMirrorPrefix,
+                        );
+                        openExternalUpdateUrl(context, bridge, resolved);
+                      },
+                    ),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: asset.browserDownloadUrl));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('已复制链接: ${asset.name}')),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

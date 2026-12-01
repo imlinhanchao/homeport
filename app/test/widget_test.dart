@@ -18,6 +18,7 @@ AppState _seededAuthState() {
       serverUrl: 'http://127.0.0.1:8080',
       accessToken: 'test-token',
       themePreference: 'dark',
+      autoCheckUpdates: false,
     ),
     user: UserInfo(id: 'u1', username: 'admin', role: 'admin', totpEnabled: true),
     servers: [

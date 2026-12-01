@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/update/update_models.dart';
+import '../../core/update/update_service.dart';
 import '../hosts/credentials_screen.dart';
 import '../hosts/groups_screen.dart';
 import '../shared/ops_widgets.dart';
@@ -297,18 +299,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
 
           const SizedBox(height: 18),
-          MobileGroupedSection(
-            header: '关于',
-            children: [
-              MobileGroupedRow(
-                icon: Icons.system_update_outlined,
-                iconColor: c.brand,
-                title: '版本检查与客户端下载',
-                subtitle: 'GitHub Release 分发包',
-                showChevron: true,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReleasesScreen())),
-              ),
-            ],
+          Builder(
+            builder: (context) {
+              final updateInfo = ref.watch(updateStateProvider).valueOrNull;
+              final hasUpdate = updateInfo?.hasUpdate == true;
+              return MobileGroupedSection(
+                header: '关于与更新',
+                children: [
+                  MobileGroupedRow(
+                    icon: Icons.system_update_outlined,
+                    iconColor: c.brand,
+                    title: '软件更新与镜像设置',
+                    subtitle: hasUpdate
+                        ? '发现新版本 ${formatVersionTag(updateInfo!.latestVersion)}'
+                        : '检查新版本、配置加速镜像与后台安装',
+                    trailing: hasUpdate
+                        ? OpsStatusBadge(
+                            label: '新版本',
+                            color: c.brand,
+                            backgroundColor: c.brandSoft,
+                          )
+                        : null,
+                    showChevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const UpdateSettingsScreen()),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

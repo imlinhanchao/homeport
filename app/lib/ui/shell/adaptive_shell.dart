@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
 import '../../core/state/terminal_sessions_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/update/update_service.dart';
 import '../agent/agent_chat_screen.dart';
 import '../alerts/alerts_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shared/ops_widgets.dart';
+import '../update/update_sheet.dart';
 import '../workspace/terminal_session_screen.dart';
 import '../workspace/workspace_screen.dart';
 
@@ -35,6 +37,31 @@ class AdaptiveShell extends ConsumerStatefulWidget {
 
 class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
   int _selectedIndex = 0;
+  bool _didAutoCheck = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeAutoCheckUpdates();
+    });
+  }
+
+  Future<void> _maybeAutoCheckUpdates() async {
+    if (_didAutoCheck || !mounted) return;
+    _didAutoCheck = true;
+    final cfg = ref.read(appProvider).config;
+    if (!cfg.autoCheckUpdates) return;
+    try {
+      final info = await ref.read(updateStateProvider.notifier).check();
+      if (!mounted || info == null || !info.hasUpdate) return;
+      final latestSkipped = ref.read(appProvider).config.skippedUpdateVersion;
+      if (latestSkipped == info.latestVersion) return;
+      showUpdateResultSheet(context, info: info);
+    } catch (_) {
+      // 启动自动检查失败静默忽略，不打扰用户
+    }
+  }
 
   static const List<_NavItemMeta> _mobileItems = [
     _NavItemMeta(label: '主机', fullTitle: '主机与监控', icon: Icons.dns_outlined, selectedIcon: Icons.dns_rounded),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xterm/xterm.dart';
 import '../../core/api/models.dart';
+import '../../core/platform/screen_wakelock.dart';
 import '../../core/state/app_state.dart';
 import '../../core/state/terminal_sessions_state.dart';
 import '../../core/theme/app_theme.dart';
@@ -25,11 +26,28 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   List<Map<String, dynamic>> _detached = [];
   bool _loadingDetached = false;
   bool _showAgentSide = false;
+  bool _holdingWakelock = false;
 
   @override
   void initState() {
     super.initState();
     _loadDetached();
+  }
+
+  @override
+  void dispose() {
+    _syncWakelock(false);
+    super.dispose();
+  }
+
+  void _syncWakelock(bool shouldHold) {
+    if (shouldHold == _holdingWakelock) return;
+    _holdingWakelock = shouldHold;
+    if (shouldHold) {
+      ScreenWakelock.acquire();
+    } else {
+      ScreenWakelock.release();
+    }
   }
 
   Future<void> _loadDetached() async {
@@ -121,6 +139,12 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final tState = ref.watch(terminalSessionsProvider);
     final c = OpsColors.of(context);
     final wide = MediaQuery.of(context).size.width >= 960;
+    final shouldHoldWakelock = wide && tState.activeSession != null;
+    if (shouldHoldWakelock != _holdingWakelock) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncWakelock(shouldHoldWakelock);
+      });
+    }
 
     if (wide) {
       return _buildWideWorkspace(context, app, tState, c);
@@ -165,13 +189,35 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                 children: [
                   for (final s in tState.sessions)
                     MobileGroupedRow(
-                      leading: OpsStatusDot(color: s.connected ? c.ok : c.warn, size: 9),
+                      leading: OpsStatusDot(color: s.connected ? c.ok : c.crit, size: 9),
                       title: s.label,
-                      subtitle: s.connected ? '连接中 · 点击恢复全屏终端' : '已断开 · 点击查看或重连',
-                      trailing: IconButton(
-                        icon: Icon(Icons.close_rounded, size: 19, color: c.textMuted),
-                        tooltip: '关闭会话',
-                        onPressed: () => ref.read(terminalSessionsProvider.notifier).closeTab(s.key),
+                      subtitle: s.connected ? '连接中 · 点击恢复全屏终端' : '已断开 · 点击重连或恢复查看',
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!s.connected)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: c.brandSoft,
+                                  foregroundColor: c.brand,
+                                  minimumSize: const Size(0, 34),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                ),
+                                onPressed: () {
+                                  ref.read(terminalSessionsProvider.notifier).reconnect(s.key);
+                                  _resumeExistingActive(s);
+                                },
+                                child: const Text('重连', style: TextStyle(fontSize: 12.5)),
+                              ),
+                            ),
+                          IconButton(
+                            icon: Icon(Icons.close_rounded, size: 19, color: c.textMuted),
+                            tooltip: '关闭会话',
+                            onPressed: () => ref.read(terminalSessionsProvider.notifier).closeTab(s.key),
+                          ),
+                        ],
                       ),
                       onTap: () => _resumeExistingActive(s),
                     ),
@@ -373,6 +419,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                                     backgroundOpacity: 1.0,
                                   ),
                                 ),
+                                if (!tab.connected)
+                                  TerminalDisconnectedBanner(
+                                    onReconnect: () => ref.read(terminalSessionsProvider.notifier).reconnect(tab.key),
+                                  ),
                                 TerminalKeyBar(
                                   ctrlActive: tState.ctrlActive,
                                   altActive: tState.altActive,
