@@ -30,6 +30,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <slot name="mobile-actions" />
         <n-dropdown v-if="snippetMenuOptions.length > 0" :options="snippetMenuOptions" @select="onSelectSnippet">
           <n-button size="tiny" secondary>快捷指令</n-button>
         </n-dropdown>
@@ -234,7 +235,7 @@ onMounted(async () => {
       background: '#060f18',
       foreground: '#e6edf3',
       cursor: '#f2a33c',
-      selectionBackground: 'rgba(242,163,60,0.24)'
+      selectionBackground: 'rgba(56,189,248,0.24)'
     }
   })
   fitAddon = new FitAddon()
