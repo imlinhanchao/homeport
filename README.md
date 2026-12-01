@@ -1,6 +1,6 @@
-# Server Master
+# Homeport
 
-私有化自托管的服务器监控、SSH Shell/SFTP 管理、自定义告警、MCP 服务与内置 Linux AI Agent 运维平台。
+私有化自托管的服务器监控、SSH Shell/SFTP 管理、自定义告警、MCP 服务与内置多平台 AI Agent 运维平台。
 
 ## 目录结构
 

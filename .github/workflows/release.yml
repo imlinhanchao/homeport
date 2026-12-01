@@ -191,7 +191,7 @@ jobs:
           flutter test
           flutter build apk --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
           mkdir -p ../dist-android
-          cp build/app/outputs/flutter-apk/app-release.apk "../dist-android/server-master-android-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "../dist-android/homeport-android-${TAG}.apk"
 
       - name: Clean Up Android Signing Files
         if: always()
@@ -229,7 +229,7 @@ jobs:
           flutter pub get
           flutter build linux --release --build-name="${APP_VER}" --build-number="${{ github.run_number }}"
           mkdir -p ../dist-linux
-          tar -czf "../dist-linux/server-master-linux-x64-${TAG}.tar.gz" -C build/linux/x64/release/bundle .
+          tar -czf "../dist-linux/homeport-linux-x64-${TAG}.tar.gz" -C build/linux/x64/release/bundle .
 
       - uses: actions/upload-artifact@v4
         with:
@@ -263,7 +263,7 @@ jobs:
           flutter build windows --release --build-name="$env:APP_VER" --build-number="${{ github.run_number }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path "../dist-windows" | Out-Null
-          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "../dist-windows/server-master-windows-x64-$env:TAG.zip"
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "../dist-windows/homeport-windows-x64-$env:TAG.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -294,7 +294,7 @@ jobs:
           mkdir -p ../dist-macos
           APP_BUNDLE="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$APP_BUNDLE"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "../dist-macos/server-master-macos-${TAG}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "../dist-macos/homeport-macos-${TAG}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -353,7 +353,7 @@ jobs:
           fi
           test -n "$HAP_FILE"
           mkdir -p ../dist-harmonyos
-          cp "$HAP_FILE" "../dist-harmonyos/server-master-harmonyos-unsigned-${TAG}.hap"
+          cp "$HAP_FILE" "../dist-harmonyos/homeport-harmonyos-unsigned-${TAG}.hap"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -387,6 +387,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag_name }}
-          name: Server Master ${{ needs.prepare.outputs.tag_name }}
+          name: Homeport ${{ needs.prepare.outputs.tag_name }}
           generate_release_notes: true
           files: release-assets/*

@@ -1,16 +1,16 @@
-# GitHub Actions Secrets 与包名配置说明
+# GitHub Actions Secrets 与包名配置说明 (Homeport)
 
 ## 1. 应用包名 / Bundle ID
 
-当前客户端全平台应用标识已统一为 **`com.sxisa.svr`**：
+当前 Homeport 客户端全平台应用标识已统一为 **`org.hancel.homeport`**：
 
 | 平台 | 配置文件 | 标识值 |
 | --- | --- | --- |
-| Android (`applicationId` / `namespace`) | `app/android/app/build.gradle.kts` / `MainActivity.kt` | `com.sxisa.svr` |
-| HarmonyOS NEXT (`bundleName`) | `app/ohos/AppScope/app.json5` | `com.sxisa.svr` |
-| macOS (`PRODUCT_BUNDLE_IDENTIFIER`) | `app/macos/Runner/Configs/AppInfo.xcconfig` | `com.sxisa.svr` |
-| iOS (`PRODUCT_BUNDLE_IDENTIFIER`) | `app/ios/Runner.xcodeproj/project.pbxproj` | `com.sxisa.svr` |
-| Linux (`APPLICATION_ID`) | `app/linux/CMakeLists.txt` | `com.sxisa.svr` |
+| Android (`applicationId` / `namespace`) | `app/android/app/build.gradle.kts` / `MainActivity.kt` | `org.hancel.homeport` |
+| HarmonyOS NEXT (`bundleName`) | `app/ohos/AppScope/app.json5` | `org.hancel.homeport` |
+| macOS (`PRODUCT_BUNDLE_IDENTIFIER`) | `app/macos/Runner/Configs/AppInfo.xcconfig` | `org.hancel.homeport` |
+| iOS (`PRODUCT_BUNDLE_IDENTIFIER`) | `app/ios/Runner.xcodeproj/project.pbxproj` | `org.hancel.homeport` |
+| Linux (`APPLICATION_ID`) | `app/linux/CMakeLists.txt` | `org.hancel.homeport` |
 
 > 注：`app/pubspec.yaml` 中的 `name: server_master_app` 为 Dart 内部包名，保持不变以免影响内部 `package:server_master_app/...` 引用。
 
