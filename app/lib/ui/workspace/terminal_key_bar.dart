@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 
 class TerminalKeyBar extends StatelessWidget {
@@ -7,6 +8,7 @@ class TerminalKeyBar extends StatelessWidget {
   final VoidCallback onToggleCtrl;
   final VoidCallback onToggleAlt;
   final void Function(String raw) onSendRaw;
+  final VoidCallback? onShowSnippets;
 
   const TerminalKeyBar({
     super.key,
@@ -15,6 +17,7 @@ class TerminalKeyBar extends StatelessWidget {
     required this.onToggleCtrl,
     required this.onToggleAlt,
     required this.onSendRaw,
+    this.onShowSnippets,
   });
 
   @override
@@ -23,13 +26,21 @@ class TerminalKeyBar extends StatelessWidget {
     return Container(
       height: 46,
       decoration: BoxDecoration(
-        color: c.bgSurface,
-        border: Border(top: BorderSide(color: c.borderSubtle)),
+        color: c.terminalBg,
+        border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
       ),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         children: [
+          if (onShowSnippets != null)
+            _keyBtn(
+              context,
+              '命令',
+              onShowSnippets!,
+              icon: Icons.code_rounded,
+              highlight: c.brand,
+            ),
           _modBtn(context, 'CTRL', ctrlActive, onToggleCtrl),
           _modBtn(context, 'ALT', altActive, onToggleAlt),
           _keyBtn(context, 'ESC', () => onSendRaw('\x1b')),
@@ -53,36 +64,78 @@ class TerminalKeyBar extends StatelessWidget {
     final c = OpsColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          minimumSize: const Size(0, 34),
-          backgroundColor: active ? c.accentSoft : c.bgElevated,
-          side: BorderSide(color: active ? c.accent : c.borderSubtle),
-        ),
-        onPressed: onTap,
-        child: Text(
-          label,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: active ? c.accent : c.textPrimary),
+      child: Material(
+        color: active ? c.brandSoft : Colors.white.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: active ? c.brand : Colors.transparent),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? c.brand : Colors.white,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _keyBtn(BuildContext context, String label, VoidCallback onTap) {
-    final c = OpsColors.of(context);
+  Widget _keyBtn(
+    BuildContext context,
+    String label,
+    VoidCallback onTap, {
+    IconData? icon,
+    Color? highlight,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: TextButton(
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          minimumSize: const Size(0, 34),
-          backgroundColor: c.bgSubtle,
-          foregroundColor: c.textPrimary,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 14, color: highlight ?? Colors.white),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: highlight ?? Colors.white.withValues(alpha: 0.92),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        onPressed: onTap,
-        child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
       ),
     );
   }

@@ -53,8 +53,11 @@ class AppState {
 }
 
 class AppController extends StateNotifier<AppState> {
-  AppController() : super(const AppState()) {
-    _init();
+  AppController({bool autoInit = true, AppState initialState = const AppState()})
+      : super(initialState) {
+    if (autoInit) {
+      _init();
+    }
   }
 
   late ApiClient api = ApiClient(baseUrl: state.config.serverUrl);
@@ -95,10 +98,16 @@ class AppController extends StateNotifier<AppState> {
     await LocalConfigStore.save(next);
   }
 
-  Future<void> toggleTheme() async {
-    final next = state.config.copyWith(darkMode: !state.config.darkMode);
+  Future<void> setThemePreference(String pref) async {
+    final normalized = (pref == 'system' || pref == 'light' || pref == 'dark') ? pref : 'dark';
+    final next = state.config.copyWith(themePreference: normalized);
     state = state.copyWith(config: next);
     await LocalConfigStore.save(next);
+  }
+
+  Future<void> toggleTheme() async {
+    final nextPref = state.config.darkMode ? 'light' : 'dark';
+    await setThemePreference(nextPref);
   }
 
   Future<bool> restoreSession() async {

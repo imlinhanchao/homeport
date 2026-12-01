@@ -6,29 +6,31 @@ class AppLocalConfig {
   final List<String> savedServerUrls;
   final String accessToken;
   final String refreshToken;
-  final bool darkMode;
+  final String themePreference;
 
   const AppLocalConfig({
     this.serverUrl = 'http://127.0.0.1:8080',
     this.savedServerUrls = const ['http://127.0.0.1:8080'],
     this.accessToken = '',
     this.refreshToken = '',
-    this.darkMode = true,
+    this.themePreference = 'dark',
   });
+
+  bool get darkMode => themePreference != 'light';
 
   AppLocalConfig copyWith({
     String? serverUrl,
     List<String>? savedServerUrls,
     String? accessToken,
     String? refreshToken,
-    bool? darkMode,
+    String? themePreference,
   }) {
     return AppLocalConfig(
       serverUrl: serverUrl ?? this.serverUrl,
       savedServerUrls: savedServerUrls ?? this.savedServerUrls,
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
-      darkMode: darkMode ?? this.darkMode,
+      themePreference: themePreference ?? this.themePreference,
     );
   }
 
@@ -37,18 +39,27 @@ class AppLocalConfig {
         'saved_server_urls': savedServerUrls,
         'access_token': accessToken,
         'refresh_token': refreshToken,
+        'theme_preference': themePreference,
         'dark_mode': darkMode,
       };
 
   factory AppLocalConfig.fromJson(Map<String, dynamic> json) {
     final saved = (json['saved_server_urls'] as List?)?.cast<String>() ??
         const ['http://127.0.0.1:8080'];
+    final rawPref = json['theme_preference'] as String?;
+    final String pref;
+    if (rawPref == 'system' || rawPref == 'dark' || rawPref == 'light') {
+      pref = rawPref!;
+    } else {
+      final legacyDark = (json['dark_mode'] as bool?) ?? true;
+      pref = legacyDark ? 'dark' : 'light';
+    }
     return AppLocalConfig(
       serverUrl: (json['server_url'] as String?) ?? 'http://127.0.0.1:8080',
       savedServerUrls: saved.isEmpty ? const ['http://127.0.0.1:8080'] : saved,
       accessToken: (json['access_token'] as String?) ?? '',
       refreshToken: (json['refresh_token'] as String?) ?? '',
-      darkMode: (json['dark_mode'] as bool?) ?? true,
+      themePreference: pref,
     );
   }
 }

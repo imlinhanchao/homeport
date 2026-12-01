@@ -16,12 +16,18 @@ class ServerMasterApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final app = ref.watch(appProvider);
 
+    final themeMode = switch (app.config.themePreference) {
+      'system' => ThemeMode.system,
+      'light' => ThemeMode.light,
+      _ => ThemeMode.dark,
+    };
+
     return MaterialApp(
       title: 'Homeport',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: app.config.darkMode ? ThemeMode.dark : ThemeMode.light,
+      themeMode: themeMode,
       home: app.loadingConfig
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : (app.isAuthenticated ? const AdaptiveShell() : const ConnectLoginScreen()),

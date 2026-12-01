@@ -12,8 +12,11 @@ class OpsColors extends ThemeExtension<OpsColors> {
   final Color textSecondary;
   final Color textMuted;
   final Color brand;
+  final Color brandSoft;
   final Color accent;
   final Color accentSoft;
+  final Color info;
+  final Color infoSoft;
   final Color ok;
   final Color okSoft;
   final Color warn;
@@ -33,8 +36,11 @@ class OpsColors extends ThemeExtension<OpsColors> {
     required this.textSecondary,
     required this.textMuted,
     required this.brand,
+    required this.brandSoft,
     required this.accent,
     required this.accentSoft,
+    required this.info,
+    required this.infoSoft,
     required this.ok,
     required this.okSoft,
     required this.warn,
@@ -45,47 +51,53 @@ class OpsColors extends ThemeExtension<OpsColors> {
   });
 
   static const dark = OpsColors(
-    bgCanvas: Color(0xFF08131E),
-    bgSurface: Color(0xFF0D1C2B),
-    bgElevated: Color(0xFF13263A),
-    bgSubtle: Color(0xFF1A324B),
-    borderSubtle: Color(0xFF1F364E),
-    borderStrong: Color(0xFF314E6E),
-    textPrimary: Color(0xFFF5F7F9),
-    textSecondary: Color(0xFFC6D2DF),
-    textMuted: Color(0xFF889BB0),
+    bgCanvas: Color(0xFF0A0D12),
+    bgSurface: Color(0xFF131820),
+    bgElevated: Color(0xFF1A212C),
+    bgSubtle: Color(0xFF222B38),
+    borderSubtle: Color(0xFF232C3A),
+    borderStrong: Color(0xFF334054),
+    textPrimary: Color(0xFFF3F5F8),
+    textSecondary: Color(0xFFA7B3C4),
+    textMuted: Color(0xFF6E7C91),
     brand: Color(0xFFF2A33C),
-    accent: Color(0xFF38BDF8),
-    accentSoft: Color(0x2438BDF8),
-    ok: Color(0xFF10B981),
-    okSoft: Color(0x2410B981),
+    brandSoft: Color(0x24F2A33C),
+    accent: Color(0xFFF2A33C),
+    accentSoft: Color(0x24F2A33C),
+    info: Color(0xFF38BDF8),
+    infoSoft: Color(0x2438BDF8),
+    ok: Color(0xFF22C55E),
+    okSoft: Color(0x1F22C55E),
     warn: Color(0xFFF59E0B),
     warnSoft: Color(0x24F59E0B),
-    crit: Color(0xFFF43F5E),
-    critSoft: Color(0x26F43F5E),
-    terminalBg: Color(0xFF060F18),
+    crit: Color(0xFFEF4444),
+    critSoft: Color(0x24EF4444),
+    terminalBg: Color(0xFF07090D),
   );
 
   static const light = OpsColors(
-    bgCanvas: Color(0xFFF5F7F9),
+    bgCanvas: Color(0xFFF4F5F7),
     bgSurface: Color(0xFFFFFFFF),
-    bgElevated: Color(0xFFF8FAFC),
-    bgSubtle: Color(0xFFEBF0F5),
-    borderSubtle: Color(0xFFDCE4EC),
-    borderStrong: Color(0xFFB7C6D6),
-    textPrimary: Color(0xFF0A1B2A),
-    textSecondary: Color(0xFF33475B),
-    textMuted: Color(0xFF566B80),
+    bgElevated: Color(0xFFECEFF3),
+    bgSubtle: Color(0xFFE5E9F0),
+    borderSubtle: Color(0xFFE3E7EE),
+    borderStrong: Color(0xFFCBD2DD),
+    textPrimary: Color(0xFF0F141B),
+    textSecondary: Color(0xFF475569),
+    textMuted: Color(0xFF7B8798),
     brand: Color(0xFFD98218),
-    accent: Color(0xFF0284C7),
-    accentSoft: Color(0x1A0284C7),
-    ok: Color(0xFF059669),
-    okSoft: Color(0x1A059669),
+    brandSoft: Color(0x1AD98218),
+    accent: Color(0xFFD98218),
+    accentSoft: Color(0x1AD98218),
+    info: Color(0xFF0284C7),
+    infoSoft: Color(0x180284C7),
+    ok: Color(0xFF16A34A),
+    okSoft: Color(0x1816A34A),
     warn: Color(0xFFD97706),
     warnSoft: Color(0x1CD97706),
     crit: Color(0xFFDC2626),
     critSoft: Color(0x1ADC2626),
-    terminalBg: Color(0xFF0A1B2A),
+    terminalBg: Color(0xFF0A0D12),
   );
 
   static OpsColors of(BuildContext context) {
@@ -106,8 +118,11 @@ class OpsColors extends ThemeExtension<OpsColors> {
     Color? textSecondary,
     Color? textMuted,
     Color? brand,
+    Color? brandSoft,
     Color? accent,
     Color? accentSoft,
+    Color? info,
+    Color? infoSoft,
     Color? ok,
     Color? okSoft,
     Color? warn,
@@ -127,8 +142,11 @@ class OpsColors extends ThemeExtension<OpsColors> {
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
       brand: brand ?? this.brand,
+      brandSoft: brandSoft ?? this.brandSoft,
       accent: accent ?? this.accent,
       accentSoft: accentSoft ?? this.accentSoft,
+      info: info ?? this.info,
+      infoSoft: infoSoft ?? this.infoSoft,
       ok: ok ?? this.ok,
       okSoft: okSoft ?? this.okSoft,
       warn: warn ?? this.warn,
@@ -153,8 +171,11 @@ class OpsColors extends ThemeExtension<OpsColors> {
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       brand: Color.lerp(brand, other.brand, t)!,
+      brandSoft: Color.lerp(brandSoft, other.brandSoft, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
+      info: Color.lerp(info, other.info, t)!,
+      infoSoft: Color.lerp(infoSoft, other.infoSoft, t)!,
       ok: Color.lerp(ok, other.ok, t)!,
       okSoft: Color.lerp(okSoft, other.okSoft, t)!,
       warn: Color.lerp(warn, other.warn, t)!,
@@ -169,9 +190,9 @@ class OpsColors extends ThemeExtension<OpsColors> {
 class AppTheme {
   static const Color accentCyan = Color(0xFF38BDF8);
   static const Color brandAmber = Color(0xFFF2A33C);
-  static const Color okEmerald = Color(0xFF10B981);
+  static const Color okEmerald = Color(0xFF22C55E);
   static const Color warnAmber = Color(0xFFF59E0B);
-  static const Color critRose = Color(0xFFF43F5E);
+  static const Color critRose = Color(0xFFEF4444);
 
   static ThemeData dark() => _build(Brightness.dark, OpsColors.dark);
 
@@ -181,10 +202,10 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     final colorScheme = ColorScheme(
       brightness: brightness,
-      primary: c.accent,
-      onPrimary: isDark ? const Color(0xFF062033) : Colors.white,
-      secondary: c.ok,
-      onSecondary: isDark ? const Color(0xFF052E1E) : Colors.white,
+      primary: c.brand,
+      onPrimary: isDark ? const Color(0xFF1A1002) : Colors.white,
+      secondary: c.info,
+      onSecondary: isDark ? const Color(0xFF041C2B) : Colors.white,
       error: c.crit,
       onError: Colors.white,
       surface: c.bgSurface,
@@ -202,13 +223,14 @@ class AppTheme {
       dividerColor: c.borderSubtle,
       extensions: [c],
       textTheme: TextTheme(
-        titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: c.textPrimary),
+        headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.textPrimary),
+        titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: c.textPrimary),
         titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary),
         titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
         bodyLarge: TextStyle(fontSize: 15, height: 1.5, color: c.textPrimary),
         bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: c.textPrimary),
         bodySmall: TextStyle(fontSize: 13, height: 1.4, color: c.textSecondary),
-        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.textPrimary),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
         labelSmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textMuted),
       ),
       cardTheme: CardThemeData(
@@ -216,105 +238,123 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide.none,
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: c.bgSurface,
+        backgroundColor: c.bgCanvas,
         foregroundColor: c.textPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        shape: Border(bottom: BorderSide(color: c.borderSubtle)),
+        centerTitle: false,
+        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.textPrimary),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.bgSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide.none,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.bgSurface,
         surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: c.borderStrong,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isDark ? c.bgElevated : c.textPrimary,
+        contentTextStyle: TextStyle(color: isDark ? c.textPrimary : Colors.white, fontSize: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.bgElevated,
         labelStyle: TextStyle(fontSize: 14, color: c.textSecondary),
         hintStyle: TextStyle(fontSize: 14, color: c.textMuted),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: c.accent, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.brand, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           side: BorderSide(color: c.borderStrong),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: c.brand,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 64,
         backgroundColor: c.bgSurface,
-        indicatorColor: c.accentSoft,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: c.brandSoft,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return IconThemeData(color: selected ? c.accent : c.textMuted, size: 22);
+          return IconThemeData(color: selected ? c.brand : c.textMuted, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? c.accent : c.textSecondary,
+            color: selected ? c.brand : c.textMuted,
           );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: c.bgSurface,
-        indicatorColor: c.accentSoft,
-        selectedIconTheme: IconThemeData(color: c.accent),
+        indicatorColor: c.brandSoft,
+        selectedIconTheme: IconThemeData(color: c.brand),
         unselectedIconTheme: IconThemeData(color: c.textMuted),
-        selectedLabelTextStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.accent),
+        selectedLabelTextStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.brand),
         unselectedLabelTextStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textSecondary),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: c.bgElevated,
-        selectedColor: c.accentSoft,
-        side: BorderSide(color: c.borderSubtle),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        selectedColor: c.brandSoft,
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         labelStyle: TextStyle(fontSize: 13, color: c.textPrimary),
       ),
       tabBarTheme: TabBarThemeData(
-        indicatorColor: c.accent,
-        labelColor: c.accent,
+        indicatorColor: c.brand,
+        labelColor: c.brand,
         unselectedLabelColor: c.textSecondary,
-        dividerColor: c.borderSubtle,
+        dividerColor: Colors.transparent,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -325,10 +365,7 @@ class AppTheme {
           if (states.contains(WidgetState.selected)) return c.ok;
           return c.bgSubtle;
         }),
-        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return c.ok;
-          return c.borderStrong;
-        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
     );
   }

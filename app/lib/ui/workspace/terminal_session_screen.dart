@@ -1,0 +1,355 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xterm/xterm.dart';
+import '../../core/api/models.dart';
+import '../../core/state/app_state.dart';
+import '../../core/state/terminal_sessions_state.dart';
+import '../../core/theme/app_theme.dart';
+import '../shared/ops_widgets.dart';
+import 'agent_sheet.dart';
+import 'sftp_sheet.dart';
+import 'terminal_key_bar.dart';
+
+class TerminalSessionScreen extends ConsumerStatefulWidget {
+  final bool openAgentOnStart;
+  final bool openSftpOnStart;
+
+  const TerminalSessionScreen({
+    super.key,
+    this.openAgentOnStart = false,
+    this.openSftpOnStart = false,
+  });
+
+  @override
+  ConsumerState<TerminalSessionScreen> createState() => _TerminalSessionScreenState();
+}
+
+class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
+  bool _showAgentSide = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _showAgentSide = widget.openAgentOnStart;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final active = ref.read(terminalSessionsProvider).activeSession;
+      if (active == null) return;
+      if (widget.openSftpOnStart) {
+        _openSftpSheet(active.serverId);
+      } else if (widget.openAgentOnStart && MediaQuery.of(context).size.width < 960) {
+        _openAgentSheet(active);
+      }
+    });
+  }
+
+  void _openSftpSheet(String serverId) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SizedBox(
+        height: MediaQuery.of(context).size.height * 0.85,
+        child: SftpBrowserSheet(serverId: serverId),
+      ),
+    );
+  }
+
+  void _openAgentSheet(TerminalSessionEntry tab) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SizedBox(
+        height: MediaQuery.of(context).size.height * 0.85,
+        child: CompanionAgentPanel(
+          serverId: tab.serverId,
+          terminalSessionId: tab.sessionId,
+          onInsertCommand: (cmd) => ref.read(terminalSessionsProvider.notifier).sendRaw(cmd),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showSnippets(TerminalSessionEntry tab) async {
+    try {
+      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/snippets') as List;
+      final srv = ref.read(appProvider).servers.where((s) => s.id == tab.serverId).firstOrNull;
+      final os = detectServerOS(srv);
+      final filtered = list.where((sn) {
+        final cat = (sn is Map ? sn['category'] as String? : '') ?? '';
+        if (os == 'windows') return cat == 'windows';
+        if (os == 'darwin') return cat == 'macos';
+        return cat != 'windows' && cat != 'macos';
+      }).toList();
+      final items = filtered.isNotEmpty ? filtered : list;
+      if (!mounted) return;
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.65),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: Text('快捷命令片段', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                ),
+                MobileGroupedSection(
+                  children: [
+                    for (final sn in items)
+                      MobileGroupedRow(
+                        icon: Icons.code_rounded,
+                        title: sn['name'] as String? ?? '',
+                        subtitle: sn['content'] as String? ?? '',
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          ref.read(terminalSessionsProvider.notifier).sendRaw('${sn['content']}\n');
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  void _showSessionSwitcher(TerminalSessionsState tState) {
+    final c = OpsColors.of(context);
+    final servers = ref.read(appProvider).servers;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.72),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: Text('切换或新建会话', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              ),
+              if (tState.sessions.isNotEmpty) ...[
+                MobileGroupedSection(
+                  header: '活跃连接 (${tState.sessions.length})',
+                  children: [
+                    for (final s in tState.sessions)
+                      MobileGroupedRow(
+                        leading: OpsStatusDot(color: s.connected ? c.ok : c.warn, size: 9),
+                        title: s.label,
+                        subtitle: s.key == tState.activeKey ? '当前所在会话' : (s.connected ? '后台保持连接' : '已断开'),
+                        trailing: IconButton(
+                          icon: Icon(Icons.close_rounded, size: 18, color: c.textMuted),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            ref.read(terminalSessionsProvider.notifier).closeTab(s.key);
+                            if (ref.read(terminalSessionsProvider).sessions.isEmpty && mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          ref.read(terminalSessionsProvider.notifier).setActive(s.key);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (servers.isNotEmpty)
+                MobileGroupedSection(
+                  header: '新建终端连接',
+                  children: [
+                    for (final srv in servers)
+                      MobileGroupedRow(
+                        icon: Icons.add_rounded,
+                        iconColor: c.brand,
+                        title: srv.name,
+                        subtitle: serverEndpointLabel(srv),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          ref.read(terminalSessionsProvider.notifier).openTab(srv.id);
+                        },
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = OpsColors.of(context);
+    final tState = ref.watch(terminalSessionsProvider);
+    final tab = tState.activeSession;
+    final wide = MediaQuery.of(context).size.width >= 960;
+
+    if (tab == null) {
+      return Scaffold(
+        backgroundColor: c.terminalBg,
+        appBar: AppBar(
+          backgroundColor: c.terminalBg,
+          foregroundColor: Colors.white,
+          title: const Text('终端', style: TextStyle(color: Colors.white)),
+        ),
+        body: const Center(
+          child: Text('无活跃终端会话', style: TextStyle(color: Colors.white70)),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: c.terminalBg,
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Minimal 44px dark immersive toolbar
+            Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: c.terminalBg,
+                border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: '返回并保活',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Colors.white70),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Material(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(999),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => _showSessionSwitcher(tState),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                OpsStatusDot(color: tab.connected ? c.ok : c.warn, size: 7),
+                                const SizedBox(width: 7),
+                                Flexible(
+                                  child: Text(
+                                    '${tab.label}${tState.sessions.length > 1 ? ' (${tState.sessions.length})' : ''}',
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'SFTP 文件',
+                    onPressed: () => _openSftpSheet(tab.serverId),
+                    icon: const Icon(Icons.folder_open_rounded, size: 20, color: Colors.white70),
+                  ),
+                  IconButton(
+                    tooltip: 'AI 伴随助手',
+                    onPressed: () {
+                      if (wide) {
+                        setState(() => _showAgentSide = !_showAgentSide);
+                      } else {
+                        _openAgentSheet(tab);
+                      }
+                    },
+                    icon: Icon(
+                      Icons.smart_toy_outlined,
+                      size: 20,
+                      color: (wide && _showAgentSide) ? c.brand : Colors.white70,
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_horiz_rounded, size: 20, color: Colors.white70),
+                    onSelected: (action) {
+                      if (action == 'snippets') {
+                        _showSnippets(tab);
+                      } else if (action == 'reconnect') {
+                        ref.read(terminalSessionsProvider.notifier).reconnect(tab.key);
+                      } else if (action == 'close') {
+                        ref.read(terminalSessionsProvider.notifier).closeTab(tab.key);
+                        if (ref.read(terminalSessionsProvider).sessions.isEmpty && mounted) {
+                          Navigator.of(context).pop();
+                        }
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'snippets', child: Text('快捷命令片段')),
+                      const PopupMenuItem(value: 'reconnect', child: Text('重新连接')),
+                      PopupMenuItem(value: 'close', child: Text('关闭当前会话', style: TextStyle(color: c.crit))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Terminal viewport + optional wide AI panel
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: TerminalView(
+                            key: ValueKey(tab.key),
+                            tab.terminal,
+                            autofocus: true,
+                            backgroundOpacity: 1.0,
+                          ),
+                        ),
+                        TerminalKeyBar(
+                          ctrlActive: tState.ctrlActive,
+                          altActive: tState.altActive,
+                          onToggleCtrl: () => ref.read(terminalSessionsProvider.notifier).toggleCtrl(),
+                          onToggleAlt: () => ref.read(terminalSessionsProvider.notifier).toggleAlt(),
+                          onSendRaw: (raw) => ref.read(terminalSessionsProvider.notifier).sendRaw(raw),
+                          onShowSnippets: () => _showSnippets(tab),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (wide && _showAgentSide) ...[
+                    VerticalDivider(width: 1, color: c.borderSubtle),
+                    SizedBox(
+                      width: 380,
+                      child: Material(
+                        color: c.bgCanvas,
+                        child: CompanionAgentPanel(
+                          serverId: tab.serverId,
+                          terminalSessionId: tab.sessionId,
+                          onInsertCommand: (cmd) => ref.read(terminalSessionsProvider.notifier).sendRaw(cmd),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

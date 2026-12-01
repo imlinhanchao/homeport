@@ -22,6 +22,8 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
   bool? _initialized;
   String _mfaTicket = '';
   bool _submitting = false;
+  bool _obscurePass = true;
+  bool _obscureConfirm = true;
   String? _error;
 
   @override
@@ -31,6 +33,16 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _probeServer();
     });
+  }
+
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    _userCtrl.dispose();
+    _passCtrl.dispose();
+    _confirmCtrl.dispose();
+    _totpCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _probeServer() async {
@@ -53,6 +65,26 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
       });
     } finally {
       if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  Future<void> _showSavedUrlsSheet(List<String> savedUrls) async {
+    final chosen = await showMobilePickerSheet<String>(
+      context: context,
+      title: '历史服务端地址',
+      currentValue: _urlCtrl.text.trim(),
+      options: [
+        for (final u in savedUrls)
+          MobilePickerOption(
+            value: u,
+            label: u,
+            icon: Icons.dns_outlined,
+          ),
+      ],
+    );
+    if (chosen != null && chosen.isNotEmpty) {
+      _urlCtrl.text = chosen;
+      _probeServer();
     }
   }
 
@@ -109,167 +141,210 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 12,
-              right: 16,
-              child: IconButton.outlined(
-                tooltip: app.config.darkMode ? '切换亮色主题' : '切换暗色主题',
-                onPressed: () => ref.read(appProvider.notifier).toggleTheme(),
-                icon: Icon(app.config.darkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-              ),
-            ),
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset('assets/logo.png', width: 48, height: 48, fit: BoxFit.cover),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Homeport',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.4,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '母港 · 自托管运维控制中心',
+                              style: TextStyle(fontSize: 13.5, color: c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_initialized == true)
+                        OpsStatusBadge(label: '已就绪', color: c.ok, backgroundColor: c.okSoft, icon: Icons.circle)
+                      else if (_initialized == false)
+                        OpsStatusBadge(label: '首次初始化', color: c.warn, backgroundColor: c.warnSoft),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  TextField(
+                    controller: _urlCtrl,
+                    keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _probeServer(),
+                    decoration: InputDecoration(
+                      labelText: '服务端地址',
+                      hintText: 'http://192.168.1.10:8080',
+                      prefixIcon: Icon(Icons.link_rounded, size: 20, color: c.textSecondary),
+                      suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.asset('assets/logo.png', width: 44, height: 44, fit: BoxFit.cover),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Homeport', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                                    Text('统一自托管运维控制中心', style: TextStyle(fontSize: 13, color: c.textSecondary)),
-                                  ],
-                                ),
-                              ),
-                              if (_initialized == true)
-                                OpsStatusBadge(label: '已就绪', color: c.ok, backgroundColor: c.okSoft)
-                              else if (_initialized == false)
-                                OpsStatusBadge(label: '待初始化', color: c.warn, backgroundColor: c.warnSoft),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              OpsStatusBadge(label: 'SSH 监控', color: c.accent, backgroundColor: c.accentSoft),
-                              OpsStatusBadge(label: '持久化终端', color: c.textSecondary, backgroundColor: c.bgSubtle),
-                              OpsStatusBadge(label: 'Linux AI Agent', color: c.textSecondary, backgroundColor: c.bgSubtle),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _urlCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: '服务端地址',
-                                    hintText: 'http://192.168.1.10:8080',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                height: 48,
-                                child: OutlinedButton(
-                                  onPressed: _checking ? null : _probeServer,
-                                  child: _checking
-                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                      : const Text('探测'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (savedUrls.length > 1) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: savedUrls
-                                  .take(3)
-                                  .map((u) => ActionChip(
-                                        label: Text(u, style: const TextStyle(fontSize: 12)),
-                                        onPressed: () {
-                                          _urlCtrl.text = u;
-                                          _probeServer();
-                                        },
-                                      ))
-                                  .toList(),
+                          if (savedUrls.length > 1)
+                            IconButton(
+                              tooltip: '选择历史地址',
+                              onPressed: () => _showSavedUrlsSheet(savedUrls),
+                              icon: Icon(Icons.history_rounded, size: 20, color: c.textSecondary),
                             ),
-                          ],
-                          const SizedBox(height: 16),
-                          if (_error != null)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 14),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: c.critSoft,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: c.crit.withValues(alpha: 0.4)),
-                              ),
-                              child: Text(_error!, style: TextStyle(color: c.crit, fontSize: 13)),
-                            ),
-                          if (_initialized == false)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Text('首次运行：请创建超级管理员账号', style: TextStyle(fontWeight: FontWeight.w600, color: c.warn)),
-                            ),
-                          if (_mfaTicket.isEmpty) ...[
-                            TextField(
-                              controller: _userCtrl,
-                              decoration: const InputDecoration(labelText: '用户名'),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _passCtrl,
-                              obscureText: true,
-                              decoration: const InputDecoration(labelText: '密码'),
-                            ),
-                            if (_initialized == false) ...[
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _confirmCtrl,
-                                obscureText: true,
-                                decoration: const InputDecoration(labelText: '确认密码'),
-                              ),
-                            ],
-                          ] else ...[
-                            Text('请输入 6 位 TOTP 两步验证码：', style: TextStyle(color: c.textSecondary, fontSize: 14)),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _totpCtrl,
-                              maxLength: 6,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'TOTP 动态口令'),
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-                          FilledButton(
-                            onPressed: _submitting ? null : _submit,
-                            child: Text(
-                              _submitting
-                                  ? '处理中...'
-                                  : _initialized == false
-                                      ? '初始化并登录'
-                                      : (_mfaTicket.isNotEmpty ? '验证登录' : '登录控制台'),
-                            ),
+                          IconButton(
+                            tooltip: '探测连接',
+                            onPressed: _checking ? null : _probeServer,
+                            icon: _checking
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                : Icon(Icons.radar_rounded, size: 20, color: c.brand),
                           ),
                         ],
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  if (_error != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: c.critSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.error_outline_rounded, size: 18, color: c.crit),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(_error!, style: TextStyle(color: c.crit, fontSize: 13))),
+                        ],
+                      ),
+                    ),
+                  if (_initialized == false)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: c.warnSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '首次运行：请创建超级管理员账号以初始化母港实例',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.warn),
+                        ),
+                      ),
+                    ),
+                  if (_mfaTicket.isEmpty) ...[
+                    TextField(
+                      controller: _userCtrl,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: '用户名',
+                        prefixIcon: Icon(Icons.person_outline_rounded, size: 20, color: c.textSecondary),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _passCtrl,
+                      obscureText: _obscurePass,
+                      textInputAction: _initialized == false ? TextInputAction.next : TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (_initialized != false) _submit();
+                      },
+                      decoration: InputDecoration(
+                        labelText: '密码',
+                        prefixIcon: Icon(Icons.lock_outline_rounded, size: 20, color: c.textSecondary),
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                          icon: Icon(
+                            _obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                            size: 20,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_initialized == false) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _confirmCtrl,
+                        obscureText: _obscureConfirm,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          labelText: '确认密码',
+                          prefixIcon: Icon(Icons.lock_outline_rounded, size: 20, color: c.textSecondary),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                            icon: Icon(
+                              _obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                              size: 20,
+                              color: c.textMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    Text(
+                      '两步验证：请输入 6 位 TOTP 动态口令',
+                      style: TextStyle(color: c.textSecondary, fontSize: 14),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _totpCtrl,
+                      maxLength: 6,
+                      keyboardType: TextInputType.number,
+                      autofocus: true,
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: '6 位验证码',
+                        prefixIcon: Icon(Icons.security_rounded, size: 20, color: c.brand),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() {
+                          _mfaTicket = '';
+                          _totpCtrl.clear();
+                          _error = null;
+                        }),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                        label: const Text('返回账号密码登录'),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      child: _submitting
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(
+                              _initialized == false
+                                  ? '初始化并登录'
+                                  : (_mfaTicket.isNotEmpty ? '验证登录' : '登录控制台'),
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

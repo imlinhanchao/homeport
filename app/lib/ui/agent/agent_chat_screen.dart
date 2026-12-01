@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/lightweight_markdown.dart';
+import '../shared/ops_widgets.dart';
 import '../workspace/agent_sheet.dart';
 
 class AgentChatScreen extends ConsumerStatefulWidget {
-  const AgentChatScreen({super.key});
+  final VoidCallback? onOpenSettings;
+  final void Function(String serverId)? onOpenTerminal;
+
+  const AgentChatScreen({
+    super.key,
+    this.onOpenSettings,
+    this.onOpenTerminal,
+  });
 
   @override
   ConsumerState<AgentChatScreen> createState() => _AgentChatScreenState();
@@ -20,11 +30,13 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
 
   String _selectedServerId = '';
   final _inputCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   final List<AgentChatItem> _items = [];
   List<Map<String, dynamic>> _conversations = [];
   List<Map<String, dynamic>> _providers = [];
   String _providerId = '';
   String _convId = '';
+  String _convTitle = 'AI 运维助手';
   String _safetyMode = 'smart';
   bool _streaming = false;
 
@@ -32,6 +44,16 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
   void initState() {
     super.initState();
     _loadMeta();
+  }
+
+  @override
+  void dispose() {
+    _inputCtrl.dispose();
+    _scrollCtrl.dispose();
+    for (final it in _items) {
+      it.cmdCtrl?.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _loadMeta() async {
@@ -50,6 +72,14 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
         }
       });
     } catch (_) {}
+  }
+
+  void _scrollBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+      }
+    });
   }
 
   Future<void> _selectConv(String id) async {
@@ -82,6 +112,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
       if (!mounted) return;
       setState(() {
         _convId = id;
+        _convTitle = (conv['title'] as String? ?? '').isNotEmpty ? conv['title'] as String : '历史会话';
         _selectedServerId = conv['server_id'] as String? ?? '';
         _safetyMode = conv['safety_mode'] as String? ?? 'smart';
         if ((conv['provider_id'] as String? ?? '').isNotEmpty) {
@@ -91,55 +122,133 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
           ..clear()
           ..addAll(mapped);
       });
+      _scrollBottom();
     } catch (_) {}
   }
 
+  void _newSession() {
+    setState(() {
+      _convId = '';
+      _convTitle = 'AI 运维助手';
+      _items.clear();
+    });
+  }
+
   void _showHistorySheet() {
+    final c = OpsColors.of(context);
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          ListTile(
-            leading: const Icon(Icons.add_comment_outlined),
-            title: const Text('新建运维对话', style: TextStyle(fontWeight: FontWeight.w600)),
-            onTap: () {
-              Navigator.pop(ctx);
-              setState(() {
-                _convId = '';
-                _items.clear();
-              });
-            },
-          ),
-          const Divider(),
-          for (final conv in _conversations)
-            ListTile(
-              selected: conv['id'] == _convId,
-              leading: const Icon(Icons.chat_bubble_outline, size: 18),
-              title: Text(conv['title'] as String? ?? 'New Session', maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () {
-                Navigator.pop(ctx);
-                _selectConv(conv['id'] as String);
-              },
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 18),
-                onPressed: () async {
-                  await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/agent/conversations/${conv['id']}');
-                  if (_convId == conv['id']) {
-                    setState(() {
-                      _convId = '';
-                      _items.clear();
-                    });
-                  }
-                  await _loadMeta();
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.72),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: Text('对话历史', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _newSession();
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('新对话'),
+                  ),
+                ],
               ),
-            ),
-        ],
+              const SizedBox(height: 8),
+              if (_conversations.isEmpty)
+                const OpsEmptyState(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: '暂无历史对话',
+                  subtitle: '发出第一条运维提问后会自动归档到此。',
+                )
+              else
+                MobileGroupedSection(
+                  children: [
+                    for (final conv in _conversations)
+                      MobileGroupedRow(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        iconColor: conv['id'] == _convId ? c.brand : c.textSecondary,
+                        title: conv['title'] as String? ?? 'New Session',
+                        subtitle: conv['id'] == _convId ? '当前会话' : null,
+                        trailing: IconButton(
+                          icon: Icon(Icons.delete_outline_rounded, size: 18, color: c.crit),
+                          onPressed: () async {
+                            await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/agent/conversations/${conv['id']}');
+                            if (_convId == conv['id']) {
+                              _newSession();
+                            }
+                            await _loadMeta();
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _selectConv(conv['id'] as String);
+                        },
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  Future<void> _pickServer() async {
+    final servers = ref.read(appProvider).servers;
+    final picked = await showMobilePickerSheet<String>(
+      context: context,
+      title: '选择目标主机范围',
+      currentValue: _selectedServerId,
+      options: [
+        const MobilePickerOption(value: '', label: '全局多机模式', subtitle: '跨所有在线节点对比与排查'),
+        for (final s in servers)
+          MobilePickerOption(
+            value: s.id,
+            label: s.name,
+            subtitle: '${s.host}:${s.port}',
+          ),
+      ],
+    );
+    if (picked != null) setState(() => _selectedServerId = picked);
+  }
+
+  Future<void> _pickSafety() async {
+    final picked = await showMobilePickerSheet<String>(
+      context: context,
+      title: '命令执行安全策略',
+      currentValue: _safetyMode,
+      options: const [
+        MobilePickerOption(value: 'smart', label: '智能分级', subtitle: '只读命令自动执行，高危操作需人工审批'),
+        MobilePickerOption(value: 'strict', label: '严格确认', subtitle: '每次执行远程命令均需确认'),
+        MobilePickerOption(value: 'auto', label: '全自动', subtitle: '自动放行所有操作命令'),
+      ],
+    );
+    if (picked != null) setState(() => _safetyMode = picked);
+  }
+
+  Future<void> _pickProvider() async {
+    if (_providers.isEmpty) return;
+    final picked = await showMobilePickerSheet<String>(
+      context: context,
+      title: '选择 AI 模型渠道',
+      currentValue: _providerId,
+      options: [
+        for (final p in _providers)
+          MobilePickerOption(
+            value: p['id'] as String,
+            label: p['name'] as String? ?? '',
+            subtitle: '${p['provider_type']} · ${p['default_model']}',
+          ),
+      ],
+    );
+    if (picked != null) setState(() => _providerId = picked);
   }
 
   Future<String> _ensureConv() async {
@@ -187,6 +296,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
         _items.add(AgentChatItem(kind: 'error', text: (data is Map ? data['message'] : '$data').toString()));
       }
     });
+    _scrollBottom();
   }
 
   Future<void> _send([String? quick]) async {
@@ -197,6 +307,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
       _items.add(AgentChatItem(kind: 'user', text: txt));
       _streaming = true;
     });
+    _scrollBottom();
     try {
       final cid = await _ensureConv();
       await for (final ev in ref.read(appProvider.notifier).api.postSSE('/api/v1/agent/conversations/$cid/chat', {
@@ -239,243 +350,342 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final servers = ref.watch(appProvider).servers;
+    final app = ref.watch(appProvider);
     final c = OpsColors.of(context);
+    final serverName = _selectedServerId.isEmpty
+        ? '全局多机'
+        : (app.servers.where((s) => s.id == _selectedServerId).firstOrNull?.name ?? '指定主机');
+    final safetyLabel = switch (_safetyMode) {
+      'strict' => '严格确认',
+      'auto' => '全自动',
+      _ => '智能分级',
+    };
+    final provName = _providers.where((p) => p['id'] == _providerId).firstOrNull?['name'] as String? ?? '默认模型';
 
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: c.bgSurface,
-            border: Border(bottom: BorderSide(color: c.borderSubtle)),
-          ),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _showHistorySheet,
-                icon: const Icon(Icons.history_rounded, size: 18),
-                label: Text('历史 (${_conversations.length})'),
-              ),
-              SizedBox(
-                width: 210,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedServerId,
-                  isDense: true,
-                  decoration: const InputDecoration(labelText: '目标主机', isDense: true),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('全局多机模式')),
-                    ...servers.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))),
-                  ],
-                  onChanged: (v) => setState(() => _selectedServerId = v ?? ''),
-                ),
-              ),
-              SizedBox(
-                width: 145,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _safetyMode,
-                  isDense: true,
-                  decoration: const InputDecoration(labelText: '安全策略', isDense: true),
-                  items: const [
-                    DropdownMenuItem(value: 'smart', child: Text('智能分级')),
-                    DropdownMenuItem(value: 'strict', child: Text('严格确认')),
-                    DropdownMenuItem(value: 'auto', child: Text('全自动')),
-                  ],
-                  onChanged: (v) => setState(() => _safetyMode = v ?? 'smart'),
-                ),
-              ),
-              if (_providers.isNotEmpty)
-                SizedBox(
-                  width: 190,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _providers.any((p) => p['id'] == _providerId) ? _providerId : null,
-                    isDense: true,
-                    decoration: const InputDecoration(labelText: '模型渠道', isDense: true),
-                    items: _providers
-                        .map((p) => DropdownMenuItem(
-                              value: p['id'] as String,
-                              child: Text(p['name'] as String? ?? '', overflow: TextOverflow.ellipsis),
-                            ))
-                        .toList(),
-                    onChanged: (v) => setState(() => _providerId = v ?? ''),
-                  ),
-                ),
-              IconButton(
-                tooltip: '新建会话',
-                onPressed: () => setState(() {
-                  _convId = '';
-                  _items.clear();
-                }),
-                icon: const Icon(Icons.add_comment_outlined),
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: '对话历史',
+          onPressed: _showHistorySheet,
+          icon: Badge(
+            isLabelVisible: _conversations.isNotEmpty,
+            label: Text('${_conversations.length}'),
+            child: const Icon(Icons.history_rounded),
           ),
         ),
-        Expanded(
-          child: _items.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+        centerTitle: true,
+        title: Text(_convTitle, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            tooltip: '新建对话',
+            onPressed: _newSession,
+            icon: const Icon(Icons.add_comment_outlined),
+          ),
+          if (widget.onOpenSettings != null) ...[
+            const SizedBox(width: 2),
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: MobileAvatarButton(
+                username: app.user?.username ?? '',
+                onTap: widget.onOpenSettings!,
+              ),
+            ),
+          ] else
+            const SizedBox(width: 6),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: _items.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+                    children: [
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(color: c.brandSoft, shape: BoxShape.circle),
+                          child: Icon(Icons.auto_awesome_rounded, size: 32, color: c.brand),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Homeport AI 运维助手',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.textPrimary),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '跨 Linux / macOS / Windows 节点查询指标、定位异常日志并安全执行运维命令',
+                        style: TextStyle(fontSize: 13.5, color: c.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 22),
+                      for (final q in _starterPrompts) ...[
+                        Material(
+                          color: c.bgSurface,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _send(q),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text(q, style: TextStyle(fontSize: 14, color: c.textPrimary))),
+                                  const SizedBox(width: 8),
+                                  Icon(Icons.north_east_rounded, size: 17, color: c.brand),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                    ],
+                  )
+                : ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    itemCount: _items.length,
+                    itemBuilder: (_, i) => _buildMessage(context, _items[i], c),
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            decoration: BoxDecoration(
+              color: c.bgSurface,
+              border: Border(top: BorderSide(color: c.borderSubtle.withValues(alpha: 0.7))),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 30,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: c.accentSoft, shape: BoxShape.circle),
-                          child: Icon(Icons.smart_toy_outlined, size: 32, color: c.accent),
-                        ),
-                        const SizedBox(height: 12),
-                        Text('Homeport AI Ops Agent', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary)),
-                        const SizedBox(height: 6),
-                        Text('支持跨 Linux / macOS / Windows 主机查询实时指标、读取日志并安全执行运维命令',
-                            style: TextStyle(fontSize: 13, color: c.textSecondary), textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: _starterPrompts
-                              .map((q) => ActionChip(label: Text(q), onPressed: () => _send(q)))
-                              .toList(),
-                        ),
+                        _ContextChip(icon: Icons.dns_outlined, label: '主机: $serverName', onTap: _pickServer),
+                        const SizedBox(width: 8),
+                        _ContextChip(icon: Icons.shield_outlined, label: '策略: $safetyLabel', onTap: _pickSafety),
+                        if (_providers.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _ContextChip(icon: Icons.memory_rounded, label: provName, onTap: _pickProvider),
+                        ],
                       ],
                     ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _items.length,
-                  itemBuilder: (_, i) {
-                    final item = _items[i];
-                    if (item.kind == 'user') {
-                      return Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 10, left: 48),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(12)),
-                          child: Text(item.text, style: TextStyle(fontSize: 14, color: c.textPrimary)),
-                        ),
-                      );
-                    }
-                    if (item.kind == 'assistant') {
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(item.text, style: TextStyle(fontSize: 14, height: 1.5, color: c.textPrimary)),
-                        ),
-                      );
-                    }
-                    if (item.kind == 'tool') {
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                          leading: Icon(Icons.build_circle_outlined, size: 18, color: c.accent),
-                          title: Text(item.toolName ?? 'tool', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.accent)),
-                          subtitle: (item.args ?? '').isNotEmpty
-                              ? Text(item.args!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.textMuted))
-                              : null,
-                          children: [
-                            if ((item.output ?? '').isNotEmpty)
-                              Container(
-                                width: double.infinity,
-                                margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(color: c.bgElevated, borderRadius: BorderRadius.circular(8)),
-                                child: SelectableText(item.output!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-                              ),
-                          ],
-                        ),
-                      );
-                    }
-                    if (item.kind == 'approval') {
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: c.warnSoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: c.warn.withValues(alpha: 0.5)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.warning_amber_rounded, size: 18, color: c.warn),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    '命令审批: ${item.approval?['risk_reason'] ?? ''}',
-                                    style: TextStyle(color: c.warn, fontWeight: FontWeight.w600, fontSize: 14),
-                                  ),
-                                ),
-                              ],
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _inputCtrl,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.send,
+                          decoration: InputDecoration(
+                            hintText: '输入全集群或单机运维指令...',
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              borderSide: BorderSide(color: c.brand, width: 1.5),
                             ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: item.cmdCtrl,
-                              enabled: !item.resolved,
-                              maxLines: 2,
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                            ),
-                            const SizedBox(height: 10),
-                            if (!item.resolved)
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton(onPressed: () => _resolve(item, 'reject'), child: const Text('拒绝')),
-                                  const SizedBox(width: 8),
-                                  FilledButton(onPressed: () => _resolve(item, 'approve'), child: const Text('批准执行')),
-                                ],
-                              )
-                            else
-                              Text('状态: ${item.resolvedStatus}', style: TextStyle(fontSize: 12, color: c.textMuted)),
-                          ],
+                          ),
+                          onSubmitted: (_) => _send(),
                         ),
-                      );
-                    }
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: c.critSoft, borderRadius: BorderRadius.circular(10)),
-                      child: Text(item.text, style: TextStyle(color: c.crit, fontSize: 13)),
-                    );
-                  },
-                ),
-        ),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: c.bgSurface,
-            border: Border(top: BorderSide(color: c.borderSubtle)),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(padding: EdgeInsets.zero, shape: const CircleBorder()),
+                          onPressed: _streaming ? null : () => _send(),
+                          child: _streaming
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.arrow_upward_rounded, size: 20),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-          child: Row(
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessage(BuildContext context, AgentChatItem item, OpsColors c) {
+    if (item.kind == 'user') {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14, left: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(18)),
+          child: Text(item.text, style: TextStyle(fontSize: 14.5, height: 1.45, color: c.textPrimary)),
+        ),
+      );
+    }
+    if (item.kind == 'assistant') {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, size: 14, color: c.brand),
+                const SizedBox(width: 6),
+                Text('Homeport AI', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textMuted)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            LightweightMarkdown(
+              data: item.text,
+              onInsertCode: (_selectedServerId.isNotEmpty && widget.onOpenTerminal != null)
+                  ? (code) {
+                      Clipboard.setData(ClipboardData(text: code));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('已复制命令并打开主机终端')),
+                      );
+                      widget.onOpenTerminal!(_selectedServerId);
+                    }
+                  : null,
+              insertLabel: '打开终端',
+            ),
+          ],
+        ),
+      );
+    }
+    if (item.kind == 'tool') {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(12)),
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+            dense: true,
+            leading: Icon(Icons.build_circle_outlined, size: 17, color: c.brand),
+            title: Text(item.toolName ?? 'tool', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textPrimary)),
+            subtitle: (item.args ?? '').isNotEmpty
+                ? Text(item.args!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: c.textMuted))
+                : null,
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _inputCtrl,
-                  decoration: const InputDecoration(hintText: '输入全集群或单机运维指令...'),
-                  onSubmitted: (_) => _send(),
+              if ((item.output ?? '').isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: c.bgElevated, borderRadius: BorderRadius.circular(8)),
+                  child: SelectableText(item.output!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
                 ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton(
-                onPressed: _streaming ? null : () => _send(),
-                child: _streaming
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('发送'),
-              ),
             ],
           ),
         ),
-      ],
+      );
+    }
+    if (item.kind == 'approval') {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.warnSoft,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: c.warn.withValues(alpha: 0.45)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 18, color: c.warn),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '命令审批: ${item.approval?['risk_reason'] ?? ''}',
+                    style: TextStyle(color: c.warn, fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: item.cmdCtrl,
+              enabled: !item.resolved,
+              maxLines: 2,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            if (!item.resolved)
+              Row(
+                children: [
+                  Expanded(child: OutlinedButton(onPressed: () => _resolve(item, 'reject'), child: const Text('拒绝'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: FilledButton(onPressed: () => _resolve(item, 'approve'), child: const Text('批准执行'))),
+                ],
+              )
+            else
+              Text('状态: ${item.resolvedStatus}', style: TextStyle(fontSize: 12, color: c.textMuted)),
+          ],
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.critSoft, borderRadius: BorderRadius.circular(12)),
+      child: Text(item.text, style: TextStyle(color: c.crit, fontSize: 13)),
+    );
+  }
+}
+
+class _ContextChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ContextChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = OpsColors.of(context);
+    return Material(
+      color: c.bgElevated,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13.5, color: c.brand),
+              const SizedBox(width: 5),
+              Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textSecondary)),
+              const SizedBox(width: 2),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: c.textMuted),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
