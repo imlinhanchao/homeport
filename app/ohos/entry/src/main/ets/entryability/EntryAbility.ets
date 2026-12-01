@@ -14,7 +14,7 @@ export default class EntryAbility extends FlutterAbility {
     GeneratedPluginRegistrant.registerWith(flutterEngine);
 
     const wakelockChannel = new MethodChannel(
-      flutterEngine.dartExecutor.binaryMessenger,
+      flutterEngine.dartExecutor.getBinaryMessenger(),
       'org.hancel.homeport/wakelock'
     );
     wakelockChannel.setMethodCallHandler({
