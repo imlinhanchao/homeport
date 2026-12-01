@@ -398,11 +398,20 @@ func (a *App) handleSFTPRename(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+func isProtectedRootPath(p string) bool {
+	norm := strings.ReplaceAll(strings.TrimSpace(p), `\`, "/")
+	if norm == "" || norm == "/" || norm == "." {
+		return true
+	}
+	trimmed := strings.TrimSuffix(strings.TrimPrefix(norm, "/"), "/")
+	return len(trimmed) == 2 && ((trimmed[0] >= 'A' && trimmed[0] <= 'Z') || (trimmed[0] >= 'a' && trimmed[0] <= 'z')) && trimmed[1] == ':'
+}
+
 func (a *App) handleSFTPRemove(w http.ResponseWriter, r *http.Request) {
 	claims := auth.ClaimsFromContext(r.Context())
 	srvID := chi.URLParam(r, "id")
 	p := r.URL.Query().Get("path")
-	if p == "" || p == "/" {
+	if isProtectedRootPath(p) {
 		writeErr(w, http.StatusBadRequest, "invalid path")
 		return
 	}
@@ -455,7 +464,16 @@ func (a *App) handleSFTPUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-	remotePath := path.Join(dir, path.Base(hdr.Filename))
+	dirNorm := strings.ReplaceAll(strings.TrimSpace(dir), `\`, "/")
+	baseName := path.Base(strings.ReplaceAll(hdr.Filename, `\`, "/"))
+	var remotePath string
+	if dirNorm == "." {
+		remotePath = baseName
+	} else if strings.HasSuffix(dirNorm, "/") || strings.HasSuffix(dirNorm, ":") {
+		remotePath = dirNorm + baseName
+	} else {
+		remotePath = dirNorm + "/" + baseName
+	}
 	written, err := a.Pool.SFTPUpload(r.Context(), srvID, remotePath, file)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())

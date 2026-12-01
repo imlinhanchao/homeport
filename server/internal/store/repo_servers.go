@@ -117,11 +117,12 @@ func (s *Store) CreateServer(srv Server) error {
 	if len(srv.Tags) == 0 {
 		tagsBytes = []byte("[]")
 	}
+	osType := NormalizeOSType(srv.OSType)
 	_, err := s.DB.Exec(
-		`INSERT INTO servers(id, name, group_id, host, port, credential_id, jump_server_id, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at)
-		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO servers(id, name, group_id, host, port, credential_id, jump_server_id, os_type, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		srv.ID, srv.Name, nullableString(srv.GroupID), srv.Host, srv.Port, srv.CredentialID, nullableString(srv.JumpServerID),
-		string(tagsBytes), srv.PollIntervalSec, srv.Status, srv.LastSeenAt, srv.OSInfo, srv.KernelInfo, srv.CPUModel, srv.CPUCores,
+		osType, string(tagsBytes), srv.PollIntervalSec, srv.Status, srv.LastSeenAt, srv.OSInfo, srv.KernelInfo, srv.CPUModel, srv.CPUCores,
 		srv.ProbeTokenHash, srv.Notes, srv.CreatedAt, srv.UpdatedAt,
 	)
 	return err
@@ -133,7 +134,7 @@ func scanServer(scanner interface{ Scan(...any) error }) (*Server, error) {
 	var tagsJSON string
 	err := scanner.Scan(
 		&srv.ID, &srv.Name, &groupID, &srv.Host, &srv.Port, &srv.CredentialID, &jumpID,
-		&tagsJSON, &srv.PollIntervalSec, &srv.Status, &srv.LastSeenAt, &srv.OSInfo, &srv.KernelInfo,
+		&srv.OSType, &tagsJSON, &srv.PollIntervalSec, &srv.Status, &srv.LastSeenAt, &srv.OSInfo, &srv.KernelInfo,
 		&srv.CPUModel, &srv.CPUCores, &srv.ProbeTokenHash, &srv.Notes, &srv.CreatedAt, &srv.UpdatedAt,
 	)
 	if err != nil {
@@ -141,6 +142,7 @@ func scanServer(scanner interface{ Scan(...any) error }) (*Server, error) {
 	}
 	srv.GroupID = groupID.String
 	srv.JumpServerID = jumpID.String
+	srv.OSType = NormalizeOSType(srv.OSType)
 	_ = json.Unmarshal([]byte(tagsJSON), &srv.Tags)
 	if srv.Tags == nil {
 		srv.Tags = []string{}
@@ -151,7 +153,7 @@ func scanServer(scanner interface{ Scan(...any) error }) (*Server, error) {
 // GetServer fetches a server by ID.
 func (s *Store) GetServer(id string) (*Server, error) {
 	row := s.DB.QueryRow(
-		`SELECT id, name, group_id, host, port, credential_id, jump_server_id, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at
+		`SELECT id, name, group_id, host, port, credential_id, jump_server_id, os_type, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at
 		 FROM servers WHERE id=?`, id,
 	)
 	srv, err := scanServer(row)
@@ -167,7 +169,7 @@ func (s *Store) GetServerByProbeTokenHash(hash string) (*Server, error) {
 		return nil, nil
 	}
 	row := s.DB.QueryRow(
-		`SELECT id, name, group_id, host, port, credential_id, jump_server_id, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at
+		`SELECT id, name, group_id, host, port, credential_id, jump_server_id, os_type, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at
 		 FROM servers WHERE probe_token_hash=?`, hash,
 	)
 	srv, err := scanServer(row)
@@ -180,7 +182,7 @@ func (s *Store) GetServerByProbeTokenHash(hash string) (*Server, error) {
 // ListServers returns all managed servers.
 func (s *Store) ListServers() ([]Server, error) {
 	rows, err := s.DB.Query(
-		`SELECT id, name, group_id, host, port, credential_id, jump_server_id, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at
+		`SELECT id, name, group_id, host, port, credential_id, jump_server_id, os_type, tags_json, poll_interval_sec, status, last_seen_at, os_info, kernel_info, cpu_model, cpu_cores, probe_token_hash, notes, created_at, updated_at
 		 FROM servers ORDER BY created_at ASC`,
 	)
 	if err != nil {
@@ -204,10 +206,11 @@ func (s *Store) UpdateServer(srv Server) error {
 	if len(srv.Tags) == 0 {
 		tagsBytes = []byte("[]")
 	}
+	osType := NormalizeOSType(srv.OSType)
 	_, err := s.DB.Exec(
-		`UPDATE servers SET name=?, group_id=?, host=?, port=?, credential_id=?, jump_server_id=?, tags_json=?, poll_interval_sec=?, notes=?, probe_token_hash=?, updated_at=? WHERE id=?`,
+		`UPDATE servers SET name=?, group_id=?, host=?, port=?, credential_id=?, jump_server_id=?, os_type=?, tags_json=?, poll_interval_sec=?, notes=?, probe_token_hash=?, updated_at=? WHERE id=?`,
 		srv.Name, nullableString(srv.GroupID), srv.Host, srv.Port, srv.CredentialID, nullableString(srv.JumpServerID),
-		string(tagsBytes), srv.PollIntervalSec, srv.Notes, srv.ProbeTokenHash, srv.UpdatedAt, srv.ID,
+		osType, string(tagsBytes), srv.PollIntervalSec, srv.Notes, srv.ProbeTokenHash, srv.UpdatedAt, srv.ID,
 	)
 	return err
 }

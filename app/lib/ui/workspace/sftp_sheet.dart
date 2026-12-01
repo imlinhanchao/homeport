@@ -39,8 +39,17 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
   }
 
   void _goUp() {
-    final cur = _pathCtrl.text;
-    if (cur == '/' || cur == '.') return;
+    final cur = _pathCtrl.text.replaceAll(r'\', '/').trim();
+    if (cur == '/' || cur == '.' || cur.isEmpty) return;
+    final winMatch = RegExp(r'^/?([A-Za-z]:)/?(.*)$').firstMatch(cur);
+    if (winMatch != null) {
+      final drive = winMatch.group(1)!;
+      final parts = (winMatch.group(2) ?? '').split('/').where((e) => e.isNotEmpty).toList();
+      if (parts.isEmpty) return;
+      parts.removeLast();
+      _loadDir(parts.isEmpty ? '$drive/' : '$drive/${parts.join('/')}');
+      return;
+    }
     final parts = cur.split('/').where((e) => e.isNotEmpty).toList();
     if (parts.isNotEmpty) parts.removeLast();
     _loadDir('/${parts.join('/')}');
@@ -155,7 +164,25 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
   @override
   Widget build(BuildContext context) {
     final c = OpsColors.of(context);
-    final segments = _pathCtrl.text.split('/').where((e) => e.isNotEmpty && e != '.').toList();
+    final srv = ref.watch(appProvider).servers.where((s) => s.id == widget.serverId).firstOrNull;
+    final isWinServer = detectServerOS(srv) == 'windows';
+    final normPath = _pathCtrl.text.replaceAll(r'\', '/').trim();
+    final winMatch = RegExp(r'^/?([A-Za-z]:)/?(.*)$').firstMatch(normPath);
+    final List<({String label, String path})> crumbs;
+    if (winMatch != null) {
+      final drive = winMatch.group(1)!;
+      final rest = (winMatch.group(2) ?? '').split('/').where((e) => e.isNotEmpty).toList();
+      crumbs = [
+        (label: '$drive/', path: '$drive/'),
+        for (var i = 0; i < rest.length; i++) (label: rest[i], path: '$drive/${rest.sublist(0, i + 1).join('/')}'),
+      ];
+    } else {
+      final segments = normPath.split('/').where((e) => e.isNotEmpty && e != '.').toList();
+      crumbs = [
+        (label: '/', path: '/'),
+        for (var i = 0; i < segments.length; i++) (label: segments[i], path: '/${segments.sublist(0, i + 1).join('/')}'),
+      ];
+    }
 
     return Column(
       children: [
@@ -182,12 +209,11 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             children: [
-              ActionChip(label: const Text('/'), onPressed: () => _loadDir('/')),
-              for (var i = 0; i < segments.length; i++) ...[
-                const SizedBox(width: 4),
+              for (var i = 0; i < crumbs.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
                 ActionChip(
-                  label: Text(segments[i]),
-                  onPressed: () => _loadDir('/${segments.sublist(0, i + 1).join('/')}'),
+                  label: Text(crumbs[i].label),
+                  onPressed: () => _loadDir(crumbs[i].path),
                 ),
               ],
             ],
@@ -229,7 +255,7 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
                         },
                         itemBuilder: (_) => [
                           const PopupMenuItem(value: 'rename', child: Text('重命名')),
-                          const PopupMenuItem(value: 'chmod', child: Text('修改权限')),
+                          if (!isWinServer) const PopupMenuItem(value: 'chmod', child: Text('修改权限')),
                           PopupMenuItem(value: 'delete', child: Text('删除', style: TextStyle(color: c.crit))),
                         ],
                       ),

@@ -26,6 +26,25 @@ func TestClassifyCommand(t *testing.T) {
 		{"dd if=/dev/zero of=/dev/sda bs=1M", RiskBlocked},
 		{":(){ :|:& };:", RiskBlocked},
 		{"reboot", RiskBlocked},
+
+		// macOS commands
+		{"sw_vers && vm_stat", RiskReadOnly},
+		{"top -l 1 -n 0", RiskReadOnly},
+		{"diskutil apfs list", RiskReadOnly},
+		{"launchctl list | head -n 20", RiskReadOnly},
+		{"diskutil eraseDisk APFS Untitled disk2", RiskBlocked},
+
+		// Windows OpenSSH / PowerShell commands
+		{`powershell -NoProfile -Command "Get-Process | Sort-Object WS -Descending | Select-Object -First 15"`, RiskReadOnly},
+		{`powershell -NoProfile -Command "Get-NetTCPConnection -State Listen | Format-Table -AutoSize"`, RiskReadOnly},
+		{"sc query wuauserv", RiskReadOnly},
+		{`cmd /c "tasklist && ipconfig /all"`, RiskReadOnly},
+		{`powershell -Command "Restart-Service Spooler"`, RiskWrite},
+		{`powershell -EncodedCommand SQBuAHYAbwBrAGUA`, RiskWrite},
+		{`Get-Content C:\Windows\System32\config\SAM`, RiskWrite},
+		{"Format-Volume -DriveLetter D -FileSystem NTFS", RiskBlocked},
+		{"Restart-Computer -Force", RiskBlocked},
+		{`Remove-Item -Recurse -Force C:\`, RiskBlocked},
 	}
 
 	for _, tc := range tests {

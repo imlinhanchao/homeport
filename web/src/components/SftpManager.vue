@@ -88,7 +88,7 @@
             <td class="p-2.5 text-right space-x-2 whitespace-nowrap">
               <n-button v-if="!item.is_dir" size="tiny" secondary type="primary" @click="editFile(item.path)">编辑</n-button>
               <n-button v-if="!item.is_dir" size="tiny" secondary @click="downloadFile(item.path)">下载</n-button>
-              <n-button size="tiny" quaternary @click="openChmod(item)">权限</n-button>
+              <n-button v-if="!isWindowsServer" size="tiny" quaternary @click="openChmod(item)">权限</n-button>
               <n-button size="tiny" quaternary @click="openRename(item)">重命名</n-button>
               <n-popconfirm @positive-click="removeItem(item.path)">
                 <template #trigger>
@@ -131,9 +131,12 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { NButton, NInput, NModal, NPopconfirm, useMessage } from 'naive-ui'
 import { ArrowUp, FileText, Folder, FolderPlus, RefreshCw, Upload } from 'lucide-vue-next'
 import { apiFetch, formatBytes, getAccessToken } from '@/api/client'
+import { detectServerOS, useAppStore } from '@/stores/app'
 
 const props = defineProps<{ serverId: string }>()
+const store = useAppStore()
 const message = useMessage()
+const isWindowsServer = computed(() => detectServerOS(store.servers.find((s) => s.id === props.serverId)) === 'windows')
 
 interface Entry {
   name: string
@@ -160,8 +163,19 @@ const promptState = reactive({
 })
 
 const pathSegments = computed(() => {
-  if (!currentPath.value || currentPath.value === '.' || currentPath.value === '/') return []
-  const parts = currentPath.value.split('/').filter(Boolean)
+  const norm = (currentPath.value || '').replace(/\\/g, '/').trim()
+  if (!norm || norm === '.' || norm === '/') return []
+  const winDrive = norm.match(/^\/?([A-Za-z]:)(?:\/(.*))?$/)
+  if (winDrive) {
+    const drive = winDrive[1]
+    const rest = (winDrive[2] || '').split('/').filter(Boolean)
+    const segs = [{ name: `${drive}/`, fullPath: `${drive}/` }]
+    rest.forEach((name, i) => {
+      segs.push({ name, fullPath: `${drive}/${rest.slice(0, i + 1).join('/')}` })
+    })
+    return segs
+  }
+  const parts = norm.split('/').filter(Boolean)
   return parts.map((name, i) => ({
     name,
     fullPath: '/' + parts.slice(0, i + 1).join('/')
@@ -182,8 +196,18 @@ async function loadDir(p = currentPath.value) {
 }
 
 function goUp() {
-  if (currentPath.value === '/' || currentPath.value === '.') return
-  const parts = currentPath.value.split('/').filter(Boolean)
+  const norm = (currentPath.value || '').replace(/\\/g, '/').trim()
+  if (!norm || norm === '/' || norm === '.') return
+  const winDrive = norm.match(/^\/?([A-Za-z]:)\/?(.*)$/)
+  if (winDrive) {
+    const drive = winDrive[1]
+    const parts = (winDrive[2] || '').split('/').filter(Boolean)
+    if (parts.length === 0) return
+    parts.pop()
+    loadDir(parts.length ? `${drive}/${parts.join('/')}` : `${drive}/`)
+    return
+  }
+  const parts = norm.split('/').filter(Boolean)
   parts.pop()
   loadDir('/' + parts.join('/'))
 }

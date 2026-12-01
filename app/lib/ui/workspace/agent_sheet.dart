@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -82,8 +83,28 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
     } catch (_) {}
   }
 
+  List<String> _starterPromptsForServer() {
+    final srv = ref.read(appProvider).servers.where((s) => s.id == widget.serverId).firstOrNull;
+    final os = detectServerOS(srv);
+    if (os == 'windows') {
+      return const [
+        '查看占用内存/CPU 最高的 Top 15 进程',
+        '检查磁盘驱动器空间与已停止的自启动服务',
+        '排查当前 TCP 监听端口',
+      ];
+    }
+    if (os == 'darwin') {
+      return const [
+        '检查 macOS 内存压力 (vm_stat) 与高占用进程',
+        '检查 APFS 磁盘空间与 TCP 监听端口',
+        '查看 launchctl 运行中的服务状态',
+      ];
+    }
+    return _starterPrompts;
+  }
+
   List<String> _extractCodeBlocks(String txt) {
-    final reg = RegExp(r'```(?:bash|sh|shell)?\n([\s\S]*?)```');
+    final reg = RegExp(r'```(?:bash|sh|shell|zsh|powershell|pwsh|ps1|cmd|bat)?\r?\n([\s\S]*?)```', caseSensitive: false);
     return reg.allMatches(txt).map((m) => (m.group(1) ?? '').trim()).where((e) => e.isNotEmpty).toList();
   }
 
@@ -208,7 +229,7 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
                 children: [
                   Icon(Icons.smart_toy_outlined, size: 19, color: c.accent),
                   const SizedBox(width: 8),
-                  Text('Linux AI 助手', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: c.textPrimary)),
+                  Text('AI 运维助手', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: c.textPrimary)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.add_comment_outlined, size: 19),
@@ -275,7 +296,7 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
                           spacing: 6,
                           runSpacing: 6,
                           alignment: WrapAlignment.center,
-                          children: _starterPrompts
+                          children: _starterPromptsForServer()
                               .map((q) => ActionChip(label: Text(q, style: const TextStyle(fontSize: 12)), onPressed: () => _send(q)))
                               .toList(),
                         ),

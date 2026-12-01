@@ -80,7 +80,7 @@ func (d *ToolDispatcher) ListTools(tok *store.MCPToken) []ToolDef {
 		}},
 		{2, ToolDef{
 			Name:        "execute_shell_command",
-			Description: "Execute a Linux shell command on an allowed server. diag_readonly tokens are restricted to vetted read-only commands.",
+			Description: "Execute a shell or PowerShell command (Linux / macOS / Windows) on an allowed server. diag_readonly tokens are restricted to vetted read-only commands.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -112,7 +112,7 @@ func (d *ToolDispatcher) ListTools(tok *store.MCPToken) []ToolDef {
 		}},
 		{3, ToolDef{
 			Name:        "manage_server",
-			Description: "Create or update a managed server referencing an existing credential_id.",
+			Description: "Create or update a managed server (Linux, macOS, or Windows OpenSSH) referencing an existing credential_id.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -121,6 +121,7 @@ func (d *ToolDispatcher) ListTools(tok *store.MCPToken) []ToolDef {
 					"name":           map[string]any{"type": "string"},
 					"host":           map[string]any{"type": "string"},
 					"port":           map[string]any{"type": "integer"},
+					"os_type":        map[string]any{"type": "string", "enum": []string{"auto", "linux", "darwin", "windows"}},
 					"credential_id":  map[string]any{"type": "string"},
 					"group_id":       map[string]any{"type": "string"},
 					"jump_server_id": map[string]any{"type": "string"},
@@ -350,8 +351,9 @@ func (d *ToolDispatcher) CallTool(ctx context.Context, tok *store.MCPToken, name
 			return errText, true
 		}
 		p := str("path")
-		if strings.Contains(p, "/etc/shadow") || strings.Contains(p, ".ssh/id_") {
-			return errJSON("forbidden: cannot read sensitive key/shadow file"), true
+		lowerP := strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
+		if strings.Contains(lowerP, "/etc/shadow") || strings.Contains(lowerP, ".ssh/id_") || strings.Contains(lowerP, "/config/sam") || strings.Contains(lowerP, "ntds.dit") {
+			return errJSON("forbidden: cannot read sensitive key/shadow/SAM file"), true
 		}
 		content, sz, err := d.pool.SFTPReadText(ctx, srv.ID, p)
 		if err != nil {
@@ -419,6 +421,7 @@ func (d *ToolDispatcher) CallTool(ctx context.Context, tok *store.MCPToken, name
 				Port:            port,
 				CredentialID:    credID,
 				JumpServerID:    str("jump_server_id"),
+				OSType:          store.NormalizeOSType(str("os_type")),
 				Tags:            []string{},
 				PollIntervalSec: 15,
 				Status:          "unknown",
@@ -441,6 +444,9 @@ func (d *ToolDispatcher) CallTool(ctx context.Context, tok *store.MCPToken, name
 		srv.CredentialID = credID
 		srv.GroupID = str("group_id")
 		srv.JumpServerID = str("jump_server_id")
+		if str("os_type") != "" {
+			srv.OSType = store.NormalizeOSType(str("os_type"))
+		}
 		srv.UpdatedAt = now
 		if err := d.st.UpdateServer(*srv); err != nil {
 			return errJSON(err.Error()), true

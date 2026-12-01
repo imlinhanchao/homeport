@@ -103,7 +103,7 @@
       </div>
       <div class="text-base font-semibold">暂无匹配的服务器</div>
       <div class="text-sm max-w-md mx-auto" style="color: var(--text-secondary)">
-        前往「SSH 凭证库」添加私钥/密码凭证，并在「主机与分组」中纳管你的 Linux 服务器。
+        前往「SSH 凭证库」添加私钥/密码凭证，并在「主机与分组」中纳管你的 Linux / macOS / Windows 服务器。
       </div>
       <div v-if="store.isAdmin" class="pt-1 flex justify-center gap-2">
         <n-button size="small" secondary @click="router.push('/credentials')">配置凭证</n-button>
@@ -133,6 +133,7 @@
                   <span class="w-1.5 h-1.5 rounded-full" :style="{ background: statusColor(s.status) }" />
                   {{ statusLabel(s.status) }}
                 </span>
+                <span class="ops-badge ops-badge-neutral mono">{{ serverOSLabel(s) }}</span>
               </div>
               <div class="text-xs mono mt-1 truncate" style="color: var(--text-muted)">
                 {{ s.host }}:{{ s.port }} <span v-if="s.os_info">· {{ s.os_info }}</span>
@@ -224,7 +225,7 @@ import { NButton, NButtonGroup, NDataTable, NInput } from 'naive-ui'
 import {
   Bot, Cpu, FolderOpen, HardDrive, LayoutGrid, LineChart, List, Plus, RefreshCw, Search, Server, ShieldAlert, Terminal
 } from 'lucide-vue-next'
-import { useAppStore, type ServerItem } from '@/stores/app'
+import { serverOSLabel, useAppStore, type ServerItem } from '@/stores/app'
 import { formatBytes, formatRate, formatUptime } from '@/api/client'
 
 const store = useAppStore()

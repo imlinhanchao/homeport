@@ -5,7 +5,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 text-sm font-semibold">
           <Bot class="w-4 h-4" style="color: var(--accent)" />
-          <span>Linux AI 助手</span>
+          <span>AI 运维助手</span>
         </div>
         <n-button size="tiny" secondary @click="newConversation">
           <template #icon><Plus class="w-3.5 h-3.5" /></template>
@@ -130,10 +130,11 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { NButton, NInput, NSelect } from 'naive-ui'
 import { Bot, Plus, Send, Sparkles, TriangleAlert, Wrench } from 'lucide-vue-next'
 import { apiFetch, postSSE } from '@/api/client'
+import { detectServerOS, useAppStore } from '@/stores/app'
 
 const props = defineProps<{
   serverId: string
@@ -144,11 +145,29 @@ const emit = defineEmits<{
   (e: 'insert-command', cmd: string): void
 }>()
 
-const starterPrompts = [
-  '查看占用 CPU / 内存最高的 Top 10 进程',
-  '检查系统磁盘与 inode 空间使用情况',
-  '排查最近失败的 systemd 服务和系统日志'
-]
+const store = useAppStore()
+const starterPrompts = computed(() => {
+  const os = detectServerOS(store.servers.find((s) => s.id === props.serverId))
+  if (os === 'windows') {
+    return [
+      '查看占用内存与 CPU 最高的 Top 15 进程',
+      '检查磁盘驱动器空间与已停止的自启动服务',
+      '排查当前 TCP 监听端口和最近系统事件日志'
+    ]
+  }
+  if (os === 'darwin') {
+    return [
+      '检查 macOS 内存压力 (vm_stat) 与高占用进程',
+      '检查 APFS 磁盘空间与 TCP 监听端口',
+      '查看 launchctl 运行中的服务状态'
+    ]
+  }
+  return [
+    '查看占用 CPU / 内存最高的 Top 10 进程',
+    '检查系统磁盘与 inode 空间使用情况',
+    '排查最近失败的 systemd 服务和系统日志'
+  ]
+})
 
 const msgBox = ref<HTMLElement>()
 const providers = ref<any[]>([])
@@ -166,7 +185,7 @@ function scrollToBottom() {
 }
 
 function extractBashBlocks(text: string): string[] {
-  const regex = /```(?:bash|sh|shell)?\n([\s\S]*?)```/g
+  const regex = /```(?:bash|sh|shell|zsh|powershell|pwsh|ps1|cmd|bat)?\r?\n([\s\S]*?)```/gi
   const out: string[] = []
   let m: RegExpExecArray | null
   while ((m = regex.exec(text)) !== null) {

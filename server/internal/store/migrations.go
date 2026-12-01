@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS servers (
 	port INTEGER NOT NULL DEFAULT 22,
 	credential_id TEXT NOT NULL REFERENCES credentials(id) ON DELETE RESTRICT,
 	jump_server_id TEXT REFERENCES servers(id) ON DELETE SET NULL,
+	os_type TEXT NOT NULL DEFAULT 'auto',
 	tags_json TEXT NOT NULL DEFAULT '[]',
 	poll_interval_sec INTEGER NOT NULL DEFAULT 15,
 	status TEXT NOT NULL DEFAULT 'unknown',
@@ -288,10 +289,26 @@ func (s *Store) Migrate() error {
 	if _, err := s.DB.Exec(schemaSQL); err != nil {
 		return err
 	}
+	if err := s.migrateServersOSType(); err != nil {
+		return err
+	}
 	if err := s.migrateLLMProvidersConstraint(); err != nil {
 		return err
 	}
 	return s.seedDefaultSnippets()
+}
+
+func (s *Store) migrateServersOSType() error {
+	var ddl string
+	err := s.DB.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='servers'`).Scan(&ddl)
+	if err != nil {
+		return nil
+	}
+	if containsSubstring(ddl, "os_type") {
+		return nil
+	}
+	_, err = s.DB.Exec(`ALTER TABLE servers ADD COLUMN os_type TEXT NOT NULL DEFAULT 'auto'`)
+	return err
 }
 
 func (s *Store) migrateLLMProvidersConstraint() error {
@@ -346,13 +363,6 @@ func containsSubstring(s, sub string) bool {
 }
 
 func (s *Store) seedDefaultSnippets() error {
-	var cnt int
-	if err := s.DB.QueryRow(`SELECT COUNT(1) FROM snippets`).Scan(&cnt); err != nil {
-		return err
-	}
-	if cnt > 0 {
-		return nil
-	}
 	now := time.Now().Unix()
 	defaults := []Snippet{
 		{
@@ -400,9 +410,66 @@ func (s *Store) seedDefaultSnippets() error {
 			CreatedAt:   now,
 			UpdatedAt:   now,
 		},
+		{
+			ID:          "snip-mac-top",
+			Name:        "[macOS] Top Memory Processes",
+			Category:    "macos",
+			Content:     "ps aux -m | head -n 15",
+			Description: "List top processes by memory usage on macOS",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "snip-mac-ports",
+			Name:        "[macOS] Listening TCP Ports",
+			Category:    "macos",
+			Content:     "lsof -iTCP -sTCP:LISTEN -n -P",
+			Description: "Show listening TCP sockets on macOS",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "snip-mac-disk",
+			Name:        "[macOS] Disk & APFS Usage",
+			Category:    "macos",
+			Content:     "df -h && diskutil apfs list",
+			Description: "Inspect mounted volumes and APFS containers on macOS",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "snip-win-top",
+			Name:        "[Windows] Top Memory Processes",
+			Category:    "windows",
+			Content:     `powershell -NoProfile -Command "Get-Process | Sort-Object WS -Descending | Select-Object -First 15 Name,Id,CPU,@{N='MemMB';E={[math]::Round($_.WS/1MB,1)}} | Format-Table -AutoSize"`,
+			Description: "List top 15 processes by WorkingSet memory on Windows",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "snip-win-ports",
+			Name:        "[Windows] Listening TCP Ports",
+			Category:    "windows",
+			Content:     `powershell -NoProfile -Command "Get-NetTCPConnection -State Listen | Select-Object LocalAddress,LocalPort,OwningProcess | Sort-Object LocalPort | Format-Table -AutoSize"`,
+			Description: "Show listening TCP sockets on Windows",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "snip-win-services",
+			Name:        "[Windows] Stopped Auto Services",
+			Category:    "windows",
+			Content:     `powershell -NoProfile -Command "Get-CimInstance Win32_Service -Filter \"StartMode='Auto' AND State!='Running'\" | Select-Object Name,DisplayName,State | Format-Table -AutoSize"`,
+			Description: "Inspect automatic Windows services that are not running",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
 	}
 	for _, sn := range defaults {
-		if err := s.CreateSnippet(sn); err != nil {
+		if _, err := s.DB.Exec(
+			`INSERT OR IGNORE INTO snippets(id, name, category, content, description, created_at, updated_at) VALUES(?,?,?,?,?,?,?)`,
+			sn.ID, sn.Name, sn.Category, sn.Content, sn.Description, sn.CreatedAt, sn.UpdatedAt,
+		); err != nil {
 			return err
 		}
 	}

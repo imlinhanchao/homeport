@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -199,13 +200,30 @@ func (p *Pool) TestDraftConnection(ctx context.Context, host string, port int, c
 
 func measureClientUname(client *ssh.Client, start time.Time) (int64, string, error) {
 	latencyMs := time.Since(start).Milliseconds()
-	sess, err := client.NewSession()
-	if err != nil {
-		return latencyMs, "", err
+
+	runQuick := func(cmd string) string {
+		sess, err := client.NewSession()
+		if err != nil {
+			return ""
+		}
+		defer sess.Close()
+		out, runErr := sess.CombinedOutput(cmd)
+		if runErr != nil && len(strings.TrimSpace(string(out))) == 0 {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
 	}
-	defer sess.Close()
-	out, _ := sess.CombinedOutput(`uname -srm`)
-	return latencyMs, string(out), nil
+
+	if out := runQuick(`uname -srm`); out != "" && !strings.Contains(strings.ToLower(out), "not recognized") {
+		return latencyMs, out, nil
+	}
+	if out := runQuick(`powershell -NoProfile -NonInteractive -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; [System.Environment]::OSVersion.VersionString + ' (' + $env:PROCESSOR_ARCHITECTURE + ')'"`); out != "" {
+		return latencyMs, out, nil
+	}
+	if out := runQuick(`cmd /c ver`); out != "" {
+		return latencyMs, out, nil
+	}
+	return latencyMs, "SSH Connected", nil
 }
 
 // GetCredentialSecret decrypts the credential associated with a server.

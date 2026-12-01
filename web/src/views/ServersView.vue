@@ -85,13 +85,30 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <n-form-item label="系统类型 (SSH 目标平台)">
+            <n-select
+              v-model:value="form.os_type"
+              :options="[
+                { label: '自动识别 (推荐: Linux / macOS / Windows)', value: 'auto' },
+                { label: 'Linux (Ubuntu / Debian / CentOS / Alpine)', value: 'linux' },
+                { label: 'macOS (Apple Silicon / Intel 远程登录 SSH)', value: 'darwin' },
+                { label: 'Windows (OpenSSH Server + PowerShell)', value: 'windows' }
+              ]"
+            />
+          </n-form-item>
           <n-form-item label="监控采样间隔 (秒)">
             <n-input-number v-model:value="form.poll_interval_sec" :min="5" :max="3600" class="w-full" />
           </n-form-item>
-          <n-form-item label="备注">
-            <n-input v-model:value="form.notes" placeholder="用途/区域" />
-          </n-form-item>
         </div>
+        <div v-if="form.os_type === 'darwin'" class="p-2.5 rounded-lg text-xs border" style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)">
+          macOS 需开启「系统设置 → 通用 → 共享 → 远程登录 (SSH)」，凭证用户名填当前 macOS 账户名即可。
+        </div>
+        <div v-else-if="form.os_type === 'windows'" class="p-2.5 rounded-lg text-xs border" style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)">
+          Windows 需启用系统内置「OpenSSH Server」服务（端口 22），凭证支持本地/域管理员账号（如 Administrator）或公钥（administrators_authorized_keys）。
+        </div>
+        <n-form-item label="备注">
+          <n-input v-model:value="form.notes" placeholder="用途/区域" />
+        </n-form-item>
 
         <div
           v-if="draftTestResult"
@@ -126,7 +143,7 @@ import {
 } from 'naive-ui'
 import { Plus } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
-import { useAppStore, type ServerItem } from '@/stores/app'
+import { serverOSLabel, useAppStore, type ServerItem } from '@/stores/app'
 
 const store = useAppStore()
 const router = useRouter()
@@ -148,6 +165,7 @@ const form = reactive({
   port: 22,
   credential_id: '',
   jump_server_id: '' as string | null,
+  os_type: 'auto',
   poll_interval_sec: 15,
   notes: ''
 })
@@ -189,6 +207,7 @@ function openModal(s?: ServerItem) {
   form.port = s?.port || 22
   form.credential_id = s?.credential_id || (credentials.value[0]?.id || '')
   form.jump_server_id = s?.jump_server_id || null
+  form.os_type = s?.os_type || 'auto'
   form.poll_interval_sec = s?.poll_interval_sec || 15
   form.notes = s?.notes || ''
   draftTestResult.value = null
@@ -289,7 +308,10 @@ const columns = [
         r.status === 'online' ? '在线' : r.status === 'offline' ? '离线' : r.status || '未知'
       )
   },
-  { title: '系统', key: 'os_info', render: (r: ServerItem) => r.os_info || '-' },
+  { title: '系统', key: 'os_info', render: (r: ServerItem) => h('div', { class: 'flex items-center gap-1.5 flex-wrap' }, [
+    h('span', { class: 'ops-badge ops-badge-info mono' }, serverOSLabel(r)),
+    r.os_info ? h('span', { class: 'text-xs' }, r.os_info) : null
+  ]) },
   {
     title: '操作',
     key: 'actions',

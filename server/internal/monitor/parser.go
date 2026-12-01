@@ -1,38 +1,130 @@
 package monitor
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"server-master/internal/store"
 )
 
-// CompositeProbeCommand runs a single read-only SSH command to snapshot Linux load, CPU, memory, disks, IO, net, and OS metadata.
+// CompositeProbeCommand runs a single read-only SSH command supporting both Linux (/proc) and macOS (Darwin).
 const CompositeProbeCommand = `LC_ALL=C sh -c '
-echo "===LOAD==="; cat /proc/loadavg 2>/dev/null
-echo "===UPTIME==="; cat /proc/uptime 2>/dev/null
-echo "===STAT==="; head -n 1 /proc/stat 2>/dev/null
-echo "===MEM==="; grep -E "^(MemTotal|MemAvailable|MemFree|Buffers|Cached|SwapTotal|SwapFree):" /proc/meminfo 2>/dev/null
-echo "===DISK==="; df -B1 -P -x tmpfs -x devtmpfs -x squashfs -x overlay 2>/dev/null | tail -n +2
-echo "===DISKIO==="; cat /proc/diskstats 2>/dev/null
-echo "===NET==="; tail -n +3 /proc/net/dev 2>/dev/null
-echo "===INFO==="
-uname -r 2>/dev/null
-nproc 2>/dev/null || grep -c ^processor /proc/cpuinfo 2>/dev/null
-grep -m1 "model name" /proc/cpuinfo 2>/dev/null | cut -d: -f2-
-if [ -f /etc/os-release ]; then . /etc/os-release 2>/dev/null; echo "$PRETTY_NAME"; else uname -s; fi
+OS=$(uname -s 2>/dev/null)
+echo "===OSTYPE==="
+echo "$OS"
+if [ "$OS" = "Darwin" ]; then
+  echo "===LOAD==="; sysctl -n vm.loadavg 2>/dev/null | tr -d "{}"
+  echo "===UPTIME_DARWIN==="; sysctl -n kern.boottime 2>/dev/null; date +%s
+  echo "===CPU_DARWIN==="; top -l 1 -n 0 2>/dev/null | grep "CPU usage:" | head -n 1
+  echo "===MEM_DARWIN==="; sysctl -n hw.memsize 2>/dev/null; vm_stat 2>/dev/null; sysctl -n vm.swapusage 2>/dev/null
+  echo "===DISK_DARWIN==="; df -k -P 2>/dev/null | tail -n +2
+  echo "===DISKIO_DARWIN==="; ioreg -c IOBlockStorageDriver -r -w 0 2>/dev/null | grep "\"Statistics\""
+  echo "===NET_DARWIN==="; netstat -ibn 2>/dev/null
+  echo "===INFO==="
+  uname -r 2>/dev/null
+  sysctl -n hw.logicalcpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null
+  sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m 2>/dev/null
+  printf "macOS %s (%s)\n" "$(sw_vers -productVersion 2>/dev/null)" "$(uname -m 2>/dev/null)"
+else
+  echo "===LOAD==="; cat /proc/loadavg 2>/dev/null
+  echo "===UPTIME==="; cat /proc/uptime 2>/dev/null
+  echo "===STAT==="; head -n 1 /proc/stat 2>/dev/null
+  echo "===MEM==="; grep -E "^(MemTotal|MemAvailable|MemFree|Buffers|Cached|SwapTotal|SwapFree):" /proc/meminfo 2>/dev/null
+  echo "===DISK==="; df -B1 -P -x tmpfs -x devtmpfs -x squashfs -x overlay 2>/dev/null | tail -n +2
+  echo "===DISKIO==="; cat /proc/diskstats 2>/dev/null
+  echo "===NET==="; tail -n +3 /proc/net/dev 2>/dev/null
+  echo "===INFO==="
+  uname -r 2>/dev/null
+  nproc 2>/dev/null || grep -c ^processor /proc/cpuinfo 2>/dev/null
+  grep -m1 "model name" /proc/cpuinfo 2>/dev/null | cut -d: -f2-
+  if [ -f /etc/os-release ]; then . /etc/os-release 2>/dev/null; echo "$PRETTY_NAME"; else uname -s; fi
+fi
 '`
+
+const windowsProbeScript = `$ProgressPreference='SilentlyContinue'
+[Console]::OutputEncoding=[System.Text.Encoding]::UTF8
+Write-Output '===OSTYPE==='
+Write-Output 'Windows'
+$os = Get-CimInstance Win32_OperatingSystem
+$cpu = @(Get-CimInstance Win32_Processor)
+$cores = ($cpu | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+$load = ($cpu | Measure-Object -Property LoadPercentage -Average).Average
+if ($null -eq $load) { $load = 0 }
+$perfSys = Get-CimInstance Win32_PerfRawData_PerfOS_System -ErrorAction SilentlyContinue
+$qlen = if ($perfSys) { [double]$perfSys.ProcessorQueueLength } else { 0 }
+$uptime = [uint64]((Get-Date) - $os.LastBootUpTime).TotalSeconds
+$memTotal = [uint64]$os.TotalVisibleMemorySize * 1024
+$memFree = [uint64]$os.FreePhysicalMemory * 1024
+$pf = @(Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue)
+$swapTotal = 0; $swapUsed = 0
+foreach ($p in $pf) {
+  $swapTotal += [uint64]$p.AllocatedBaseSize * 1048576
+  $swapUsed += [uint64]$p.CurrentUsage * 1048576
+}
+$swapFree = if ($swapTotal -gt $swapUsed) { $swapTotal - $swapUsed } else { 0 }
+Write-Output '===WIN_SYS==='
+Write-Output ("{0}|{1}|{2}|{3}|{4}|{5}|{6}" -f $load, $qlen, $uptime, $memTotal, $memFree, $swapTotal, $swapFree)
+Write-Output '===WIN_DISK==='
+Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Object {
+  if ($_.Size -gt 0) {
+    Write-Output ("{0}|{1}|{2}|{3}" -f $_.DeviceID, $_.FileSystem, [uint64]$_.Size, [uint64]$_.FreeSpace)
+  }
+}
+Write-Output '===WIN_NET==='
+$rx = 0; $tx = 0
+Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface -ErrorAction SilentlyContinue | ForEach-Object {
+  if ($_.Name -notmatch 'Loopback|isatap|Teredo') {
+    $rx += [uint64]$_.BytesReceivedPersec
+    $tx += [uint64]$_.BytesSentPersec
+  }
+}
+Write-Output ("{0}|{1}" -f $rx, $tx)
+Write-Output '===WIN_DISKIO==='
+$dr = 0; $dw = 0
+Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -ErrorAction SilentlyContinue | ForEach-Object {
+  $dr += [uint64]$_.DiskReadBytesPersec
+  $dw += [uint64]$_.DiskWriteBytesPersec
+}
+Write-Output ("{0}|{1}" -f $dr, $dw)
+Write-Output '===INFO==='
+Write-Output $os.Version
+Write-Output ([int]$cores)
+Write-Output ($cpu | Select-Object -First 1 -ExpandProperty Name)
+Write-Output ("{0} ({1})" -f $os.Caption.Trim(), $os.OSArchitecture)
+`
+
+var encodedWindowsProbeCmd = buildWindowsProbeCmd()
+
+func buildWindowsProbeCmd() string {
+	u16 := utf16.Encode([]rune(windowsProbeScript))
+	buf := make([]byte, len(u16)*2)
+	for i, v := range u16 {
+		binary.LittleEndian.PutUint16(buf[i*2:], v)
+	}
+	return "powershell -NoProfile -NonInteractive -EncodedCommand " + base64.StdEncoding.EncodeToString(buf)
+}
+
+// WindowsProbeCommand returns the PowerShell -EncodedCommand probe for Windows OpenSSH hosts.
+func WindowsProbeCommand() string {
+	return encodedWindowsProbeCmd
+}
 
 // RawCounters holds cumulative monotonic kernel counters used to compute delta rates between two samples.
 type RawCounters struct {
-	TS            int64
-	CPUTotal      uint64
-	CPUIdle       uint64
-	DiskReadSects uint64
+	TS             int64
+	CPUTotal       uint64
+	CPUIdle        uint64
+	DiskReadSects  uint64
 	DiskWriteSects uint64
-	NetRxBytes    uint64
-	NetTxBytes    uint64
+	DiskReadBytes  uint64
+	DiskWriteBytes uint64
+	NetRxBytes     uint64
+	NetTxBytes     uint64
 }
 
 // ParsedProbe holds parsed metrics, raw delta counters, and host metadata.
@@ -45,7 +137,7 @@ type ParsedProbe struct {
 	CPUCores   int
 }
 
-// ParseCompositeOutput parses the output of CompositeProbeCommand into a MetricsSample and RawCounters.
+// ParseCompositeOutput parses Linux, macOS (Darwin), or Windows probe output into a MetricsSample and RawCounters.
 func ParseCompositeOutput(serverID string, ts int64, raw string, prev *RawCounters) *ParsedProbe {
 	sections := splitSections(raw)
 	out := &ParsedProbe{
@@ -57,6 +149,19 @@ func ParseCompositeOutput(serverID string, ts int64, raw string, prev *RawCounte
 		Counters: RawCounters{TS: ts},
 	}
 
+	osType := strings.ToLower(strings.TrimSpace(sections["OSTYPE"]))
+	switch {
+	case osType == "darwin":
+		parseDarwinProbe(sections, ts, prev, out)
+	case osType == "windows" || sections["WIN_SYS"] != "":
+		parseWindowsProbe(sections, ts, prev, out)
+	default:
+		parseLinuxProbe(sections, ts, prev, out)
+	}
+	return out
+}
+
+func parseLinuxProbe(sections map[string]string, ts int64, prev *RawCounters, out *ParsedProbe) {
 	// 1. Loadavg
 	if line := firstNonEmptyLine(sections["LOAD"]); line != "" {
 		fields := strings.Fields(line)
@@ -179,7 +284,7 @@ func ParseCompositeOutput(serverID string, ts int64, raw string, prev *RawCounte
 		out.Sample.DiskPct = round2(float64(diskUsedSum) / float64(diskTotalSum) * 100.0)
 	}
 
-	// 6. Disk IO (/proc/diskstats) - aggregate whole disks (sdX, vdX, nvmeXnY, xvdX) avoiding double counting partitions
+	// 6. Disk IO (/proc/diskstats)
 	var readSects, writeSects uint64
 	for _, line := range strings.Split(sections["DISKIO"], "\n") {
 		fields := strings.Fields(line)
@@ -239,8 +344,307 @@ func ParseCompositeOutput(serverID string, ts int64, raw string, prev *RawCounte
 		}
 	}
 
-	// 8. OS / Kernel / CPU Info
-	infoLines := splitNonEmptyLines(sections["INFO"])
+	parseCommonInfo(sections["INFO"], out)
+}
+
+var (
+	reDarwinBootTime  = regexp.MustCompile(`sec\s*=\s*(\d+)`)
+	reDarwinCPUIdle   = regexp.MustCompile(`([\d.]+)%\s*idle`)
+	reDarwinPageSize  = regexp.MustCompile(`page size of (\d+) bytes`)
+	reDarwinSwapTotal = regexp.MustCompile(`total\s*=\s*([\d.]+)([KMGTP])?`)
+	reDarwinSwapUsed  = regexp.MustCompile(`used\s*=\s*([\d.]+)([KMGTP])?`)
+	reIORegRead       = regexp.MustCompile(`"Bytes \(Read\)"=(\d+)`)
+	reIORegWrite      = regexp.MustCompile(`"Bytes \(Write\)"=(\d+)`)
+)
+
+func parseDarwinProbe(sections map[string]string, ts int64, prev *RawCounters, out *ParsedProbe) {
+	// 1. Loadavg (sysctl -n vm.loadavg)
+	if line := firstNonEmptyLine(sections["LOAD"]); line != "" {
+		fields := strings.Fields(line)
+		if len(fields) >= 3 {
+			out.Sample.Load1, _ = strconv.ParseFloat(fields[0], 64)
+			out.Sample.Load5, _ = strconv.ParseFloat(fields[1], 64)
+			out.Sample.Load15, _ = strconv.ParseFloat(fields[2], 64)
+		}
+	}
+
+	// 2. Uptime (kern.boottime + date +%s)
+	upLines := splitNonEmptyLines(sections["UPTIME_DARWIN"])
+	if len(upLines) >= 2 {
+		if m := reDarwinBootTime.FindStringSubmatch(upLines[0]); len(m) == 2 {
+			bootSec, err1 := strconv.ParseInt(m[1], 10, 64)
+			nowSec, err2 := strconv.ParseInt(upLines[1], 10, 64)
+			if err1 == nil && err2 == nil && nowSec >= bootSec {
+				out.Sample.UptimeSec = uint64(nowSec - bootSec)
+			}
+		}
+	}
+
+	// 3. CPU (top -l 1 -n 0)
+	if line := firstNonEmptyLine(sections["CPU_DARWIN"]); line != "" {
+		if m := reDarwinCPUIdle.FindStringSubmatch(line); len(m) == 2 {
+			idle, err := strconv.ParseFloat(m[1], 64)
+			if err == nil {
+				out.Sample.CPUPct = round2(clamp(100.0-idle, 0, 100))
+			}
+		}
+	}
+
+	// 4. Memory (hw.memsize + vm_stat + vm.swapusage)
+	var memTotal, pageSize uint64 = 0, 4096
+	vmStats := map[string]uint64{}
+	for i, line := range splitNonEmptyLines(sections["MEM_DARWIN"]) {
+		if i == 0 {
+			if v, err := strconv.ParseUint(line, 10, 64); err == nil {
+				memTotal = v
+				continue
+			}
+		}
+		if m := reDarwinPageSize.FindStringSubmatch(line); len(m) == 2 {
+			if ps, err := strconv.ParseUint(m[1], 10, 64); err == nil && ps > 0 {
+				pageSize = ps
+			}
+			continue
+		}
+		if strings.Contains(line, "vm.swapusage") || strings.Contains(line, "total =") {
+			if m := reDarwinSwapTotal.FindStringSubmatch(line); len(m) >= 2 {
+				out.Sample.SwapTotal = parseSizeUnit(m[1], m[2])
+			}
+			if m := reDarwinSwapUsed.FindStringSubmatch(line); len(m) >= 2 {
+				out.Sample.SwapUsed = parseSizeUnit(m[1], m[2])
+			}
+			continue
+		}
+		if colon := strings.IndexByte(line, ':'); colon > 0 {
+			k := strings.TrimSpace(line[:colon])
+			vStr := strings.TrimSuffix(strings.TrimSpace(line[colon+1:]), ".")
+			if v, err := strconv.ParseUint(vStr, 10, 64); err == nil {
+				vmStats[k] = v
+			}
+		}
+	}
+	memUsed := (vmStats["Pages active"] + vmStats["Pages wired down"] + vmStats["Pages occupied by compressor"]) * pageSize
+	if memTotal > 0 && memUsed > memTotal {
+		memUsed = memTotal
+	}
+	out.Sample.MemTotal = memTotal
+	out.Sample.MemUsed = memUsed
+	if memTotal > 0 {
+		out.Sample.MemPct = round2(float64(memUsed) / float64(memTotal) * 100.0)
+	}
+
+	// 5. Disks (df -k -P, skip APFS internal firmlink volumes & virtual fs)
+	seenMount := map[string]bool{}
+	var diskTotalSum, diskUsedSum uint64
+	for _, line := range strings.Split(sections["DISK_DARWIN"], "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 {
+			continue
+		}
+		fs := fields[0]
+		if !strings.HasPrefix(fs, "/dev/") {
+			continue
+		}
+		totalKB, err1 := strconv.ParseUint(fields[1], 10, 64)
+		usedKB, err2 := strconv.ParseUint(fields[2], 10, 64)
+		availKB, err3 := strconv.ParseUint(fields[3], 10, 64)
+		if err1 != nil || err2 != nil || err3 != nil || totalKB == 0 {
+			continue
+		}
+		mount := strings.Join(fields[5:], " ")
+		if strings.HasPrefix(mount, "/System/Volumes/") {
+			continue
+		}
+		totalB := totalKB * 1024
+		usedB := usedKB * 1024
+		availB := availKB * 1024
+		if mount == "/" && availB <= totalB && totalB-availB > usedB {
+			// On APFS root snapshot, '/' df used only shows snapshot bytes; include container space used.
+			usedB = totalB - availB
+		}
+		usedPct := round2(float64(usedB) / float64(totalB) * 100.0)
+		out.Sample.Disks = append(out.Sample.Disks, store.DiskMount{
+			Mount:      mount,
+			Filesystem: fs,
+			TotalBytes: totalB,
+			UsedBytes:  usedB,
+			UsedPct:    usedPct,
+		})
+		if !seenMount[mount] {
+			seenMount[mount] = true
+			diskTotalSum += totalB
+			diskUsedSum += usedB
+		}
+	}
+	out.Sample.DiskTotal = diskTotalSum
+	out.Sample.DiskUsed = diskUsedSum
+	if diskTotalSum > 0 {
+		out.Sample.DiskPct = round2(float64(diskUsedSum) / float64(diskTotalSum) * 100.0)
+	}
+
+	// 6. Disk IO (ioreg IOBlockStorageDriver)
+	var readBytes, writeBytes uint64
+	for _, line := range strings.Split(sections["DISKIO_DARWIN"], "\n") {
+		if m := reIORegRead.FindStringSubmatch(line); len(m) == 2 {
+			v, _ := strconv.ParseUint(m[1], 10, 64)
+			readBytes += v
+		}
+		if m := reIORegWrite.FindStringSubmatch(line); len(m) == 2 {
+			v, _ := strconv.ParseUint(m[1], 10, 64)
+			writeBytes += v
+		}
+	}
+	out.Counters.DiskReadBytes = readBytes
+	out.Counters.DiskWriteBytes = writeBytes
+
+	// 7. Network (netstat -ibn) - use <Link#> rows, index Ibytes (len-5) and Obytes (len-2)
+	var rxBytes, txBytes uint64
+	seenIface := map[string]bool{}
+	for _, line := range strings.Split(sections["NET_DARWIN"], "\n") {
+		if !strings.Contains(line, "<Link#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 10 {
+			continue
+		}
+		iface := fields[0]
+		if strings.HasPrefix(iface, "lo") || seenIface[iface] {
+			continue
+		}
+		rx, err1 := strconv.ParseUint(fields[len(fields)-5], 10, 64)
+		tx, err2 := strconv.ParseUint(fields[len(fields)-2], 10, 64)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		seenIface[iface] = true
+		rxBytes += rx
+		txBytes += tx
+	}
+	out.Counters.NetRxBytes = rxBytes
+	out.Counters.NetTxBytes = txBytes
+	out.Sample.NetRxTotal = rxBytes
+	out.Sample.NetTxTotal = txBytes
+
+	computeByteRates(ts, prev, out)
+	parseCommonInfo(sections["INFO"], out)
+}
+
+func parseWindowsProbe(sections map[string]string, ts int64, prev *RawCounters, out *ParsedProbe) {
+	// 1. WIN_SYS: cpuLoad|procQueueLen|uptimeSec|memTotalBytes|memFreeBytes|swapTotalBytes|swapFreeBytes
+	if line := firstNonEmptyLine(sections["WIN_SYS"]); line != "" {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 7 {
+			cpuPct, _ := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+			qLen, _ := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+			upSec, _ := strconv.ParseUint(strings.TrimSpace(parts[2]), 10, 64)
+			memTotal, _ := strconv.ParseUint(strings.TrimSpace(parts[3]), 10, 64)
+			memFree, _ := strconv.ParseUint(strings.TrimSpace(parts[4]), 10, 64)
+			swapTotal, _ := strconv.ParseUint(strings.TrimSpace(parts[5]), 10, 64)
+			swapFree, _ := strconv.ParseUint(strings.TrimSpace(parts[6]), 10, 64)
+
+			out.Sample.CPUPct = round2(clamp(cpuPct, 0, 100))
+			out.Sample.Load1 = round2(qLen)
+			out.Sample.Load5 = round2(qLen)
+			out.Sample.Load15 = round2(qLen)
+			out.Sample.UptimeSec = upSec
+			out.Sample.MemTotal = memTotal
+			if memTotal > memFree {
+				out.Sample.MemUsed = memTotal - memFree
+			}
+			if memTotal > 0 {
+				out.Sample.MemPct = round2(float64(out.Sample.MemUsed) / float64(memTotal) * 100.0)
+			}
+			out.Sample.SwapTotal = swapTotal
+			if swapTotal > swapFree {
+				out.Sample.SwapUsed = swapTotal - swapFree
+			}
+		}
+	}
+
+	// 2. WIN_DISK: DeviceID|FileSystem|Size|FreeSpace
+	var diskTotalSum, diskUsedSum uint64
+	for _, line := range splitNonEmptyLines(sections["WIN_DISK"]) {
+		parts := strings.Split(line, "|")
+		if len(parts) < 4 {
+			continue
+		}
+		drive := strings.TrimSpace(parts[0])
+		fs := strings.TrimSpace(parts[1])
+		totalB, err1 := strconv.ParseUint(strings.TrimSpace(parts[2]), 10, 64)
+		freeB, err2 := strconv.ParseUint(strings.TrimSpace(parts[3]), 10, 64)
+		if err1 != nil || err2 != nil || totalB == 0 {
+			continue
+		}
+		var usedB uint64
+		if totalB > freeB {
+			usedB = totalB - freeB
+		}
+		out.Sample.Disks = append(out.Sample.Disks, store.DiskMount{
+			Mount:      drive,
+			Filesystem: fs,
+			TotalBytes: totalB,
+			UsedBytes:  usedB,
+			UsedPct:    round2(float64(usedB) / float64(totalB) * 100.0),
+		})
+		diskTotalSum += totalB
+		diskUsedSum += usedB
+	}
+	out.Sample.DiskTotal = diskTotalSum
+	out.Sample.DiskUsed = diskUsedSum
+	if diskTotalSum > 0 {
+		out.Sample.DiskPct = round2(float64(diskUsedSum) / float64(diskTotalSum) * 100.0)
+	}
+
+	// 3. WIN_NET: rxBytes|txBytes
+	if line := firstNonEmptyLine(sections["WIN_NET"]); line != "" {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 2 {
+			rx, _ := strconv.ParseUint(strings.TrimSpace(parts[0]), 10, 64)
+			tx, _ := strconv.ParseUint(strings.TrimSpace(parts[1]), 10, 64)
+			out.Counters.NetRxBytes = rx
+			out.Counters.NetTxBytes = tx
+			out.Sample.NetRxTotal = rx
+			out.Sample.NetTxTotal = tx
+		}
+	}
+
+	// 4. WIN_DISKIO: readBytes|writeBytes
+	if line := firstNonEmptyLine(sections["WIN_DISKIO"]); line != "" {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 2 {
+			dr, _ := strconv.ParseUint(strings.TrimSpace(parts[0]), 10, 64)
+			dw, _ := strconv.ParseUint(strings.TrimSpace(parts[1]), 10, 64)
+			out.Counters.DiskReadBytes = dr
+			out.Counters.DiskWriteBytes = dw
+		}
+	}
+
+	computeByteRates(ts, prev, out)
+	parseCommonInfo(sections["INFO"], out)
+}
+
+func computeByteRates(ts int64, prev *RawCounters, out *ParsedProbe) {
+	if prev == nil || ts <= prev.TS {
+		return
+	}
+	dt := float64(ts - prev.TS)
+	if out.Counters.DiskReadBytes >= prev.DiskReadBytes {
+		out.Sample.DiskReadBPS = round2(float64(out.Counters.DiskReadBytes-prev.DiskReadBytes) / dt)
+	}
+	if out.Counters.DiskWriteBytes >= prev.DiskWriteBytes {
+		out.Sample.DiskWriteBPS = round2(float64(out.Counters.DiskWriteBytes-prev.DiskWriteBytes) / dt)
+	}
+	if out.Counters.NetRxBytes >= prev.NetRxBytes {
+		out.Sample.NetRxBPS = round2(float64(out.Counters.NetRxBytes-prev.NetRxBytes) / dt)
+	}
+	if out.Counters.NetTxBytes >= prev.NetTxBytes {
+		out.Sample.NetTxBPS = round2(float64(out.Counters.NetTxBytes-prev.NetTxBytes) / dt)
+	}
+}
+
+func parseCommonInfo(infoRaw string, out *ParsedProbe) {
+	infoLines := splitNonEmptyLines(infoRaw)
 	if len(infoLines) >= 1 {
 		out.KernelInfo = infoLines[0]
 	}
@@ -253,8 +657,27 @@ func ParseCompositeOutput(serverID string, ts int64, raw string, prev *RawCounte
 	if len(infoLines) >= 4 {
 		out.OSInfo = strings.TrimSpace(infoLines[3])
 	}
+}
 
-	return out
+func parseSizeUnit(numStr, unit string) uint64 {
+	val, err := strconv.ParseFloat(numStr, 64)
+	if err != nil || val <= 0 {
+		return 0
+	}
+	mult := 1.0
+	switch strings.ToUpper(unit) {
+	case "K":
+		mult = 1024
+	case "M":
+		mult = 1024 * 1024
+	case "G":
+		mult = 1024 * 1024 * 1024
+	case "T":
+		mult = 1024 * 1024 * 1024 * 1024
+	case "P":
+		mult = 1024 * 1024 * 1024 * 1024 * 1024
+	}
+	return uint64(val * mult)
 }
 
 func splitSections(raw string) map[string]string {
@@ -308,10 +731,8 @@ func isWholeBlockDevice(dev string) bool {
 		return false
 	}
 	if strings.HasPrefix(dev, "nvme") {
-		// nvme0n1 is whole disk; nvme0n1p1 is partition
 		return !strings.Contains(dev, "p") || strings.IndexByte(dev, 'p') < strings.IndexByte(dev, 'n')
 	}
-	// sdX, vdX, xvdX, hdX without trailing digits
 	last := dev[len(dev)-1]
 	return last < '0' || last > '9'
 }

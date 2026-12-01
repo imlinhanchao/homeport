@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 // SampleHandler is invoked whenever a metrics sample is collected or a server status changes.
 type SampleHandler func(srv store.Server, sample *store.MetricsSample, online bool)
 
-// Collector periodically polls managed Linux servers over SSH without requiring any remote agent install.
+// Collector periodically polls managed servers (Linux, macOS, Windows) over SSH without requiring any remote agent install.
 type Collector struct {
 	st        *store.Store
 	pool      *sshpool.Pool
@@ -86,7 +87,21 @@ func (c *Collector) tick(ctx context.Context) {
 
 // CollectOnce executes one SSH probe against a server, persists the sample, and triggers alert/WS callbacks.
 func (c *Collector) CollectOnce(ctx context.Context, srv store.Server) (*store.MetricsSample, error) {
-	res, err := c.pool.RunCommand(ctx, srv.ID, CompositeProbeCommand, 12*time.Second, false)
+	osKind := store.EffectiveOSType(srv)
+	var res *sshpool.ExecResult
+	var err error
+	if osKind == "windows" {
+		res, err = c.pool.RunCommand(ctx, srv.ID, WindowsProbeCommand(), 15*time.Second, false)
+	} else {
+		res, err = c.pool.RunCommand(ctx, srv.ID, CompositeProbeCommand, 12*time.Second, false)
+		if osKind == "auto" && (err != nil || res == nil || res.ExitCode != 0 || !strings.Contains(res.Output, "===OSTYPE===")) {
+			// Fallback to Windows PowerShell probe when POSIX sh is unavailable (e.g. Windows OpenSSH).
+			if winRes, winErr := c.pool.RunCommand(ctx, srv.ID, WindowsProbeCommand(), 15*time.Second, false); winErr == nil && winRes != nil && winRes.ExitCode == 0 {
+				res = winRes
+				err = nil
+			}
+		}
+	}
 	now := time.Now().Unix()
 	if err != nil || res == nil || res.ExitCode != 0 {
 		_ = c.st.UpdateServerStatus(srv.ID, "offline", srv.LastSeenAt, "", "", "", 0)

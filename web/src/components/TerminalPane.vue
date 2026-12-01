@@ -14,7 +14,7 @@
         <div class="h-3.5 w-px" style="background: var(--border-subtle)"></div>
         <span style="color: var(--text-muted)" class="shrink-0">快捷命令:</span>
         <n-button
-          v-for="sn in snippets"
+          v-for="sn in filteredSnippets"
           :key="sn.id"
           size="tiny"
           secondary
@@ -38,12 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NButton } from 'naive-ui'
 import { RefreshCw } from 'lucide-vue-next'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { apiFetch, getAccessToken } from '@/api/client'
+import { detectServerOS, useAppStore } from '@/stores/app'
 
 const props = defineProps<{
   serverId: string
@@ -54,10 +55,25 @@ const emit = defineEmits<{
   (e: 'session-ready', sessionId: string): void
 }>()
 
+const store = useAppStore()
 const termContainer = ref<HTMLElement>()
 const connected = ref(false)
 const sessionId = ref(props.initialSessionId || '')
-const snippets = ref<Array<{ id: string; name: string; content: string }>>([])
+const snippets = ref<Array<{ id: string; name: string; category: string; content: string }>>([])
+
+const filteredSnippets = computed(() => {
+  const srv = store.servers.find((s) => s.id === props.serverId)
+  const os = detectServerOS(srv)
+  if (os === 'windows') {
+    const win = snippets.value.filter((sn) => sn.category === 'windows')
+    return win.length ? win : snippets.value
+  }
+  if (os === 'darwin') {
+    const mac = snippets.value.filter((sn) => sn.category === 'macos')
+    return mac.length ? mac : snippets.value.filter((sn) => sn.category !== 'windows')
+  }
+  return snippets.value.filter((sn) => sn.category !== 'windows' && sn.category !== 'macos')
+})
 
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null

@@ -31,7 +31,7 @@
             />
           </n-form-item>
           <n-form-item label="SSH 登录用户名">
-            <n-input v-model:value="form.username" placeholder="root / ubuntu" class="mono" />
+            <n-input v-model:value="form.username" placeholder="root / ubuntu / admin / Administrator" class="mono" />
           </n-form-item>
         </div>
         <n-form-item v-if="form.auth_type === 'password'" :label="editingId ? 'SSH 密码 (留空保持不变)' : 'SSH 密码'">

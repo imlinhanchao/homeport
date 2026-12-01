@@ -1,5 +1,7 @@
 package store
 
+import "strings"
+
 // User represents an account in Server Master.
 type User struct {
 	ID            string `json:"id"`
@@ -57,7 +59,7 @@ type ServerGroup struct {
 	CreatedAt   int64  `json:"created_at"`
 }
 
-// Server represents a managed Linux host.
+// Server represents a managed host (Linux, macOS, or Windows OpenSSH).
 type Server struct {
 	ID              string   `json:"id"`
 	Name            string   `json:"name"`
@@ -66,6 +68,7 @@ type Server struct {
 	Port            int      `json:"port"`
 	CredentialID    string   `json:"credential_id"`
 	JumpServerID    string   `json:"jump_server_id"`
+	OSType          string   `json:"os_type"`
 	Tags            []string `json:"tags"`
 	PollIntervalSec int      `json:"poll_interval_sec"`
 	Status          string   `json:"status"`
@@ -78,6 +81,39 @@ type Server struct {
 	Notes           string   `json:"notes"`
 	CreatedAt       int64    `json:"created_at"`
 	UpdatedAt       int64    `json:"updated_at"`
+}
+
+// NormalizeOSType normalizes a configured os_type to auto, linux, darwin, or windows.
+func NormalizeOSType(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "linux":
+		return "linux"
+	case "darwin", "macos", "mac", "osx":
+		return "darwin"
+	case "windows", "win", "win32":
+		return "windows"
+	default:
+		return "auto"
+	}
+}
+
+// EffectiveOSType resolves the runtime OS family from explicit os_type or sampled os_info.
+func EffectiveOSType(srv Server) string {
+	explicit := NormalizeOSType(srv.OSType)
+	if explicit != "auto" {
+		return explicit
+	}
+	info := strings.ToLower(srv.OSInfo)
+	if strings.Contains(info, "windows") || strings.Contains(info, "microsoft") {
+		return "windows"
+	}
+	if strings.Contains(info, "macos") || strings.Contains(info, "darwin") {
+		return "darwin"
+	}
+	if strings.TrimSpace(info) != "" {
+		return "linux"
+	}
+	return "auto"
 }
 
 // DiskMount represents one mounted filesystem usage snapshot.

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"sort"
 	"strings"
 
@@ -14,6 +13,26 @@ import (
 )
 
 const maxEditableFileSize = 2 * 1024 * 1024 // 2MB
+
+func normalizeRemotePath(p string) string {
+	p = strings.ReplaceAll(strings.TrimSpace(p), `\`, "/")
+	if p == "" {
+		return "."
+	}
+	return p
+}
+
+func joinRemotePath(dir, name string) string {
+	dir = normalizeRemotePath(dir)
+	name = strings.TrimLeft(normalizeRemotePath(name), "/")
+	if dir == "." {
+		return name
+	}
+	if strings.HasSuffix(dir, "/") || strings.HasSuffix(dir, ":") {
+		return dir + name
+	}
+	return dir + "/" + name
+}
 
 // FileEntry describes a remote file or directory over SFTP.
 type FileEntry struct {
@@ -49,9 +68,7 @@ func (p *Pool) withSFTP(ctx context.Context, serverID string, fn func(*sftp.Clie
 
 // SFTPList lists a remote directory (defaulting to "." home directory).
 func (p *Pool) SFTPList(ctx context.Context, serverID, dirPath string) (string, []FileEntry, error) {
-	if strings.TrimSpace(dirPath) == "" {
-		dirPath = "."
-	}
+	dirPath = normalizeRemotePath(dirPath)
 	var resolved string
 	var entries []FileEntry
 	err := p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
@@ -59,7 +76,7 @@ func (p *Pool) SFTPList(ctx context.Context, serverID, dirPath string) (string, 
 		if err != nil {
 			resolved = dirPath
 		} else {
-			resolved = wd
+			resolved = normalizeRemotePath(wd)
 		}
 		infos, err := sc.ReadDir(resolved)
 		if err != nil {
@@ -69,14 +86,15 @@ func (p *Pool) SFTPList(ctx context.Context, serverID, dirPath string) (string, 
 		for _, fi := range infos {
 			perm := fi.Mode().Perm()
 			isDir := fi.IsDir()
+			childPath := joinRemotePath(resolved, fi.Name())
 			if fi.Mode()&os.ModeSymlink != 0 {
-				if targetStat, err := sc.Stat(path.Join(resolved, fi.Name())); err == nil {
+				if targetStat, err := sc.Stat(childPath); err == nil {
 					isDir = targetStat.IsDir()
 				}
 			}
 			entries = append(entries, FileEntry{
 				Name:    fi.Name(),
-				Path:    path.Join(resolved, fi.Name()),
+				Path:    childPath,
 				Size:    fi.Size(),
 				Mode:    fi.Mode().String(),
 				ModeOct: fmt.Sprintf("%04o", perm),
@@ -97,6 +115,7 @@ func (p *Pool) SFTPList(ctx context.Context, serverID, dirPath string) (string, 
 
 // SFTPReadText reads a text file up to 2MB.
 func (p *Pool) SFTPReadText(ctx context.Context, serverID, filePath string) (string, int64, error) {
+	filePath = normalizeRemotePath(filePath)
 	var content string
 	var size int64
 	err := p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
@@ -128,6 +147,7 @@ func (p *Pool) SFTPReadText(ctx context.Context, serverID, filePath string) (str
 
 // SFTPWriteText writes text content to a remote file.
 func (p *Pool) SFTPWriteText(ctx context.Context, serverID, filePath, content string) error {
+	filePath = normalizeRemotePath(filePath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		f, err := sc.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
 		if err != nil {
@@ -141,6 +161,7 @@ func (p *Pool) SFTPWriteText(ctx context.Context, serverID, filePath, content st
 
 // SFTPMkdir creates a directory (recursively).
 func (p *Pool) SFTPMkdir(ctx context.Context, serverID, dirPath string) error {
+	dirPath = normalizeRemotePath(dirPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		return sc.MkdirAll(dirPath)
 	})
@@ -148,6 +169,8 @@ func (p *Pool) SFTPMkdir(ctx context.Context, serverID, dirPath string) error {
 
 // SFTPRename renames or moves a remote file or directory.
 func (p *Pool) SFTPRename(ctx context.Context, serverID, oldPath, newPath string) error {
+	oldPath = normalizeRemotePath(oldPath)
+	newPath = normalizeRemotePath(newPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		return sc.Rename(oldPath, newPath)
 	})
@@ -155,6 +178,7 @@ func (p *Pool) SFTPRename(ctx context.Context, serverID, oldPath, newPath string
 
 // SFTPRemove removes a remote file or empty/recursive directory.
 func (p *Pool) SFTPRemove(ctx context.Context, serverID, targetPath string) error {
+	targetPath = normalizeRemotePath(targetPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		fi, err := sc.Stat(targetPath)
 		if err != nil {
@@ -169,13 +193,22 @@ func (p *Pool) SFTPRemove(ctx context.Context, serverID, targetPath string) erro
 
 // SFTPChmod changes octal permissions (e.g., 0755) of a remote file/dir.
 func (p *Pool) SFTPChmod(ctx context.Context, serverID, targetPath string, mode os.FileMode) error {
+	targetPath = normalizeRemotePath(targetPath)
 	return p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
-		return sc.Chmod(targetPath, mode)
+		if err := sc.Chmod(targetPath, mode); err != nil {
+			lower := strings.ToLower(err.Error())
+			if strings.Contains(lower, "unsupported") || strings.Contains(lower, "not supported") {
+				return errors.New("target SFTP server (e.g. Windows OpenSSH) does not support POSIX octal chmod")
+			}
+			return err
+		}
+		return nil
 	})
 }
 
 // SFTPUpload streams an uploaded file into a remote path.
 func (p *Pool) SFTPUpload(ctx context.Context, serverID, remotePath string, src io.Reader) (int64, error) {
+	remotePath = normalizeRemotePath(remotePath)
 	var written int64
 	err := p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		f, err := sc.OpenFile(remotePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
@@ -192,6 +225,7 @@ func (p *Pool) SFTPUpload(ctx context.Context, serverID, remotePath string, src 
 
 // SFTPDownload streams a remote file to dst.
 func (p *Pool) SFTPDownload(ctx context.Context, serverID, remotePath string, dst io.Writer) (int64, error) {
+	remotePath = normalizeRemotePath(remotePath)
 	var copied int64
 	err := p.withSFTP(ctx, serverID, func(sc *sftp.Client) error {
 		f, err := sc.Open(remotePath)

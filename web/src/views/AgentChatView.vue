@@ -118,9 +118,9 @@
             <Bot class="w-6 h-6" />
           </div>
           <div>
-            <div class="text-base font-semibold">Server Master Linux Ops Agent</div>
+            <div class="text-base font-semibold">Server Master AI Ops Agent</div>
             <div class="text-sm mt-1" style="color: var(--text-secondary)">
-              支持跨多台服务器查询实时指标、读取日志、生成并安全执行运维命令。
+              支持跨 Linux / macOS / Windows 主机查询实时指标、读取日志、生成并安全执行运维命令。
             </div>
           </div>
           <div class="flex flex-wrap gap-2 justify-center pt-1">

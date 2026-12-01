@@ -16,6 +16,7 @@ export interface ServerItem {
   port: number
   credential_id: string
   jump_server_id: string
+  os_type?: string
   tags: string[]
   poll_interval_sec: number
   status: string
@@ -26,6 +27,22 @@ export interface ServerItem {
   cpu_cores: number
   notes: string
   latest_metrics?: MetricsSample | null
+}
+
+export function detectServerOS(s?: Partial<ServerItem> | null): 'linux' | 'darwin' | 'windows' {
+  const raw = (s?.os_type || '').toLowerCase()
+  if (raw === 'windows' || raw === 'darwin' || raw === 'linux') return raw
+  const info = (s?.os_info || '').toLowerCase()
+  if (info.includes('windows') || info.includes('microsoft')) return 'windows'
+  if (info.includes('macos') || info.includes('darwin')) return 'darwin'
+  return 'linux'
+}
+
+export function serverOSLabel(s?: Partial<ServerItem> | null): string {
+  const os = detectServerOS(s)
+  if (os === 'windows') return 'Windows'
+  if (os === 'darwin') return 'macOS'
+  return 'Linux'
 }
 
 export interface MetricsSample {

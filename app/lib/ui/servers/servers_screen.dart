@@ -80,6 +80,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
     final portCtrl = TextEditingController(text: '${existing?.port ?? 22}');
     final intervalCtrl = TextEditingController(text: '${existing?.pollIntervalSec ?? 15}');
     var groupId = existing?.groupId ?? '';
+    var osType = (existing?.osType.isNotEmpty ?? false) ? existing!.osType : 'auto';
     var credId = (existing != null && _credentials.any((c) => c['id'] == existing.credentialId))
         ? existing.credentialId
         : (_credentials.first['id'] as String);
@@ -136,6 +137,25 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                         .toList(),
                     onChanged: (v) => setS(() => credId = v ?? credId),
                   ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: osType,
+                    decoration: const InputDecoration(labelText: '系统类型 (SSH 目标平台)'),
+                    items: const [
+                      DropdownMenuItem(value: 'auto', child: Text('自动识别 (Linux / macOS / Windows)')),
+                      DropdownMenuItem(value: 'linux', child: Text('Linux')),
+                      DropdownMenuItem(value: 'darwin', child: Text('macOS (远程登录 SSH)')),
+                      DropdownMenuItem(value: 'windows', child: Text('Windows (OpenSSH Server)')),
+                    ],
+                    onChanged: (v) => setS(() => osType = v ?? 'auto'),
+                  ),
+                  if (osType == 'darwin') ...[
+                    const SizedBox(height: 6),
+                    Text('macOS 需在系统设置 → 共享中开启「远程登录 (SSH)」。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                  ] else if (osType == 'windows') ...[
+                    const SizedBox(height: 6),
+                    Text('Windows 需启用 OpenSSH Server（端口 22）及 PowerShell。', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                  ],
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: servers.any((s) => s.id == jumpId) ? jumpId : '',
@@ -213,6 +233,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                     'port': int.tryParse(portCtrl.text) ?? 22,
                     'credential_id': credId,
                     'jump_server_id': jumpId,
+                    'os_type': osType,
                     'poll_interval_sec': int.tryParse(intervalCtrl.text) ?? 15,
                   };
                   if (existing == null) {
@@ -377,6 +398,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> with SingleTicker
                                 Flexible(child: Text(s.name, overflow: TextOverflow.ellipsis)),
                                 const SizedBox(width: 8),
                                 OpsStatusBadge.serverStatus(context, s.status),
+                                const SizedBox(width: 6),
+                                OpsStatusBadge(label: serverOSLabel(s), color: c.accent, backgroundColor: c.accentSoft),
                               ],
                             ),
                             subtitle: Text('${s.host}:${s.port}${s.osInfo.isNotEmpty ? ' · ${s.osInfo}' : ''}',

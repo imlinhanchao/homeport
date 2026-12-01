@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"server-master/internal/store"
 )
 
 const maxCommandOutputBytes = 256 * 1024
@@ -76,16 +77,21 @@ func (p *Pool) RunCommand(ctx context.Context, serverID, command string, timeout
 
 	finalCmd := command
 	if useSudo {
-		_, _, sec, err := p.GetCredentialSecret(serverID)
+		srv, _, sec, err := p.GetCredentialSecret(serverID)
 		if err != nil {
 			return nil, err
 		}
-		escaped := strings.ReplaceAll(command, `'`, `'\''`)
-		if sec.SudoPassword != "" {
-			finalCmd = fmt.Sprintf("sudo -S -p '' sh -c '%s'", escaped)
-			sess.Stdin = strings.NewReader(sec.SudoPassword + "\n")
+		if srv != nil && store.EffectiveOSType(*srv) == "windows" {
+			// Windows OpenSSH runs commands directly in PowerShell/CMD without POSIX sudo.
+			finalCmd = command
 		} else {
-			finalCmd = fmt.Sprintf("sudo -n sh -c '%s'", escaped)
+			escaped := strings.ReplaceAll(command, `'`, `'\''`)
+			if sec.SudoPassword != "" {
+				finalCmd = fmt.Sprintf("sudo -S -p '' sh -c '%s'", escaped)
+				sess.Stdin = strings.NewReader(sec.SudoPassword + "\n")
+			} else {
+				finalCmd = fmt.Sprintf("sudo -n sh -c '%s'", escaped)
+			}
 		}
 	}
 

@@ -329,9 +329,9 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
                           child: Icon(Icons.smart_toy_outlined, size: 32, color: c.accent),
                         ),
                         const SizedBox(height: 12),
-                        Text('Server Master Linux Ops Agent', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                        Text('Server Master AI Ops Agent', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary)),
                         const SizedBox(height: 6),
-                        Text('支持跨多台服务器查询实时指标、读取日志并安全执行运维命令',
+                        Text('支持跨 Linux / macOS / Windows 主机查询实时指标、读取日志并安全执行运维命令',
                             style: TextStyle(fontSize: 13, color: c.textSecondary), textAlign: TextAlign.center),
                         const SizedBox(height: 16),
                         Wrap(

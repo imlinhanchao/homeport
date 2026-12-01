@@ -140,7 +140,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const OpsEmptyState(
               icon: Icons.dns_outlined,
               title: '暂无匹配服务器',
-              subtitle: '请前往「主机与凭证」选项卡添加 SSH 凭证并纳管你的 Linux 服务器。',
+              subtitle: '请前往「主机与凭证」选项卡添加 SSH 凭证并纳管你的 Linux / macOS / Windows 服务器。',
             )
           else
             LayoutBuilder(
@@ -192,6 +192,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                         const SizedBox(width: 8),
                         OpsStatusBadge.serverStatus(context, s.status),
+                        const SizedBox(width: 6),
+                        OpsStatusBadge(label: serverOSLabel(s), color: c.textSecondary, backgroundColor: c.bgSubtle),
                       ],
                     ),
                   ),

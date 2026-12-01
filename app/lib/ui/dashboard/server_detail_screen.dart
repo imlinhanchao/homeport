@@ -83,6 +83,8 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
             Flexible(child: Text(widget.server.name, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 8),
             OpsStatusBadge.serverStatus(context, widget.server.status),
+            const SizedBox(width: 6),
+            OpsStatusBadge(label: serverOSLabel(widget.server), color: c.accent, backgroundColor: c.accentSoft),
           ],
         ),
         actions: [
@@ -106,7 +108,7 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${widget.server.host}:${widget.server.port} · ${widget.server.osInfo.isEmpty ? 'Linux' : widget.server.osInfo}',
+                    '${widget.server.host}:${widget.server.port} · ${widget.server.osInfo.isEmpty ? serverOSLabel(widget.server) : widget.server.osInfo}',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.textPrimary),
                   ),
                   const SizedBox(height: 6),

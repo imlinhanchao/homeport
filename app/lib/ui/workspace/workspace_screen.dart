@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:xterm/xterm.dart';
+import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/ops_widgets.dart';
@@ -252,13 +253,22 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   Future<void> _showSnippets() async {
     try {
       final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/snippets') as List;
+      final srv = ref.read(appProvider).servers.where((s) => s.id == _activeTab?.serverId).firstOrNull;
+      final os = detectServerOS(srv);
+      final filtered = list.where((sn) {
+        final cat = (sn is Map ? sn['category'] as String? : '') ?? '';
+        if (os == 'windows') return cat == 'windows';
+        if (os == 'darwin') return cat == 'macos';
+        return cat != 'windows' && cat != 'macos';
+      }).toList();
+      final items = filtered.isNotEmpty ? filtered : list;
       if (!mounted) return;
       showModalBottomSheet(
         context: context,
         builder: (ctx) => ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.symmetric(vertical: 8),
-          children: list
+          children: items
               .map((sn) => ListTile(
                     leading: const Icon(Icons.code_rounded),
                     title: Text(sn['name'] as String? ?? ''),

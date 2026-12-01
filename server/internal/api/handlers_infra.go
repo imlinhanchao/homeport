@@ -243,6 +243,7 @@ func (a *App) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		Port            int      `json:"port"`
 		CredentialID    string   `json:"credential_id"`
 		JumpServerID    string   `json:"jump_server_id"`
+		OSType          string   `json:"os_type"`
 		Tags            []string `json:"tags"`
 		PollIntervalSec int      `json:"poll_interval_sec"`
 		Notes           string   `json:"notes"`
@@ -273,6 +274,7 @@ func (a *App) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		Port:            req.Port,
 		CredentialID:    req.CredentialID,
 		JumpServerID:    req.JumpServerID,
+		OSType:          store.NormalizeOSType(req.OSType),
 		Tags:            req.Tags,
 		PollIntervalSec: req.PollIntervalSec,
 		Status:          "unknown",
@@ -314,6 +316,7 @@ func (a *App) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		Port            int      `json:"port"`
 		CredentialID    string   `json:"credential_id"`
 		JumpServerID    string   `json:"jump_server_id"`
+		OSType          string   `json:"os_type"`
 		Tags            []string `json:"tags"`
 		PollIntervalSec int      `json:"poll_interval_sec"`
 		Notes           string   `json:"notes"`
@@ -340,6 +343,9 @@ func (a *App) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		srv.CredentialID = req.CredentialID
 	}
 	srv.JumpServerID = req.JumpServerID
+	if req.OSType != "" {
+		srv.OSType = store.NormalizeOSType(req.OSType)
+	}
 	if req.Tags != nil {
 		srv.Tags = req.Tags
 	}

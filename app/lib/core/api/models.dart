@@ -110,6 +110,7 @@ class ServerItem {
   final int port;
   final String credentialId;
   final String jumpServerId;
+  final String osType;
   final int pollIntervalSec;
   final String status;
   final String osInfo;
@@ -126,6 +127,7 @@ class ServerItem {
     required this.port,
     required this.credentialId,
     required this.jumpServerId,
+    this.osType = 'auto',
     required this.pollIntervalSec,
     required this.status,
     required this.osInfo,
@@ -143,6 +145,7 @@ class ServerItem {
         port: port,
         credentialId: credentialId,
         jumpServerId: jumpServerId,
+        osType: osType,
         pollIntervalSec: pollIntervalSec,
         status: status ?? this.status,
         osInfo: osInfo,
@@ -160,6 +163,7 @@ class ServerItem {
         port: (j['port'] as num?)?.toInt() ?? 22,
         credentialId: j['credential_id'] as String? ?? '',
         jumpServerId: j['jump_server_id'] as String? ?? '',
+        osType: j['os_type'] as String? ?? 'auto',
         pollIntervalSec: (j['poll_interval_sec'] as num?)?.toInt() ?? 15,
         status: j['status'] as String? ?? 'unknown',
         osInfo: j['os_info'] as String? ?? '',
@@ -170,6 +174,22 @@ class ServerItem {
             ? MetricsSample.fromJson(j['latest_metrics'] as Map<String, dynamic>)
             : null,
       );
+}
+
+String detectServerOS(ServerItem? s) {
+  final raw = (s?.osType ?? '').toLowerCase();
+  if (raw == 'windows' || raw == 'darwin' || raw == 'linux') return raw;
+  final info = (s?.osInfo ?? '').toLowerCase();
+  if (info.contains('windows') || info.contains('microsoft')) return 'windows';
+  if (info.contains('macos') || info.contains('darwin')) return 'darwin';
+  return 'linux';
+}
+
+String serverOSLabel(ServerItem? s) {
+  final os = detectServerOS(s);
+  if (os == 'windows') return 'Windows';
+  if (os == 'darwin') return 'macOS';
+  return 'Linux';
 }
 
 class AlertEventItem {

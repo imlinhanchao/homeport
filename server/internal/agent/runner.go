@@ -44,7 +44,7 @@ func (r *Runner) toolSpecs() []ToolSpec {
 	return []ToolSpec{
 		{
 			Name:        "list_servers",
-			Description: "List all managed Linux servers with their IDs, hostnames, groups, online status, and OS info.",
+			Description: "List all managed servers (Linux, macOS, Windows) with their IDs, hostnames, os_type, os_info, groups, and online status.",
 			Parameters:  map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
@@ -60,13 +60,13 @@ func (r *Runner) toolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "execute_command",
-			Description: "Execute a Linux shell command on a managed server via SSH. Subject to safety guardrails and approval settings.",
+			Description: "Execute a shell or PowerShell command on a managed Linux, macOS, or Windows server via SSH. Subject to safety guardrails and approval settings.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"server_id": map[string]any{"type": "string", "description": "Target server ID"},
-					"command":   map[string]any{"type": "string", "description": "Linux shell command to execute"},
-					"use_sudo":  map[string]any{"type": "boolean", "description": "Run command with sudo if needed"},
+					"command":   map[string]any{"type": "string", "description": "Shell command (bash/zsh on Linux/macOS, PowerShell/CMD on Windows)"},
+					"use_sudo":  map[string]any{"type": "boolean", "description": "Run command with sudo on Linux/macOS if needed (ignored on Windows)"},
 				},
 				"required": []string{"server_id", "command"},
 			},
@@ -78,7 +78,7 @@ func (r *Runner) toolSpecs() []ToolSpec {
 				"type": "object",
 				"properties": map[string]any{
 					"server_id": map[string]any{"type": "string", "description": "Target server ID"},
-					"path":      map[string]any{"type": "string", "description": "Absolute file path"},
+					"path":      map[string]any{"type": "string", "description": "File path (e.g. /etc/nginx/nginx.conf or C:/Windows/System32/drivers/etc/hosts)"},
 				},
 				"required": []string{"server_id", "path"},
 			},
@@ -353,8 +353,9 @@ func (r *Runner) executeOrGateTool(
 			srvID = conv.ServerID
 		}
 		filePath := strArg("path")
-		if strings.Contains(filePath, "/etc/shadow") || strings.Contains(filePath, ".ssh/id_") {
-			return false, nil, `{"error":"reading sensitive key/shadow file is denied"}`
+		lowerPath := strings.ToLower(strings.ReplaceAll(filePath, `\`, "/"))
+		if strings.Contains(lowerPath, "/etc/shadow") || strings.Contains(lowerPath, ".ssh/id_") || strings.Contains(lowerPath, "/config/sam") || strings.Contains(lowerPath, "ntds.dit") {
+			return false, nil, `{"error":"reading sensitive key/shadow/SAM file is denied"}`
 		}
 		content, sz, err := r.pool.SFTPReadText(ctx, srvID, filePath)
 		if err != nil {
@@ -472,20 +473,31 @@ func (r *Runner) loadMessagesForLLM(convID, sysPrompt string) ([]ChatMsg, error)
 
 func (r *Runner) buildSystemPrompt(serverID, terminalSessionID, safetyMode string) string {
 	var sb strings.Builder
-	sb.WriteString("You are Server Master AI, an expert Linux SRE & Systems Administrator assistant.\n")
-	sb.WriteString("You help operators diagnose issues, inspect logs/metrics, and generate accurate, safe Linux commands.\n")
-	sb.WriteString("When suggesting shell commands for the user to run manually, wrap them in ```bash code blocks so the UI can insert them into the terminal with one click.\n")
+	sb.WriteString("You are Server Master AI, an expert Cross-Platform SRE & Systems Administrator assistant supporting Linux, macOS, and Windows OpenSSH servers.\n")
+	sb.WriteString("You help operators diagnose issues, inspect logs/metrics, and generate accurate, safe OS-appropriate commands.\n")
+	sb.WriteString("When suggesting shell commands for the user to run manually, wrap them in ```bash, ```zsh, or ```powershell code blocks so the UI can insert them into the terminal with one click.\n")
 	sb.WriteString(fmt.Sprintf("Current command safety mode: %s.\n", safetyMode))
 
 	if serverID != "" {
 		if srv, err := r.st.GetServer(serverID); err == nil && srv != nil {
-			sb.WriteString(fmt.Sprintf("\n### Active Target Server\n- ID: %s\n- Name: %s\n- Host: %s:%d\n- Status: %s\n- OS: %s | Kernel: %s | CPU: %s (%d cores)\n",
-				srv.ID, srv.Name, srv.Host, srv.Port, srv.Status, srv.OSInfo, srv.KernelInfo, srv.CPUModel, srv.CPUCores))
+			osKind := store.EffectiveOSType(*srv)
+			sb.WriteString(fmt.Sprintf("\n### Active Target Server\n- ID: %s\n- Name: %s\n- Host: %s:%d\n- OS Family: %s (configured: %s)\n- Status: %s\n- OS: %s | Kernel: %s | CPU: %s (%d cores)\n",
+				srv.ID, srv.Name, srv.Host, srv.Port, osKind, srv.OSType, srv.Status, srv.OSInfo, srv.KernelInfo, srv.CPUModel, srv.CPUCores))
+			switch osKind {
+			case "darwin":
+				sb.WriteString("- Platform Notes (macOS): Use BSD/macOS tools (`vm_stat`, `sysctl`, `top -l 1`, `ps aux -m`, `lsof`, `diskutil`, `launchctl`, `df -h`). Avoid Linux-only `/proc` paths or GNU `ps --sort` flags.\n")
+			case "windows":
+				sb.WriteString("- Platform Notes (Windows OpenSSH): Wrap PowerShell diagnostics via `powershell -NoProfile -Command \"...\"` (`Get-Process`, `Get-CimInstance`, `Get-Service`, `Get-NetTCPConnection`, `Get-WinEvent`, `Get-Volume`) or standard CMD tools (`tasklist`, `ipconfig`, `sc query`). Do not use POSIX `sudo` or Linux `/proc` paths.\n")
+			default:
+				sb.WriteString("- Platform Notes (Linux): Use standard Linux diagnostics (`ps`, `ss`, `df`, `free`, `systemctl`, `journalctl`).\n")
+			}
 		}
 		if m, err := r.st.GetLatestMetrics(serverID); err == nil && m != nil {
 			sb.WriteString(fmt.Sprintf("- Live Snapshot: Load=%.2f/%.2f/%.2f, CPU=%.1f%%, Mem=%.1f%% (%d/%d MB), Disk=%.1f%%, NetRx=%.0f B/s, NetTx=%.0f B/s\n",
 				m.Load1, m.Load5, m.Load15, m.CPUPct, m.MemPct, m.MemUsed/1048576, m.MemTotal/1048576, m.DiskPct, m.NetRxBPS, m.NetTxBPS))
 		}
+	} else {
+		sb.WriteString("- Multi-Host Mode: Inspect each server's `os_type` and `os_info` from `list_servers` before choosing Linux bash, macOS zsh/BSD, or Windows PowerShell commands.\n")
 	}
 
 	if terminalSessionID != "" && r.ptyMgr != nil {
