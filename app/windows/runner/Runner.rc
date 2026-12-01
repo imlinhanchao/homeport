@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.sxisa" "\0"
-            VALUE "FileDescription", "server_master_app" "\0"
+            VALUE "CompanyName", "org.hancel" "\0"
+            VALUE "FileDescription", "Homeport" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "server_master_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.sxisa. All rights reserved." "\0"
-            VALUE "OriginalFilename", "server_master_app.exe" "\0"
-            VALUE "ProductName", "server_master_app" "\0"
+            VALUE "InternalName", "homeport" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 org.hancel. All rights reserved." "\0"
+            VALUE "OriginalFilename", "homeport.exe" "\0"
+            VALUE "ProductName", "Homeport" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

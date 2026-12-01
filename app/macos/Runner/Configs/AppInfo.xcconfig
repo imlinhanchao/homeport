@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = server_master_app
+PRODUCT_NAME = Homeport
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.sxisa.svr
+PRODUCT_BUNDLE_IDENTIFIER = org.hancel.homeport
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.sxisa. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 org.hancel. All rights reserved.
