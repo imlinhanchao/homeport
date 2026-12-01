@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="母港 Homeport">
+  <title>母港 · 港门（小尺寸版 16–32px）</title>
+  <path d="M28 104 V62 A36 36 0 0 1 100 62 V104" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="64" cy="80" r="10.5" fill="#F2A33C"/>
+</svg>

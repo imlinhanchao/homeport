@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{--ink:#0A1B2A;--night:#0E1116;--lamp:#F2A33C;--paper:#F5F7F9;--mist:#8A97A8;--line:#232B36;--card:#131A24}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--night);color:#E6E9EE;font-family:"Noto Sans CJK SC","Noto Sans CJK JP","Noto Sans",sans-serif;padding:40px 48px 50px;width:1300px}
+  h1{font-size:24px;font-weight:700}
+  h1 small{display:block;font-size:12.5px;font-weight:400;color:var(--mist);margin-top:8px}
+  .markline{height:2px;background:linear-gradient(90deg,var(--lamp),transparent);margin:20px 0 30px}
+  .sec{font-size:12.5px;letter-spacing:2px;color:var(--lamp);font-weight:700;margin:34px 0 16px}
+  .row{display:flex;gap:18px}
+  .cand{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;flex:1;display:flex;flex-direction:column;gap:14px}
+  .cand.pick{border-color:#7a5a24;box-shadow:0 0 0 1px #7a5a24 inset}
+  .cand h3{font-size:13.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+  .cand h3 em{font-style:normal;font-size:10px;color:var(--lamp);border:1px solid #6b4e1f;border-radius:99px;padding:2px 8px;letter-spacing:1px}
+  .big{background:var(--ink);border-radius:12px;height:150px;display:flex;align-items:center;justify-content:center}
+  .tiny{display:flex;gap:14px;align-items:flex-end;justify-content:center;padding:10px 0}
+  .tiny div{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .tiny b{font-size:9.5px;color:var(--mist);font-weight:400}
+  .onwhite{background:var(--paper);border-radius:10px;padding:8px 12px;display:flex;align-items:center;justify-content:center}
+  .cand p{font-size:11.5px;line-height:1.7;color:#98A5B4}
+  .apps{display:flex;gap:26px;align-items:flex-end}
+  .apps figure{text-align:center}
+  .apps figcaption{font-size:10.5px;color:var(--mist);margin-top:9px}
+  .sq{border-radius:22.37%;display:flex;align-items:center;justify-content:center;background:var(--ink)}
+  .ci{border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .phoneslot{background:var(--card);border-radius:12px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:9px}
+  .phoneslot span{font-size:10px;color:var(--mist)}
+  .headerbar{background:#0B1420;border:1px solid var(--line);border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:14px}
+  .headerbar .nav{display:flex;gap:18px;font-size:12px;color:#7d8a99;margin-left:26px}
+  .headerbar .nav i{font-style:normal;color:#E6E9EE;position:relative}
+  .headerbar .nav i::after{content:'';position:absolute;left:0;right:0;bottom:-13px;height:2px;background:var(--lamp)}
+  .status{display:flex;gap:22px;margin-left:auto;align-items:center}
+  .status div{display:flex;align-items:center;gap:7px;font-size:11px;color:#98A5B4}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .legend{display:flex;gap:34px;padding:6px 0}
+  .legend div{display:flex;align-items:center;gap:10px;font-size:12px;color:#A9B4C2}
+</style>
+</head>
+<body>
+<h1>母港 · 第二轮收敛<small>唯一标准：缩到 16px 还能认出来吗 × 去掉颜色还成立吗</small></h1>
+<div class="markline"></div>
+
+<div class="sec">四个候选，按"小尺寸存活率"排</div>
+<div class="row" id="cands"></div>
+
+<div class="sec">落到真实位置：App 图标（大 / 中 / 小 / 网格）</div>
+<div class="apps" id="apps"></div>
+
+<div class="sec">界面里的用法：品牌就是那个"灯点"，健康状态直接复用它</div>
+<div class="row" style="flex-direction:column">
+  <div class="headerbar" id="bar"></div>
+  <div class="legend">
+    <div><span class="dot" style="background:#F2A33C"></span>灯亮 = 在线</div>
+    <div><span class="dot" style="background:#4A5563"></span>灯灭 = 离线</div>
+    <div><span class="dot" style="background:#E5484D"></span>红灯 = 告警中</div>
+    <div style="margin-left:auto;color:#7d8a99">品牌色只有琥珀一个，红/灰永远只表示状态</div>
+  </div>
+</div>
+</body>
+<script>
+const INK='#0A1B2A', LAMP='#F2A33C', PAPER='#F5F7F9';
+
+/* A2 主标：拱门 + 潮线 + 灯 */
+const A2=(ink,lamp)=>`
+  <path d="M28 100 V62 A36 36 0 0 1 100 62 V100" fill="none" stroke="${ink}" stroke-width="18" stroke-linecap="round"/>
+  <rect x="18" y="115" width="92" height="8" rx="4" fill="${ink}"/>
+  <circle cx="64" cy="80" r="10" fill="${lamp}"/>`;
+
+/* A2s 小尺寸：去掉潮线 */
+const A2s=(ink,lamp)=>`
+  <path d="M28 104 V62 A36 36 0 0 1 100 62 V104" fill="none" stroke="${ink}" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="64" cy="80" r="10.5" fill="${lamp}"/>`;
+
+/* A3 船版：同一道门，但中间是一条船，不是点 */
+const A3=(ink,lamp)=>`
+  <path d="M28 100 V62 A36 36 0 0 1 100 62 V100" fill="none" stroke="${ink}" stroke-width="18" stroke-linecap="round"/>
+  <rect x="18" y="115" width="92" height="8" rx="4" fill="${ink}"/>
+  <path d="M46 78 H82 L74 90 H54 Z" fill="${lamp}"/>
+  <rect x="60" y="68" width="8" height="11" fill="${lamp}"/>`;
+
+/* B 字标：H + 泊位里的船点 */
+const B=(ink,lamp)=>`
+  <path d="M18 24 A8 8 0 0 1 26 16 H40 A8 8 0 0 1 48 24 V46 H80 V24 A8 8 0 0 1 88 16 H102 A8 8 0 0 1 110 24 V96 A8 8 0 0 1 102 104 H88 A8 8 0 0 1 80 96 V74 H48 V96 A8 8 0 0 1 40 104 H26 A8 8 0 0 1 18 96 Z" fill="${ink}"/>
+  <circle cx="64" cy="86" r="8" fill="${lamp}"/>`;
+
+/* E 闭环：环形港口入口，点正从缺口进港 */
+const E=(ink,lamp)=>`
+  <path d="M79 37 A40 40 0 1 1 49 37" fill="none" stroke="${ink}" stroke-width="17" stroke-linecap="round"/>
+  <circle cx="64" cy="30" r="9" fill="${lamp}"/>`;
+
+const svg=(fn,size,o={})=>`<svg width="${size}" height="${size}" viewBox="0 0 128 128">${fn(o.ink||INK,o.lamp||LAMP)}</svg>`;
+const ds=size=>svg(A2,size,{ink:PAPER});
+const cands=[
+ {n:'A2 港门 + 潮线',pick:true,fn:A2,pickup:true,
+  desc:'48px 仍清楚是"一道门站在水上"，16px 掉成 ∩ + 点但轮廓还在。单色完全成立，无渐变无细节。'},
+ {n:'A2s 小尺寸版',pick:false,fn:A2s,
+  desc:'去掉潮线专供 16–32px。放在 24px 以下比 A2 干净一半，是这个家族必配的第二档。'},
+ {n:'A3 船版（对照）',pick:false,fn:A3,
+  desc:'把点换成一叶船，"机器停泊在你港口"完全直白。但船形在 16px 变成一坨，且和 Docker 的箱子意象撞。'},
+ {n:'E 闭环（对照）',pick:false,fn:E,
+  desc:'环形港口入口 + 正在进港的点，最抽象、最耐小尺寸，可惜太像 2016 年的通用科技 logo，没有"港"的记忆点。'}
+];
+document.getElementById('cands').innerHTML=cands.map(c=>`
+ <div class="cand ${c.pick?'pick':''}">
+   <h3>${c.n}${c.pick?'<em>推荐</em>':''}</h3>
+   <div class="big">${svg(c.fn,128,{ink:PAPER})}</div>
+   <div class="tiny">${[48,32,24,16].map(s=>`<div>${svg(c.fn,s,{ink:PAPER})}<b>${s}</b></div>`).join('')}</div>
+   <div class="onwhite">${svg(c.fn,32)}<span style="width:10px"></span>${svg(c.fn,22)}</div>
+   <p>${c.desc}</p>
+ </div>`).join('');
+
+document.getElementById('apps').innerHTML=`
+  <figure><div class="sq" style="width:132px;height:132px">${svg(A2,102,{ink:PAPER})}</div><figcaption>1024 ↘ 主图标</figcaption></figure>
+  <figure><div class="sq" style="width:76px;height:76px">${svg(A2,58,{ink:PAPER})}</div><figcaption>180 通知</figcaption></figure>
+  <figure><div class="ci" style="width:56px;height:56px">${svg(A2s,42,{ink:PAPER})}</div><figcaption>48 圆形自适应</figcaption></figure>
+  <figure><div class="grid" style="width:230px;gap:10px">
+     ${[svg(A2s,40,{ink:PAPER}),svg(B,40,{ink:PAPER}),svg(A2s,40,{ink:PAPER}),svg(A2s,40,{ink:PAPER}),svg(A2s,40,{ink:PAPER}),svg(A2s,40,{ink:PAPER}),svg(B,40,{ink:PAPER}),svg(A2s,40,{ink:PAPER})]
+       .map(s=>`<div class="phoneslot" style="padding:7px 5px">${s}</div>`).join('')}
+     </div><figcaption>手机主屏密度下（旁边是刷屏的 H）</figcaption></figure>`;
+
+document.getElementById('bar').innerHTML=`
+  ${svg(A2s,26,{ink:PAPER})}
+  <div style="font-size:14px;font-weight:700;letter-spacing:2px">母港</div>
+  <div style="font-size:10px;color:#6b7787;letter-spacing:2px;margin-left:-6px">HOMEPORT</div>
+  <div class="nav"><i>总览</i><span>服务器</span><span>告警</span><span>Shell</span><span>AI 助手</span></div>
+  <div class="status">
+     <div><span class="dot" style="background:#F2A33C"></span>12 在线</div>
+     <div><span class="dot" style="background:#4A5563"></span>1 离线</div>
+     <div><span class="dot" style="background:#E5484D"></span>2 告警</div>
+  </div>`;
+</script>
+</html>

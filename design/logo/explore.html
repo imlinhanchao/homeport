@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{
+    --ink:#0A1B2A;
+    --ink2:#0E1420;
+    --lamp:#F2A33C;
+    --paper:#F5F7F9;
+    --mist:#8A97A8;
+    --line:#232B36;
+    --card:#131A24;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--ink2);
+    color:#E6E9EE;
+    font-family:"Noto Sans CJK SC","Noto Sans CJK JP","Noto Sans",sans-serif;
+    padding:44px 48px 60px;
+    width:1300px;
+  }
+  h1{font-size:26px;font-weight:700;letter-spacing:.5px}
+  h1 small{display:block;font-size:13px;font-weight:400;color:var(--mist);margin-top:8px;letter-spacing:0}
+  .markline{height:2px;background:linear-gradient(90deg,var(--lamp),transparent);margin:22px 0 34px}
+  .concept{display:grid;grid-template-columns:236px 1fr;gap:28px;align-items:center;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 26px;margin-bottom:20px}
+  .hero{width:236px;height:200px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--ink)}
+  .hero.light{background:var(--paper)}
+  .info h2{font-size:17px;font-weight:700;display:flex;align-items:baseline;gap:10px}
+  .info h2 span{font-size:12px;font-weight:400;color:var(--lamp);letter-spacing:1px}
+  .info p{font-size:12.5px;line-height:1.85;color:#A9B4C2;margin-top:9px}
+  .sizes{display:flex;gap:26px;align-items:flex-end;margin-top:16px}
+  .sizebox{display:flex;flex-direction:column;align-items:center;gap:7px}
+  .sizebox b{font-size:10px;color:var(--mist);font-weight:400}
+  .pair{display:flex;gap:10px}
+  .chip{border-radius:8px;display:flex;align-items:center;justify-content:center}
+  .chip.d{background:var(--ink)} .chip.l{background:var(--paper)}
+  .sec{font-size:13px;letter-spacing:2px;color:var(--lamp);font-weight:700;margin:40px 0 18px}
+  .row{display:flex;gap:22px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;flex:1}
+  .box h3{font-size:12.5px;color:var(--mist);font-weight:400;margin-bottom:16px;letter-spacing:.5px}
+  .masks{display:flex;gap:24px;align-items:center}
+  .masks figure{text-align:center}
+  .masks figcaption{font-size:10.5px;color:var(--mist);margin-top:9px}
+  .sq{border-radius:22.37%;overflow:hidden;background:var(--ink);display:flex;align-items:center;justify-content:center}
+  .ci{border-radius:50%;overflow:hidden;background:var(--ink);display:flex;align-items:center;justify-content:center}
+  .lock{display:flex;align-items:center;gap:14px}
+  .lock .cn{font-size:30px;font-weight:700;letter-spacing:6px;color:#F2F5F8}
+  .lock .en{font-size:11px;letter-spacing:5px;color:var(--mist);margin-top:4px;text-transform:uppercase}
+  .sw{display:flex;gap:14px;flex-wrap:wrap}
+  .sw div{width:132px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+  .sw i{display:block;height:58px}
+  .sw b{display:block;font-size:10.5px;padding:8px 10px;font-weight:400;color:#B9C3D0;letter-spacing:.3px}
+  .note{font-size:11.5px;color:var(--mist);line-height:1.8;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>母港 · Homeport<small>Logo 方向草图 — 私有化服务器监控 / SSH / 告警 / AI Agent 运维平台</small></h1>
+<div class="markline"></div>
+<div id="concepts"></div>
+
+<div class="sec">推荐方案落地测试 A2 · 港门 + 潮线</div>
+<div class="row">
+  <div class="box">
+    <h3>遮罩后是否站得住（iOS 圆角 / Android 圆形）</h3>
+    <div class="masks" id="masks"></div>
+  </div>
+  <div class="box">
+    <h3>两档制：完整版 240px+ ／ 精简版 16–32px 单色</h3>
+    <div class="masks" id="masks2"></div>
+  </div>
+</div>
+
+<div class="sec">字标组合</div>
+<div class="box">
+  <div class="lock" id="lock"></div>
+  <p class="note">英文用几何无衬线、字距拉开 5%，中文「母港」用宋体（思源宋体 SemiBold）——一个偏技术、一个偏安定，正好对上"工具感 + 归属感"。图标里永远不放中文字。</p>
+</div>
+
+<div class="sec">色板</div>
+<div class="sw" id="sw"></div>
+<p class="note">只用两个色：深港墨（底）+ 港灯琥珀（唯一的强调色）。刻意不用红/绿做品牌色——在这个产品里红绿是告警语义，品牌色抢了语义，界面上就没人能一眼看懂"这是坏消息"。</p>
+</body>
+<script>
+const INK='#0A1B2A', LAMP='#F2A33C', PAPER='#F5F7F9';
+
+/* A1 港门：拱 + 灯 */
+const A1=(ink,lamp)=>`
+  <path d="M28 104 V62 A36 36 0 0 1 100 62 V104" fill="none" stroke="${ink}" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="64" cy="82" r="10" fill="${lamp}"/>`;
+
+/* A2 港门 + 潮线：多一条水面线，港口的"水"被点出来 */
+const A2=(ink,lamp)=>`
+  <path d="M28 100 V62 A36 36 0 0 1 100 62 V100" fill="none" stroke="${ink}" stroke-width="18" stroke-linecap="round"/>
+  <rect x="18" y="115" width="92" height="8" rx="4" fill="${ink}"/>
+  <circle cx="64" cy="80" r="10" fill="${lamp}"/>`;
+
+/* B H·泊位：粗 H，下方counter里停着那条船 */
+const B=(ink,lamp)=>`
+  <path d="M18 24 A8 8 0 0 1 26 16 H40 A8 8 0 0 1 48 24 V46 H80 V24 A8 8 0 0 1 88 16 H102 A8 8 0 0 1 110 24 V96 A8 8 0 0 1 102 104 H88 A8 8 0 0 1 80 96 V74 H48 V96 A8 8 0 0 1 40 104 H26 A8 8 0 0 1 18 96 Z" fill="${ink}"/>
+  <circle cx="64" cy="86" r="8" fill="${lamp}"/>`;
+
+/* C 系缆桩：两根桩 + 一根琥珀缆绳 = "拴住" */
+const C=(ink,lamp)=>`
+  <rect x="14" y="26" width="42" height="16" rx="8" fill="${ink}"/>
+  <rect x="72" y="26" width="42" height="16" rx="8" fill="${ink}"/>
+  <rect x="24" y="34" width="24" height="76" rx="8" fill="${ink}"/>
+  <rect x="80" y="34" width="24" height="76" rx="8" fill="${ink}"/>
+  <path d="M48 60 C58 88 70 88 80 60" fill="none" stroke="${lamp}" stroke-width="15" stroke-linecap="round"/>`;
+
+const marks=[
+  {id:'A1',fn:A1,name:'港门 · 留灯',tag:'方案 A1 — 最简',desc:'一道拱门 + 一盏灯。两个防波堤抱成的门洞，既是"港口的入口"，也是"家门"；中间那点是给你留的灯。彩色时读作灯，单色时读作停在港口里的船——一个图形两种读法，这是它能当主标的原因。'},
+  {id:'A2',fn:A2,name:'港门 + 潮线',tag:'方案 A2 — 推荐',desc:'在 A1 下加一条水面线，"门"立刻变成"水上的门"，港口的属性不用解释。缺点是 16px 时三条横线会糊成一块，所以小尺寸要退化成 A1 精简版（见下方两档制）。'},
+  {id:'B',fn:B,name:'H · 泊位',tag:'方案 B — 字标',desc:'把 H 直接做成码头：两根桩 + 横梁，下方空档里停着那条船。好处是天生适合做 CLI、Docker 徽章、单色水印；坏处是"字母 + 一个点"的组合在运维工具里不算稀缺。'},
+  {id:'C',fn:C,name:'系缆桩',tag:'方案 C — 有性格',desc:'两根系船柱，一根琥珀色缆绳把它们拴在一起——所有机器都被同一根绳拴在你的港口。故事最好讲，但 16px 时蘑菇帽和缆绳下垂都会丢细节，只适合做品牌插画/启动页，不适合当图标。'}
+];
+
+const svg=(fn,size,opts={})=>{
+  const ink=opts.ink||INK, lamp=opts.lamp||LAMP;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 128 128">${fn(ink,lamp)}</svg>`;
+};
+
+document.getElementById('concepts').innerHTML = marks.map(m=>`
+  <div class="concept">
+    <div class="hero">${svg(m.fn,176,{ink:PAPER})}</div>
+    <div class="info">
+      <h2>${m.name} <span>${m.tag}</span></h2>
+      <p>${m.desc}</p>
+      <div class="sizes">
+        ${[48,32,24,16].map(s=>`<div class="sizebox">
+            <div class="pair">
+              <div class="chip d">${svg(m.fn,s,{ink:PAPER})}</div>
+              <div class="chip l">${svg(m.fn,s,{ink:'#0A1B2A'})}</div>
+            </div><b>${s}px</b></div>`).join('')}
+        <div class="sizebox"><div class="pair">
+          <div class="chip l">${svg(m.fn,32,{lamp:'#0A1B2A'})}</div>
+          <div class="chip d">${svg(m.fn,32,{ink:PAPER,lamp:PAPER})}</div>
+        </div><b>单色</b></div>
+      </div>
+    </div>
+  </div>`).join('');
+
+document.getElementById('masks').innerHTML = `
+  <figure><div class="sq" style="width:128px;height:128px">${svg(A2,96,{ink:PAPER})}</div><figcaption>iOS 圆角矩形</figcaption></figure>
+  <figure><div class="ci" style="width:128px;height:128px">${svg(A2,96,{ink:PAPER})}</div><figcaption>Android 圆形</figcaption></figure>
+  <figure><div class="sq" style="width:64px;height:64px">${svg(A2,50,{ink:PAPER})}</div><figcaption>桌面 64</figcaption></figure>
+  <figure><div class="sq" style="width:40px;height:40px">${svg(A2,30,{ink:PAPER})}</div><figcaption>设置页 40</figcaption></figure>`;
+
+document.getElementById('masks2').innerHTML = `
+  <figure><div class="sq" style="width:128px;height:128px">${svg(A2,96,{ink:PAPER})}</div><figcaption>完整版 · 含潮线</figcaption></figure>
+  <figure><div class="sq" style="width:128px;height:128px">${svg(A1,96,{ink:PAPER})}</div><figcaption>小尺寸版 · 去潮线</figcaption></figure>
+  <figure><div class="sq" style="width:128px;height:128px">${svg(A1,96,{ink:PAPER,lamp:PAPER})}</div><figcaption>单色版 · 徽章/打印</figcaption></figure>`;
+
+document.getElementById('lock').innerHTML = `
+  ${svg(A2,62,{ink:PAPER})}
+  <div><div class="cn">母港</div><div class="en">Homeport</div></div>
+  <div style="width:1px;height:46px;background:var(--line);margin:0 8px"></div>
+  ${svg(B,54,{ink:'#E6E9EE',lamp:'#8A97A8'})}
+  <div><div class="cn" style="font-size:22px;letter-spacing:2px">Homeport</div><div class="en" style="letter-spacing:1px">私有化运维平台</div></div>`;
+
+document.getElementById('sw').innerHTML = [
+  ['#0A1B2A','深港墨 Ink','主底色 / 深色界面'],
+  ['#0E1116','夜海 Night','画布背景'],
+  ['#F2A33C','港灯琥珀 Lamp','唯一强调色 / logo 灯点'],
+  ['#F5F7F9','雾白 Paper','浅色底 / 反白字'],
+  ['#3E8E9E','潮青 Tide','图表次色（可选）']
+].map(([c,n,d])=>`<div><i style="background:${c}"></i><b>${n}<br><span style="color:#7A8798">${c} · ${d}</span></b></div>`).join('');
+</script>
+</html>
