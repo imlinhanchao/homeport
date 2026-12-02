@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"server-master/internal/audit"
-	"server-master/internal/crypto"
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/audit"
+	"homeport/internal/crypto"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 // SSEEvent represents one streaming update pushed to the UI during a ReAct turn.

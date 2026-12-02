@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:server_master_app/core/api/models.dart';
-import 'package:server_master_app/core/state/app_state.dart';
-import 'package:server_master_app/core/storage/local_config_store.dart';
-import 'package:server_master_app/core/theme/app_theme.dart';
-import 'package:server_master_app/ui/auth/connect_login_screen.dart';
-import 'package:server_master_app/ui/shared/lightweight_markdown.dart';
-import 'package:server_master_app/ui/shared/ops_widgets.dart';
-import 'package:server_master_app/ui/shell/adaptive_shell.dart';
-import 'package:server_master_app/ui/workspace/terminal_key_bar.dart';
+import 'package:homeport_app/core/api/models.dart';
+import 'package:homeport_app/core/state/app_state.dart';
+import 'package:homeport_app/core/storage/local_config_store.dart';
+import 'package:homeport_app/core/theme/app_theme.dart';
+import 'package:homeport_app/ui/auth/connect_login_screen.dart';
+import 'package:homeport_app/ui/shared/lightweight_markdown.dart';
+import 'package:homeport_app/ui/shared/ops_widgets.dart';
+import 'package:homeport_app/ui/shell/adaptive_shell.dart';
+import 'package:homeport_app/ui/workspace/terminal_key_bar.dart';
 
 AppState _seededAuthState() {
   return AppState(

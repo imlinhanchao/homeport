@@ -5,14 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:server_master_app/core/state/app_state.dart';
-import 'package:server_master_app/core/storage/local_config_store.dart';
-import 'package:server_master_app/core/theme/app_theme.dart';
-import 'package:server_master_app/core/update/app_download_manager.dart';
-import 'package:server_master_app/core/update/update_models.dart';
-import 'package:server_master_app/core/update/update_platform_bridge.dart';
-import 'package:server_master_app/core/update/update_service.dart';
-import 'package:server_master_app/ui/settings/settings_subpages.dart';
+import 'package:homeport_app/core/state/app_state.dart';
+import 'package:homeport_app/core/storage/local_config_store.dart';
+import 'package:homeport_app/core/theme/app_theme.dart';
+import 'package:homeport_app/core/update/app_download_manager.dart';
+import 'package:homeport_app/core/update/update_models.dart';
+import 'package:homeport_app/core/update/update_platform_bridge.dart';
+import 'package:homeport_app/core/update/update_service.dart';
+import 'package:homeport_app/ui/settings/settings_subpages.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,9 +35,9 @@ void main() {
         browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/SHA256SUMS.txt',
       ),
       const ReleaseAssetInfo(
-        name: 'server-master-server-v1.1.0-linux-amd64.tar.gz',
+        name: 'homeport-server-v1.1.0-linux-amd64.tar.gz',
         size: 12000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/server-master-server-v1.1.0-linux-amd64.tar.gz',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-server-v1.1.0-linux-amd64.tar.gz',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-android-v1.1.0.apk',

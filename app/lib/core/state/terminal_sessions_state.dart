@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:xterm/xterm.dart';
@@ -12,6 +12,7 @@ class TerminalSessionEntry {
   final String serverId;
   final String label;
   final Terminal terminal;
+  final TerminalController controller;
   WebSocketChannel? ws;
   SSHSession? sshSession;
   String? sessionId;
@@ -28,7 +29,8 @@ class TerminalSessionEntry {
     this.sessionId,
     this.connected = false,
     this.isDirectSsh = false,
-  }) : terminal = Terminal(maxLines: 10000);
+  })  : terminal = Terminal(maxLines: 10000),
+        controller = TerminalController();
 }
 
 class TerminalSessionsState {
@@ -151,7 +153,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
         out = String.fromCharCode(code - 64);
       }
       state = state.copyWith(ctrlActive: false);
-    } else if (state.altActive && out.isNotEmpty) {
+    } else if (state.altActive && out.length == 1) {
       out = '\x1b$out';
       state = state.copyWith(altActive: false);
     }
@@ -299,6 +301,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     if (idx < 0) return;
     final tab = state.sessions[idx];
     _disposeEntryStreams(tab);
+    tab.controller.dispose();
     final remaining = List<TerminalSessionEntry>.from(state.sessions)..removeAt(idx);
     var nextKey = state.activeKey;
     if (nextKey == key) {
@@ -310,6 +313,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
   void closeAll() {
     for (final tab in state.sessions) {
       _disposeEntryStreams(tab);
+      tab.controller.dispose();
     }
     state = const TerminalSessionsState();
   }
@@ -319,6 +323,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     for (final tab in state.sessions) {
       if (!tab.isDirectSsh) {
         _disposeEntryStreams(tab);
+        tab.controller.dispose();
       } else {
         remaining.add(tab);
       }
@@ -328,6 +333,50 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
       nextKey = remaining.isNotEmpty ? remaining.last.key : '';
     }
     state = state.copyWith(sessions: remaining, activeKey: nextKey);
+  }
+
+  TerminalSessionEntry? _resolveEntry(String? key) {
+    if (key != null && key.isNotEmpty) {
+      return state.sessions.where((s) => s.key == key).firstOrNull;
+    }
+    return state.activeSession;
+  }
+
+  Future<String?> copySelection([String? key]) async {
+    final entry = _resolveEntry(key);
+    if (entry == null) return null;
+    final selection = entry.controller.selection;
+    if (selection == null) return null;
+    final text = entry.terminal.buffer.getText(selection);
+    await Clipboard.setData(ClipboardData(text: text));
+    entry.controller.clearSelection();
+    return text;
+  }
+
+  Future<bool> pasteFromClipboard([String? key]) async {
+    final entry = _resolveEntry(key);
+    if (entry == null) return false;
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text == null || text.isEmpty) return false;
+    if (state.ctrlActive || state.altActive) {
+      state = state.copyWith(ctrlActive: false, altActive: false);
+    }
+    entry.terminal.paste(text);
+    entry.controller.clearSelection();
+    return true;
+  }
+
+  void selectAll([String? key]) {
+    final entry = _resolveEntry(key);
+    if (entry == null) return;
+    final height = entry.terminal.buffer.height;
+    if (height <= 0) return;
+    entry.controller.setSelection(
+      entry.terminal.buffer.createAnchor(0, 0),
+      entry.terminal.buffer.createAnchor(entry.terminal.viewWidth, height - 1),
+      mode: SelectionMode.line,
+    );
   }
 
   void toggleCtrl() {
@@ -353,6 +402,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
   void dispose() {
     for (final tab in state.sessions) {
       _disposeEntryStreams(tab);
+      tab.controller.dispose();
     }
     super.dispose();
   }

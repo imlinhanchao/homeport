@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Config holds runtime settings for the Server Master daemon.
+// Config holds runtime settings for the Homeport daemon.
 type Config struct {
 	ListenAddr string
 	DataDir    string
@@ -20,7 +20,7 @@ type Config struct {
 // Load resolves configuration from flags/env and ensures persistent MasterKey and JWTSecret exist.
 func Load(listenAddr, dataDir string) (*Config, error) {
 	if listenAddr == "" {
-		if v := os.Getenv("SERVER_MASTER_LISTEN"); v != "" {
+		if v := os.Getenv("HOMEPORT_LISTEN"); v != "" {
 			listenAddr = v
 		} else if p := os.Getenv("PORT"); p != "" {
 			if strings.HasPrefix(p, ":") {

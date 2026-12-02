@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 // Engine evaluates alert rules with scope matching, duration debounce, cooldown, and recovery resolution.

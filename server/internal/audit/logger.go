@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 // Logger writes structured operational audit events to SQLite.

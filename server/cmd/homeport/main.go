@@ -12,17 +12,17 @@ import (
 	"syscall"
 	"time"
 
-	"server-master/internal/agent"
-	"server-master/internal/alert"
-	"server-master/internal/api"
-	"server-master/internal/audit"
-	"server-master/internal/auth"
-	"server-master/internal/config"
-	"server-master/internal/crypto"
-	"server-master/internal/mcp"
-	"server-master/internal/monitor"
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/agent"
+	"homeport/internal/alert"
+	"homeport/internal/api"
+	"homeport/internal/audit"
+	"homeport/internal/auth"
+	"homeport/internal/config"
+	"homeport/internal/crypto"
+	"homeport/internal/mcp"
+	"homeport/internal/monitor"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 func main() {
@@ -41,7 +41,7 @@ func main() {
 func runMCPStdio(args []string) {
 	fs := flag.NewFlagSet("mcp-stdio", flag.ExitOnError)
 	serverURL := fs.String("url", "http://127.0.0.1:8080", "Homeport base URL")
-	token := fs.String("token", os.Getenv("SERVER_MASTER_MCP_TOKEN"), "MCP Bearer Token")
+	token := fs.String("token", os.Getenv("HOMEPORT_MCP_TOKEN"), "MCP Bearer Token")
 	_ = fs.Parse(args)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -62,7 +62,7 @@ func runServe(args []string) {
 		log.Fatalf("load config: %v", err)
 	}
 
-	st, err := store.Open(filepath.Join(cfg.DataDir, "server_master.db"))
+	st, err := store.Open(filepath.Join(cfg.DataDir, "homeport.db"))
 	if err != nil {
 		log.Fatalf("open sqlite: %v", err)
 	}

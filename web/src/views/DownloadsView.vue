@@ -170,7 +170,7 @@ git push origin v1.0.0</pre>
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-semibold">服务端程序（单二进制内嵌 Web 控制台）</h3>
-            <p class="text-sm mt-0.5" style="color: var(--text-secondary)">下载解压后直接运行 <span class="mono">./server-master</span> 即可启动完整服务</p>
+            <p class="text-sm mt-0.5" style="color: var(--text-secondary)">下载解压后直接运行 <span class="mono">./homeport</span> 即可启动完整服务</p>
           </div>
           <span class="ops-badge ops-badge-neutral mono">{{ serverAssets.length }} 个文件</span>
         </div>
@@ -304,7 +304,7 @@ const savingRepo = ref(false)
 
 function classifyAsset(asset: ReleaseAsset): ClassifiedAsset {
   const n = asset.name.toLowerCase()
-  if (n.includes('homeport-server-') || n.includes('server-master-server-') || n.includes('-server-')) {
+  if (n.includes('homeport-server-') || n.includes('-server-')) {
     let label = 'Server 服务端'
     let badge = 'Binary'
     if (n.includes('linux-amd64')) {

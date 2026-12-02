@@ -171,7 +171,7 @@
           <n-input v-model:value="chForm.url" placeholder="https://example.com/webhook" class="mono" />
         </n-form-item>
         <n-form-item label="HMAC 签名密钥 (可选)">
-          <n-input v-model:value="chForm.secret" type="password" show-password-on="click" placeholder="用于 X-ServerMaster-Signature 验签" />
+          <n-input v-model:value="chForm.secret" type="password" show-password-on="click" placeholder="用于 X-Homeport-Signature 验签" />
         </n-form-item>
         <div class="ops-switch-card">
           <div>

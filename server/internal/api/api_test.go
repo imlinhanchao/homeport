@@ -8,15 +8,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"server-master/internal/agent"
-	"server-master/internal/alert"
-	"server-master/internal/audit"
-	"server-master/internal/auth"
-	"server-master/internal/crypto"
-	"server-master/internal/mcp"
-	"server-master/internal/monitor"
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/agent"
+	"homeport/internal/alert"
+	"homeport/internal/audit"
+	"homeport/internal/auth"
+	"homeport/internal/crypto"
+	"homeport/internal/mcp"
+	"homeport/internal/monitor"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 func newTestRouter(t *testing.T) (http.Handler, *store.Store) {
@@ -228,10 +228,10 @@ func TestReleaseConfigAndLatestProxy(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"tag_name":"v1.2.3","name":"Server Master v1.2.3","assets":[{"name":"server-master-android-v1.2.3.apk","size":12345,"browser_download_url":"https://example.com/app.apk","download_count":3}]}`))
+		_, _ = w.Write([]byte(`{"tag_name":"v1.2.3","name":"Homeport v1.2.3","assets":[{"name":"homeport-android-v1.2.3.apk","size":12345,"browser_download_url":"https://example.com/app.apk","download_count":3}]}`))
 	}))
 	defer mockGH.Close()
-	t.Setenv("SERVER_MASTER_GITHUB_API_URL", mockGH.URL)
+	t.Setenv("HOMEPORT_GITHUB_API_URL", mockGH.URL)
 
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/releases/latest?refresh=1", nil))

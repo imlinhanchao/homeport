@@ -6,11 +6,11 @@ import 'ui/auth/master_password_screen.dart';
 import 'ui/shell/adaptive_shell.dart';
 
 void main() {
-  runApp(const ProviderScope(child: ServerMasterApp()));
+  runApp(const ProviderScope(child: HomeportApp()));
 }
 
-class ServerMasterApp extends ConsumerWidget {
-  const ServerMasterApp({super.key});
+class HomeportApp extends ConsumerWidget {
+  const HomeportApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

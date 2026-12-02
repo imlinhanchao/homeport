@@ -14,13 +14,13 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./
 COPY --from=web-builder /src/web/dist ./webdist/dist
-RUN CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -ldflags="-s -w" -o /out/server-master ./cmd/server-master
+RUN CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -ldflags="-s -w" -o /out/homeport ./cmd/homeport
 
 # Stage 3: Minimal runtime image
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
-COPY --from=go-builder /out/server-master /usr/local/bin/server-master
+COPY --from=go-builder /out/homeport /usr/local/bin/homeport
 VOLUME ["/app/data"]
 EXPOSE 8080
-ENTRYPOINT ["server-master", "serve", "--listen", ":8080", "--data", "/app/data"]
+ENTRYPOINT ["homeport", "serve", "--listen", ":8080", "--data", "/app/data"]

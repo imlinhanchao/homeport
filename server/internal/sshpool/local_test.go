@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 func TestLocalServerExecSFTPAndPTY(t *testing.T) {

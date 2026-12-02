@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"server-master/internal/agent"
-	"server-master/internal/audit"
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/agent"
+	"homeport/internal/audit"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 // ToolDef describes an MCP tool schema.

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xterm/xterm.dart';
 import '../../core/api/models.dart';
 import '../../core/platform/screen_wakelock.dart';
 import '../../core/state/app_state.dart';
@@ -9,6 +8,7 @@ import '../../core/state/terminal_sessions_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/ops_widgets.dart';
 import 'agent_sheet.dart';
+import 'interactive_terminal_view.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
 import 'terminal_session_screen.dart';
@@ -393,6 +393,11 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                             child: Text(tab.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                           ),
                           IconButton(
+                            tooltip: '粘贴',
+                            onPressed: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
+                            icon: const Icon(Icons.content_paste_rounded, size: 19, color: Colors.white70),
+                          ),
+                          IconButton(
                             tooltip: 'SFTP 文件',
                             onPressed: () => showModalBottomSheet(
                               context: context,
@@ -424,23 +429,39 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                             child: Column(
                               children: [
                                 Expanded(
-                                  child: TerminalView(
-                                    key: ValueKey(tab.key),
-                                    tab.terminal,
+                                  child: InteractiveTerminalView(
+                                    entry: tab,
                                     autofocus: true,
-                                    backgroundOpacity: 1.0,
+                                    onCopy: () => ref.read(terminalSessionsProvider.notifier).copySelection(tab.key),
+                                    onPaste: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
+                                    onSelectAll: () => ref.read(terminalSessionsProvider.notifier).selectAll(tab.key),
                                   ),
                                 ),
                                 if (!tab.connected)
                                   TerminalDisconnectedBanner(
                                     onReconnect: () => ref.read(terminalSessionsProvider.notifier).reconnect(tab.key),
                                   ),
-                                TerminalKeyBar(
-                                  ctrlActive: tState.ctrlActive,
-                                  altActive: tState.altActive,
-                                  onToggleCtrl: () => ref.read(terminalSessionsProvider.notifier).toggleCtrl(),
-                                  onToggleAlt: () => ref.read(terminalSessionsProvider.notifier).toggleAlt(),
-                                  onSendRaw: (raw) => ref.read(terminalSessionsProvider.notifier).sendRaw(raw),
+                                ListenableBuilder(
+                                  listenable: tab.controller,
+                                  builder: (context, _) => TerminalKeyBar(
+                                    ctrlActive: tState.ctrlActive,
+                                    altActive: tState.altActive,
+                                    hasSelection: tab.controller.selection != null,
+                                    onToggleCtrl: () => ref.read(terminalSessionsProvider.notifier).toggleCtrl(),
+                                    onToggleAlt: () => ref.read(terminalSessionsProvider.notifier).toggleAlt(),
+                                    onSendRaw: (raw) => ref.read(terminalSessionsProvider.notifier).sendRaw(raw),
+                                    onCopy: () async {
+                                      final copied = await ref.read(terminalSessionsProvider.notifier).copySelection(tab.key);
+                                      if (copied != null && copied.isNotEmpty && context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                          ..hideCurrentSnackBar()
+                                          ..showSnackBar(
+                                            const SnackBar(content: Text('已复制到剪贴板'), duration: Duration(seconds: 1)),
+                                          );
+                                      }
+                                    },
+                                    onPaste: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
+                                  ),
                                 ),
                               ],
                             ),

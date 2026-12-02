@@ -1,14 +1,14 @@
 services:
-  server-master:
+  homeport:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    container_name: server-master
+    container_name: homeport
     restart: unless-stopped
     ports:
       - "8080:8080"
     volumes:
-      - server_master_data:/app/data
+      - homeport_data:/app/data
     environment:
       - TZ=Asia/Shanghai
       # Optional: specify fixed 64-hex-char MASTER_KEY & JWT_SECRET, or auto-generated in /app/data
@@ -16,4 +16,4 @@ services:
       # - JWT_SECRET=
 
 volumes:
-  server_master_data:
+  homeport_data:

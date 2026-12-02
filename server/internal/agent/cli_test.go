@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 func TestExtractToolCallsAndStreamFilter(t *testing.T) {

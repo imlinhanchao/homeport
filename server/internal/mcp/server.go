@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"server-master/internal/audit"
-	"server-master/internal/crypto"
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/audit"
+	"homeport/internal/crypto"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 // Server implements MCP over Streamable HTTP (/mcp) and legacy HTTP+SSE (/mcp/sse + /mcp/message).

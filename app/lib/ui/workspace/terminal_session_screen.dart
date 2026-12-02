@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xterm/xterm.dart';
 import '../../core/api/models.dart';
 import '../../core/platform/screen_wakelock.dart';
 import '../../core/state/app_state.dart';
@@ -9,6 +8,7 @@ import '../../core/state/terminal_sessions_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/ops_widgets.dart';
 import 'agent_sheet.dart';
+import 'interactive_terminal_view.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
 
@@ -353,9 +353,13 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                   ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_horiz_rounded, size: 20, color: Colors.white70),
-                    onSelected: (action) {
+                    onSelected: (action) async {
                       if (action == 'snippets') {
-                        _showSnippets(tab);
+                        await _showSnippets(tab);
+                      } else if (action == 'paste') {
+                        await ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key);
+                      } else if (action == 'select_all') {
+                        ref.read(terminalSessionsProvider.notifier).selectAll(tab.key);
                       } else if (action == 'reconnect') {
                         ref.read(terminalSessionsProvider.notifier).reconnect(tab.key);
                       } else if (action == 'close') {
@@ -366,6 +370,8 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                       }
                     },
                     itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'paste', child: Text('粘贴剪贴板')),
+                      const PopupMenuItem(value: 'select_all', child: Text('全选终端内容')),
                       const PopupMenuItem(value: 'snippets', child: Text('快捷命令片段')),
                       const PopupMenuItem(value: 'reconnect', child: Text('重新连接')),
                       PopupMenuItem(value: 'close', child: Text('关闭当前会话', style: TextStyle(color: c.crit))),
@@ -383,24 +389,40 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                     child: Column(
                       children: [
                         Expanded(
-                          child: TerminalView(
-                            key: ValueKey(tab.key),
-                            tab.terminal,
+                          child: InteractiveTerminalView(
+                            entry: tab,
                             autofocus: true,
-                            backgroundOpacity: 1.0,
+                            onCopy: () => ref.read(terminalSessionsProvider.notifier).copySelection(tab.key),
+                            onPaste: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
+                            onSelectAll: () => ref.read(terminalSessionsProvider.notifier).selectAll(tab.key),
                           ),
                         ),
                         if (!tab.connected)
                           TerminalDisconnectedBanner(
                             onReconnect: () => ref.read(terminalSessionsProvider.notifier).reconnect(tab.key),
                           ),
-                        TerminalKeyBar(
-                          ctrlActive: tState.ctrlActive,
-                          altActive: tState.altActive,
-                          onToggleCtrl: () => ref.read(terminalSessionsProvider.notifier).toggleCtrl(),
-                          onToggleAlt: () => ref.read(terminalSessionsProvider.notifier).toggleAlt(),
-                          onSendRaw: (raw) => ref.read(terminalSessionsProvider.notifier).sendRaw(raw),
-                          onShowSnippets: () => _showSnippets(tab),
+                        ListenableBuilder(
+                          listenable: tab.controller,
+                          builder: (context, _) => TerminalKeyBar(
+                            ctrlActive: tState.ctrlActive,
+                            altActive: tState.altActive,
+                            hasSelection: tab.controller.selection != null,
+                            onToggleCtrl: () => ref.read(terminalSessionsProvider.notifier).toggleCtrl(),
+                            onToggleAlt: () => ref.read(terminalSessionsProvider.notifier).toggleAlt(),
+                            onSendRaw: (raw) => ref.read(terminalSessionsProvider.notifier).sendRaw(raw),
+                            onShowSnippets: () => _showSnippets(tab),
+                            onCopy: () async {
+                              final copied = await ref.read(terminalSessionsProvider.notifier).copySelection(tab.key);
+                              if (copied != null && copied.isNotEmpty && context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    const SnackBar(content: Text('已复制到剪贴板'), duration: Duration(seconds: 1)),
+                                  );
+                              }
+                            },
+                            onPaste: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
+                          ),
                         ),
                       ],
                     ),

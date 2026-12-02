@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"server-master/internal/auth"
-	"server-master/internal/store"
+	"homeport/internal/auth"
+	"homeport/internal/store"
 )
 
 func (a *App) handleListAlerts(w http.ResponseWriter, r *http.Request) {

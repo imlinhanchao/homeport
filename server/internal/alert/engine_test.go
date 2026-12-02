@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 type captureBroadcaster struct {

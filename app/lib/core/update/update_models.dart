@@ -151,7 +151,7 @@ int compareSemanticVersions(String v1, String v2) {
 
 bool _isClientAsset(ReleaseAssetInfo asset) {
   final lower = asset.name.toLowerCase();
-  if (lower.contains('server-master-server-')) return false;
+  if (lower.contains('homeport-server-') || lower.contains('-server-')) return false;
   if (lower.contains('sha256') || lower.endsWith('.txt') || lower.endsWith('.sha256')) {
     return false;
   }

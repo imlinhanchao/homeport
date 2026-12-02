@@ -18,7 +18,7 @@ func TestTOTPGenerateAndValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateTOTPSecret: %v", err)
 	}
-	uri := BuildOTPAuthURI("ServerMaster", "admin", gen)
+	uri := BuildOTPAuthURI("Homeport", "admin", gen)
 	if len(uri) < 20 {
 		t.Fatalf("unexpected otpauth URI: %s", uri)
 	}

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 type SyncGroupItem struct {

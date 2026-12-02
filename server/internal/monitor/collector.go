@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 // SampleHandler is invoked whenever a metrics sample is collected or a server status changes.

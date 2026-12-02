@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 // GetServerRecord returns the stored server record for a server ID.

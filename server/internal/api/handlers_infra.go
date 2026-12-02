@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 func (a *App) enrichCredentialFlags(c *store.Credential) {

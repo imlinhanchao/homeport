@@ -2,17 +2,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:server_master_app/core/agent/command_safety.dart';
-import 'package:server_master_app/core/api/models.dart';
-import 'package:server_master_app/core/ssh/direct_metrics_collector.dart';
-import 'package:server_master_app/core/state/app_state.dart';
-import 'package:server_master_app/core/storage/local_config_store.dart';
-import 'package:server_master_app/core/storage/local_vault_store.dart';
-import 'package:server_master_app/core/theme/app_theme.dart';
-import 'package:server_master_app/main.dart';
-import 'package:server_master_app/ui/alerts/alerts_screen.dart';
-import 'package:server_master_app/ui/auth/master_password_screen.dart';
-import 'package:server_master_app/ui/shell/adaptive_shell.dart';
+import 'package:homeport_app/core/agent/command_safety.dart';
+import 'package:homeport_app/core/api/models.dart';
+import 'package:homeport_app/core/ssh/direct_metrics_collector.dart';
+import 'package:homeport_app/core/state/app_state.dart';
+import 'package:homeport_app/core/storage/local_config_store.dart';
+import 'package:homeport_app/core/storage/local_vault_store.dart';
+import 'package:homeport_app/core/theme/app_theme.dart';
+import 'package:homeport_app/main.dart';
+import 'package:homeport_app/ui/alerts/alerts_screen.dart';
+import 'package:homeport_app/ui/auth/master_password_screen.dart';
+import 'package:homeport_app/ui/shell/adaptive_shell.dart';
 
 void main() {
   group('VaultCipher & LocalVaultStore', () {
@@ -280,7 +280,7 @@ Microsoft Windows 11 Pro (64-bit)
   });
 
   group('Standalone-first UI & Navigation', () {
-    testWidgets('ServerMasterApp boots directly into AdaptiveShell in standalone mode', (tester) async {
+    testWidgets('HomeportApp boots directly into AdaptiveShell in standalone mode', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -295,14 +295,14 @@ Microsoft Windows 11 Pro (64-bit)
                   ),
                 )),
           ],
-          child: const ServerMasterApp(),
+          child: const HomeportApp(),
         ),
       );
       await tester.pump();
       expect(find.byType(AdaptiveShell), findsOneWidget);
     });
 
-    testWidgets('ServerMasterApp shows MasterPasswordUnlockScreen when vault is locked', (tester) async {
+    testWidgets('HomeportApp shows MasterPasswordUnlockScreen when vault is locked', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -319,7 +319,7 @@ Microsoft Windows 11 Pro (64-bit)
                   ),
                 )),
           ],
-          child: const ServerMasterApp(),
+          child: const HomeportApp(),
         ),
       );
       await tester.pump();

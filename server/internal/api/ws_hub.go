@@ -10,10 +10,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"server-master/internal/audit"
-	"server-master/internal/auth"
-	"server-master/internal/sshpool"
-	"server-master/internal/store"
+	"homeport/internal/audit"
+	"homeport/internal/auth"
+	"homeport/internal/sshpool"
+	"homeport/internal/store"
 )
 
 var wsUpgrader = websocket.Upgrader{

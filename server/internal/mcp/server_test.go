@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"server-master/internal/audit"
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/audit"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 func TestMCPScopeAndAllowlist(t *testing.T) {

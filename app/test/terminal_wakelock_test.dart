@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:server_master_app/core/platform/screen_wakelock.dart';
-import 'package:server_master_app/core/state/app_state.dart';
-import 'package:server_master_app/core/state/terminal_sessions_state.dart';
-import 'package:server_master_app/core/storage/local_config_store.dart';
-import 'package:server_master_app/core/theme/app_theme.dart';
-import 'package:server_master_app/ui/workspace/terminal_session_screen.dart';
+import 'package:homeport_app/core/platform/screen_wakelock.dart';
+import 'package:homeport_app/core/state/app_state.dart';
+import 'package:homeport_app/core/state/terminal_sessions_state.dart';
+import 'package:homeport_app/core/storage/local_config_store.dart';
+import 'package:homeport_app/core/theme/app_theme.dart';
+import 'package:homeport_app/ui/workspace/terminal_session_screen.dart';
 
 class _FakeTerminalSessionsController extends TerminalSessionsController {
   _FakeTerminalSessionsController(super.ref, TerminalSessionsState initial) {

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// RunStdioBridge bridges newline-delimited JSON-RPC from stdin to a remote Server Master /mcp HTTP endpoint.
+// RunStdioBridge bridges newline-delimited JSON-RPC from stdin to a remote Homeport /mcp HTTP endpoint.
 func RunStdioBridge(ctx context.Context, serverURL, token string) error {
 	endpoint := strings.TrimRight(serverURL, "/")
 	if !strings.HasSuffix(endpoint, "/mcp") {

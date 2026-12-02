@@ -12,7 +12,7 @@
 | iOS (`PRODUCT_BUNDLE_IDENTIFIER`) | `app/ios/Runner.xcodeproj/project.pbxproj` | `org.hancel.homeport` |
 | Linux (`APPLICATION_ID`) | `app/linux/CMakeLists.txt` | `org.hancel.homeport` |
 
-> 注：`app/pubspec.yaml` 中的 `name: server_master_app` 为 Dart 内部包名，保持不变以免影响内部 `package:server_master_app/...` 引用。
+> 注：`app/pubspec.yaml` 中的 `name: homeport_app` 为 Dart 内部包名，供内部 `package:homeport_app/...` 引用。
 
 ---
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// User represents an account in Server Master.
+// User represents an account in Homeport.
 type User struct {
 	ID            string `json:"id"`
 	Username      string `json:"username"`

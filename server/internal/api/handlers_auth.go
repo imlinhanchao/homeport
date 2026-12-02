@@ -8,9 +8,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"server-master/internal/auth"
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/auth"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

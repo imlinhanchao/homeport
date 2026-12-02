@@ -5,19 +5,25 @@ import '../../core/theme/app_theme.dart';
 class TerminalKeyBar extends StatelessWidget {
   final bool ctrlActive;
   final bool altActive;
+  final bool hasSelection;
   final VoidCallback onToggleCtrl;
   final VoidCallback onToggleAlt;
   final void Function(String raw) onSendRaw;
   final VoidCallback? onShowSnippets;
+  final VoidCallback? onCopy;
+  final VoidCallback? onPaste;
 
   const TerminalKeyBar({
     super.key,
     required this.ctrlActive,
     required this.altActive,
+    this.hasSelection = false,
     required this.onToggleCtrl,
     required this.onToggleAlt,
     required this.onSendRaw,
     this.onShowSnippets,
+    this.onCopy,
+    this.onPaste,
   });
 
   @override
@@ -33,6 +39,15 @@ class TerminalKeyBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         children: [
+          if (hasSelection && onCopy != null)
+            _keyBtn(
+              context,
+              '复制',
+              onCopy!,
+              key: const Key('terminal_keybar_copy_btn'),
+              icon: Icons.copy_rounded,
+              highlight: c.ok,
+            ),
           if (onShowSnippets != null)
             _keyBtn(
               context,
@@ -40,6 +55,14 @@ class TerminalKeyBar extends StatelessWidget {
               onShowSnippets!,
               icon: Icons.code_rounded,
               highlight: c.brand,
+            ),
+          if (onPaste != null)
+            _keyBtn(
+              context,
+              '粘贴',
+              onPaste!,
+              key: const Key('terminal_keybar_paste_btn'),
+              icon: Icons.content_paste_rounded,
             ),
           _modBtn(context, 'CTRL', ctrlActive, onToggleCtrl),
           _modBtn(context, 'ALT', altActive, onToggleAlt),
@@ -99,10 +122,12 @@ class TerminalKeyBar extends StatelessWidget {
     BuildContext context,
     String label,
     VoidCallback onTap, {
+    Key? key,
     IconData? icon,
     Color? highlight,
   }) {
     return Padding(
+      key: key,
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Material(
         color: Colors.white.withValues(alpha: 0.08),

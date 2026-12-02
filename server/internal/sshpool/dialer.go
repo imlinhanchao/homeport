@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 type pooledClient struct {

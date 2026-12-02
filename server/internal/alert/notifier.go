@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"time"
 
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 // EventBroadcaster pushes real-time alert events to connected WebSocket clients.
@@ -62,7 +62,7 @@ func (n *Notifier) Dispatch(ctx context.Context, ev store.AlertEvent, channelIDs
 	}
 }
 
-// SendWebhook posts a structured JSON payload to a webhook URL, optionally signing with X-ServerMaster-Signature.
+// SendWebhook posts a structured JSON payload to a webhook URL, optionally signing with X-Homeport-Signature.
 func (n *Notifier) SendWebhook(ctx context.Context, cfg store.WebhookConfig, payload any) error {
 	body, err := json.Marshal(map[string]any{
 		"source":    "homeport",
@@ -86,7 +86,7 @@ func (n *Notifier) SendWebhook(ctx context.Context, cfg store.WebhookConfig, pay
 	if cfg.Secret != "" {
 		mac := hmac.New(sha256.New, []byte(cfg.Secret))
 		_, _ = mac.Write(body)
-		req.Header.Set("X-ServerMaster-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		req.Header.Set("X-Homeport-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
 
 	resp, err := n.client.Do(req)

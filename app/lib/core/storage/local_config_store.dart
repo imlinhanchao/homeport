@@ -107,13 +107,13 @@ class LocalConfigStore {
     final home = Platform.environment['HOME'];
     final appData = Platform.environment['APPDATA'];
     if (Platform.isWindows && appData != null && appData.isNotEmpty) {
-      final dir = Directory('$appData\\server_master');
+      final dir = Directory('$appData\\homeport');
       await dir.create(recursive: true);
       _cachedDir = dir;
       return _cachedDir!;
     }
     if (home != null && home.isNotEmpty) {
-      final dir = Directory('$home/.config/server_master');
+      final dir = Directory('$home/.config/homeport');
       await dir.create(recursive: true);
       _cachedDir = dir;
       return _cachedDir!;
@@ -123,7 +123,7 @@ class LocalConfigStore {
     try {
       final appFiles = Directory('${Directory.systemTemp.parent.path}/files');
       if (await appFiles.exists()) {
-        final dir = Directory('${appFiles.path}/server_master');
+        final dir = Directory('${appFiles.path}/homeport');
         await dir.create(recursive: true);
         _cachedDir = dir;
         return _cachedDir!;
@@ -133,7 +133,7 @@ class LocalConfigStore {
     }
 
     // 4. Fallback system temp
-    final tmpDir = Directory('${Directory.systemTemp.path}/server_master');
+    final tmpDir = Directory('${Directory.systemTemp.path}/homeport');
     await tmpDir.create(recursive: true);
     _cachedDir = tmpDir;
     return _cachedDir!;
@@ -144,7 +144,7 @@ class LocalConfigStore {
     final dir = await resolveStorageDir();
     final sep = Platform.isWindows ? '\\' : '/';
     if (dir.path == '/data/storage/el2/base/files') {
-      _cachedFile = File('${dir.path}${sep}server_master_config.json');
+      _cachedFile = File('${dir.path}${sep}homeport_config.json');
     } else {
       _cachedFile = File('${dir.path}${sep}config.json');
     }

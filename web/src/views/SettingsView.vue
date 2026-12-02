@@ -58,7 +58,7 @@
               <div>
                 <div class="text-sm font-semibold">原生 MCP Server 端点已就绪</div>
                 <div class="text-xs mono mt-1" style="color: var(--text-secondary)">
-                  Streamable HTTP: {{ originUrl }}/mcp · Legacy SSE: {{ originUrl }}/mcp/sse · CLI 桥接: server-master mcp-stdio
+                  Streamable HTTP: {{ originUrl }}/mcp · Legacy SSE: {{ originUrl }}/mcp/sse · CLI 桥接: homeport mcp-stdio
                 </div>
               </div>
               <n-button type="primary" size="small" @click="openMCPModal()">生成 MCP Token</n-button>

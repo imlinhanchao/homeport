@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 func TestTwoWaySyncLWWAndTombstones(t *testing.T) {

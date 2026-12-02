@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 const maxCommandOutputBytes = 256 * 1024

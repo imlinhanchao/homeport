@@ -10,10 +10,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"server-master/internal/agent"
-	"server-master/internal/auth"
-	"server-master/internal/crypto"
-	"server-master/internal/store"
+	"homeport/internal/agent"
+	"homeport/internal/auth"
+	"homeport/internal/crypto"
+	"homeport/internal/store"
 )
 
 func (a *App) handleListLLMProviders(w http.ResponseWriter, r *http.Request) {
@@ -474,7 +474,7 @@ func (a *App) handleCreateMCPToken(w http.ResponseWriter, r *http.Request) {
 		"stdio_config": map[string]any{
 			"mcpServers": map[string]any{
 				"homeport": map[string]any{
-					"command": "server-master",
+					"command": "homeport",
 					"args":    []string{"mcp-stdio", "--url", baseURL, "--token", plainToken},
 				},
 			},

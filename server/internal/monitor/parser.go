@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"server-master/internal/store"
+	"homeport/internal/store"
 )
 
 // CompositeProbeCommand runs a single read-only SSH command supporting both Linux (/proc) and macOS (Darwin).

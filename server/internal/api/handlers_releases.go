@@ -32,7 +32,7 @@ type cachedRelease struct {
 }
 
 func githubAPIBaseURL() string {
-	if base := strings.TrimSpace(os.Getenv("SERVER_MASTER_GITHUB_API_URL")); base != "" {
+	if base := strings.TrimSpace(os.Getenv("HOMEPORT_GITHUB_API_URL")); base != "" {
 		return strings.TrimRight(base, "/")
 	}
 	return "https://api.github.com"
@@ -124,7 +124,7 @@ func (a *App) handleGetLatestRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "server-master-release-client")
+	req.Header.Set("User-Agent", "homeport-release-client")
 
 	client := &http.Client{Timeout: 12 * time.Second}
 	resp, err := client.Do(req)
