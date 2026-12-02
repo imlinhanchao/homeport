@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="母港 Homeport">
+  <rect width="64" height="64" rx="14" fill="#F3EEE4"/>
+  <path d="M17 52 V31 A15 15 0 0 1 47 31 V52" fill="none" stroke="#14110C" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="32" cy="40" r="5.2" fill="#F2A33C"/>
+</svg>
