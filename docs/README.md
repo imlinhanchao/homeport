@@ -1,10 +1,10 @@
-# 母港 Homeport · 产品网站（docs）
+# Homeport · 母港 — 产品网站（docs）
 
-> 为服务器，留一盏灯。
+> 安静值守，随时接手。
 
-这是 **Homeport / 母港** 的产品官网：一套编辑设计（editorial）风格的静态站点，视觉语言取自高级时装杂志式版面——米白纸面、Didone 衬线、极细字距的等宽标签、琥珀色的一盏灯、大量留白与慢速动效；内容与信息全部来自 Homeport 真实的产品能力。
+这是 **Homeport / 母港** 的产品官网。版式与信息密度参考 **Echo 主页**（`audio_book/echo-app/docs`）的布局与组件语言——紧凑的双栏 Hero、产品卡片、表格化参数、平台下载卡；**配色严格对齐 Homeport App 当前主题**（`app/lib/core/theme/app_theme.dart` 中的 `OpsColors`），而不是参考站的暖金色。
 
-站点为纯静态 HTML / CSS / JS：无构建步骤、无外部运行时依赖（字体已本地化），可以直接放到任意静态服务器或 GitHub Pages 的 `/docs` 目录。
+纯静态 HTML / CSS / JS，可直接放到任意静态服务器，或作为 GitHub Pages 的 `/docs` 目录。
 
 ## 本地预览
 
@@ -14,59 +14,72 @@ python3 -m http.server 8080
 # 打开 http://localhost:8080
 ```
 
-也可以直接用浏览器打开 `index.html`（少数浏览器对本地字体/剪贴板的限制不影响阅读）。
-
 ## 目录结构
 
 ```text
 docs/
-├── index.html                  # 单页站点
+├── index.html               # 单页站点
 ├── assets/
 │   ├── css/
-│   │   ├── fonts.css           # 自托管拉丁字体 @font-face
-│   │   ├── tokens.css          # 三层设计令牌：原始 → 语义 → 主题（明 / 暗）
-│   │   ├── site.css            # 壳层、Hero、能力卡片与动效
-│   │   └── sections.css        # 双模、App、时刻、夜间章节、问答、下载、页脚
-│   ├── js/site.js              # 渐进增强交互：主题、揭示、按钮、菜单、横向滚动
-│   ├── fonts/                  # Bodoni Moda / Inter / JetBrains Mono / Noto Serif CJK 子集
+│   │   ├── fonts.css        # Inter / JetBrains Mono 自托管字体
+│   │   ├── tokens.css       # 设计令牌：App 同款明暗双主题
+│   │   └── site.css         # 组件与响应式
+│   ├── js/site.js           # 主题、滚动导航、双模 Tab、Release、复制、平台推荐
+│   ├── fonts/               # 仅拉丁字体（中文使用系统字体，见许可证说明）
 │   └── img/
-│       ├── favicon.svg         # 母港「港门」标记
-│       ├── og-cover.png        # 社交分享封面
-│       └── app-*.png           # Android 模拟器实拍 App 界面（主机 / 监控 / 告警）
-├── scripts/subset-cjk-font.sh  # 依据页面用字重新生成中文字体子集
+│       ├── favicon.svg      # App 同款深色底「港门」标记
+│       ├── og-cover.png     # 社交分享封面
+│       └── app-*.png        # Android 模拟器实拍 App 界面
 └── README.md
 ```
 
-## 设计系统摘要
+## 设计系统
 
-- **色彩**：纸面 `#F3EEE4`、墨 `#14110C`、夜海 `#0B111E`、灯 `#F2A33C`。琥珀只作品牌与状态灯，红 / 绿严格用于告警语义（与 `design/logo/README.md` 的品牌规则一致）。
-- **字体**：Bodoni Moda（拉丁展示）、Noto Serif CJK SC（中文标题，按页面用字做了本地子集）、Inter（正文拉丁）、JetBrains Mono（技术标签）。正文中文回落到系统字体（PingFang SC / HarmonyOS Sans / Microsoft YaHei / Noto Sans CJK），保证多端观感自然。
-- **排版**：8pt 间距体系、`rem` 字号阶、正文 ≥ 14px；展示字号使用 `clamp()` 流体缩放，并同时受视口高度约束（`min(vw, vh)`），因此在 1920×1080 @125% 缩放的笔电视口（约 1536×730 CSS px）上首屏仍能完整看到标题、CTA 与港门图版。
-- **主题**：默认日间，`localStorage` 记忆用户的夜间选择；两套主题都由语义令牌推导，并非简单反色。
-- **动效**：只动 `transform` / `opacity`，100–1100ms，`prefers-reduced-motion` 下全部降级为静态；滚动揭示、逐行点亮、数据描线、灯点呼吸均为渐进增强。
-- **无障碍**：语义化 landmark、跳转链接、键盘可达、可见焦点环、`details/summary` 问答、`tablist` 双模切换、`aria-hidden` 装饰性界面示意、对比度按 WCAG AA 设计。
+### 配色（对齐 App）
+
+| 令牌 | 暗色（默认） | 浅色 |
+| --- | --- | --- |
+| 画布 `--bg` | `#0A0D12` | `#F4F5F7` |
+| 卡片 `--bg-elevated` | `#131820` | `#FFFFFF` |
+| 分层 `--bg-soft` | `#1A212C` | `#ECEFF3` |
+| 描边 `--line` | `#232C3A` | `#E3E7EE` |
+| 文字 `--ink` | `#F3F5F8` | `#0F141B` |
+| 品牌 / 主操作 `--primary` | `#F2A33C` | `#D98218`（填充）/ `#8F4F08`（文字） |
+| 信息蓝 `--info` | `#38BDF8` | `#0369A1` |
+| 成功 / 告警 / 危险 | `#22C55E` / `#F59E0B` / `#EF4444` | `#15803D` / `#9A4508` / `#B91C1C` |
+| 终端 `--terminal-bg` | `#07090D` | `#0A0D12` |
+
+颜色来自 `OpsColors.dark` / `OpsColors.light`：深海军黑画布、琥珀品牌色与信息蓝/绿/红状态色。浅色主题保留 App 品牌琥珀 `#D98218` 作为填充按钮底色（配深色文字），文字/图标类强调色则用同色相加深的 `#8F4F08` 以满足 WCAG AA。
+
+### 排版与布局
+
+- 正文/标题使用 **Inter + 系统中文字体**（PingFang SC / HarmonyOS Sans / Microsoft YaHei / Noto Sans CJK），与 App 的原生字体观感一致；中文不额外打包 webfont。
+- 等宽使用 JetBrains Mono（版本号、代码、指标标签）。
+- 容器宽 `1120px`，8pt 间距体系，卡片圆角 16px，控件 12px。
+- 暗色为默认主题，浅色为“日光”主题；选择写入 `localStorage`，键名 `homeport-site-theme`。
+
+### 交互
+
+- 双模对比用 `role="tablist"` Tab 组件，支持方向键 / Home / End。
+- 下载区自动读取 `imlinhanchao/homeport` 的 GitHub 最新 Release（版本、日期、资产、SHA-256；缓存 5 分钟，失败时静态兜底）。
+- 自动识别系统（Android / iOS / HarmonyOS / Windows / macOS / Linux）并推荐对应下载卡，主按钮与资产文件名/体积同步更新。
+- 支持“GitHub 直连 / ghfast.top 加速镜像”线路切换，持久化到 `localStorage`；镜像只重写 Release 资产下载地址，文档与 GitHub 页面链接保持不变。
+- iOS 暂未随 Release 分发：iOS 卡片与主按钮会显示安装/源码构建入口；服务端二进制按当前系统匹配（Linux/macOS amd64·arm64、Windows amd64）。
+- 代码块一键复制；导航滚动高亮；首屏与卡片轻量滚动揭示（尊重 `prefers-reduced-motion`）。
+- 表格容器可键盘聚焦横向滚动，移动端表格不撑破页面。
 
 ## App 截图
 
-`assets/img/app-hosts.png`、`app-detail.png`、`app-alerts.png` 均截取自 **Android 模拟器**
-（`Medium_Phone_API_37.0`，1080 × 2400）上真实运行的 Homeport Flutter App，而不是手绘示意图。
+`assets/img/app-hosts.png`、`app-detail.png`、`app-alerts.png` 截取自 **Android 模拟器**
+（`Medium_Phone_API_37.0`，1080 × 2400）上真实运行的 Homeport Flutter App，不是手绘示意图。
 
-截图使用的演示服务端与主机数据均为虚构：主机名（`web-01`、`db-01`、`edge-hk` 等）、
-内网地址、指标曲线与告警事件都由本地演示环境生成，不包含任何真实基础设施信息。
-如需重新截图，可在模拟器里登录一个演示用 Homeport 服务端，再按相同页面截取并替换同名文件。
-
-## 编辑指南
-
-- **文案**：直接改 `index.html`，中文标题类内容使用 `.serif` 字体栈。
-- **链接**：GitHub 地址统一为 `https://github.com/imlinhanchao/svr`；如仓库迁移，可全局替换。
-- **颜色 / 间距 / 动效**：只改 `tokens.css` 中的语义层，组件样式不出现裸色值。
-- **更换中文展示字体**：修改 `scripts/subset-cjk-font.sh` 中的字体路径后重新运行；或直接替换 `assets/fonts/homeport-serif-cjk.woff2`。
+截图使用虚构演示数据（`web-01`、`db-01`、`edge-hk` 等主机与 127.0.0.x 内网地址），指标曲线与告警均为本地演示环境生成；真实服务端与数据库未被修改，也未出现在图片中。
 
 ## 部署
 
-**GitHub Pages**：在仓库 Settings → Pages 中选择 *Deploy from a branch*，分支 `main`、目录 `/docs` 即可。
+**GitHub Pages**：仓库 Settings → Pages → *Deploy from a branch*，分支 `main`、目录 `/docs`。
 
-**任意静态服务器**（Nginx 示例）：
+**Nginx 示例**：
 
 ```nginx
 location /homeport/ {
@@ -82,9 +95,7 @@ location /homeport/assets/fonts/ {
 
 ## 字体许可
 
-- **Bodoni Moda** — SIL Open Font License 1.1
 - **Inter** — SIL Open Font License 1.1
 - **JetBrains Mono** — SIL Open Font License 1.1
-- **Noto Serif CJK SC** — SIL Open Font License 1.1（本站使用 `fontTools` 按页面用字生成子集，仅含页面实际出现的字形）
 
-详见 `assets/fonts/LICENSES.md`。
+详见 `assets/fonts/LICENSES.md`。中文使用系统字体，不随站点分发。

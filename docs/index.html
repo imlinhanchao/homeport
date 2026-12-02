@@ -1,35 +1,34 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>母港 Homeport — 自托管服务器监控与运维平台</title>
-  <meta name="description" content="母港 Homeport 是一套自托管优先的服务器监控、SSH/SFTP 运维、分级告警与 AI 排障平台。单机直连与中心化服务端双模一体，原生 MCP，六端同步。">
-  <meta name="theme-color" content="#f3eee4">
+  <title>Homeport · 母港 — 自托管服务器监控与运维平台</title>
+  <meta name="description" content="Homeport（母港）是自托管优先的服务器监控与运维平台：零 Agent SSH 采集、PTY 终端与 SFTP、分级告警、ReAct AI 排障与原生 MCP；单机直连与母港服务端双模一体，覆盖 Android、iOS、HarmonyOS、Web 与桌面。">
+  <meta name="theme-color" content="#0a0d12">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="母港 Homeport — 为服务器，留一盏灯">
-  <meta property="og:description" content="自托管优先的服务器监控与运维平台。SSH / SFTP、实时指标、分级告警、AI 排障与原生 MCP，安静地值守。">
+  <meta property="og:title" content="Homeport · 母港 — 安静值守，随时接手">
+  <meta property="og:description" content="自托管优先的服务器监控与运维平台。零 Agent 采集、SSH/SFTP、分级告警、AI 排障与原生 MCP，六端覆盖。">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:image" content="assets/img/og-cover.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="母港 Homeport — 为服务器，留一盏灯">
+  <meta name="twitter:title" content="Homeport · 母港 — 安静值守，随时接手">
   <meta name="twitter:description" content="自托管优先的服务器监控与运维平台。">
   <meta name="twitter:image" content="assets/img/og-cover.png">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="assets/fonts/homeport-serif-cjk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/bodoni-latin-400-aad168b2.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin-400-56724408.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin-600-56724408.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="assets/css/site.css">
-  <link rel="stylesheet" href="assets/css/sections.css">
   <script>
-    /* 主题：在首帧前恢复用户选择，避免闪烁 */
     (function () {
+      var root = document.documentElement;
       try {
-        var t = localStorage.getItem('homeport-theme');
-        if (t === 'dark' || t === 'light') { document.documentElement.dataset.theme = t; }
-        document.documentElement.classList.add('js');
+        var saved = localStorage.getItem('homeport-site-theme');
+        if (saved === 'light' || saved === 'dark') { root.dataset.theme = saved; }
       } catch (e) {}
+      root.classList.add('js');
     })();
   </script>
   <script type="application/ld+json">
@@ -52,764 +51,585 @@
       <path d="M28 104 V62 A36 36 0 0 1 100 62 V104" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>
       <circle cx="64" cy="80" r="10.5" fill="#F2A33C"/>
     </symbol>
-    <symbol id="i-arrow-r" viewBox="0 0 24 24">
-      <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 3v11m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24">
+      <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="i-arrow-ur" viewBox="0 0 24 24">
-      <path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-arrow-down" viewBox="0 0 24 24">
-      <path d="M12 4v15M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <symbol id="i-github" viewBox="0 0 24 24">
+      <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" fill="currentColor"/>
     </symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24">
-      <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
     </symbol>
     <symbol id="i-copy" viewBox="0 0 24 24">
       <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
       <path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
     </symbol>
     <symbol id="i-check" viewBox="0 0 24 24">
-      <path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
-      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <symbol id="i-pulse" viewBox="0 0 24 24">
+      <path d="M3 12h4l2.5-7 4 14 2.5-7H21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24">
-      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    <symbol id="i-terminal" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="m7.5 9 3 3-3 3M12.5 15h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-github" viewBox="0 0 24 24">
-      <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" fill="currentColor"/>
+    <symbol id="i-bell" viewBox="0 0 24 24">
+      <path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10 20a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-download" viewBox="0 0 24 24">
-      <path d="M12 3v11m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <symbol id="i-sparkles" viewBox="0 0 24 24">
+      <path d="M12 3.5 13.6 9l5.4 1.6-5.4 1.6L12 17.5l-1.6-5.3L5 10.6 10.4 9 12 3.5ZM19 15l.8 2.7 2.7.8-2.7.8L19 22l-.8-2.7-2.7-.8 2.7-.8L19 15Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24">
-      <path d="M3 7h18M3 12h18M3 17h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <symbol id="i-plug" viewBox="0 0 24 24">
+      <path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-5 5 5 5 0 0 1-5-5V8ZM12 16v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-close" viewBox="0 0 24 24">
-      <path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <symbol id="i-sync" viewBox="0 0 24 24">
+      <path d="M4 10a8 8 0 0 1 13.6-4.6L20 8M20 4v4h-4M20 14a8 8 0 0 1-13.6 4.6L4 16M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-key" viewBox="0 0 24 24">
+      <circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="m11 12 8-8M16 4l4 4M14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24">
+      <path d="M6 3h8l4 4v14H6V3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M14 3v4h4M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-database" viewBox="0 0 24 24">
+      <ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="13" y="3" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="3" y="13" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="13" y="13" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M9 21h6M12 17v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24">
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M10.5 5h3M11 18.5h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24">
+      <rect x="3" y="3.5" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="3" y="13.5" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M7 7h.01M7 17h.01M11 7h4M11 17h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24">
+      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M4 7.5 12 12l8-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
   </svg>
 
-  <div class="progress" aria-hidden="true"><span></span></div>
-  <div class="grain" aria-hidden="true"></div>
-
   <header class="site-header" data-header>
-    <div class="wrap site-header__inner">
-      <a class="brand" href="#top" aria-label="母港 Homeport 首页">
-        <svg class="brand__mark" aria-hidden="true"><use href="#i-mark"/></svg>
-        <span class="brand__word">HOMEPORT</span>
-        <span class="brand__cn">母港</span>
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Homeport 母港首页">
+        <span class="brand-logo" aria-hidden="true"><svg><use href="#i-mark"/></svg></span>
+        <span class="brand-text">
+          <span class="brand-name">Homeport · 母港</span>
+          <span class="brand-tagline">自托管运维 · 双模一体</span>
+        </span>
       </a>
 
-      <nav class="nav" aria-label="主导航">
-        <a class="nav__link" href="#capabilities">能力</a>
-        <a class="nav__link" href="#modes">双模</a>
-        <a class="nav__link" href="#app">App</a>
-        <a class="nav__link" href="#security">安全</a>
-        <a class="nav__link" href="#faq">问答</a>
+      <nav class="site-nav" aria-label="页面导航" data-nav>
+        <a href="#features">核心能力</a>
+        <a href="#modes">双模</a>
+        <a href="#app">App</a>
+        <a href="#security">安全</a>
+        <a href="#mcp">MCP</a>
+        <a href="#download">下载</a>
       </nav>
 
-      <div class="site-header__actions">
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换夜间模式" aria-pressed="false">
-          <svg class="theme-toggle__sun" aria-hidden="true"><use href="#i-sun"/></svg>
-          <svg class="theme-toggle__moon" aria-hidden="true"><use href="#i-moon"/></svg>
+      <div class="header-actions">
+        <a class="nav-pill-mobile" href="#download">下载</a>
+        <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="切换主题" title="切换暖墨黑 / 羊皮纸">
+          <svg class="icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
         </button>
-        <a class="bracket-link" href="#download">[ 下载 ]</a>
-        <button class="menu-btn" type="button" data-menu-open aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-nav">
-          <svg aria-hidden="true"><use href="#i-menu"/></svg>
-        </button>
+        <a class="icon-btn" href="https://github.com/imlinhanchao/homeport" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库" title="GitHub 仓库">
+          <svg aria-hidden="true"><use href="#i-github"/></svg>
+        </a>
       </div>
     </div>
   </header>
 
-  <div class="mobile-nav" id="mobile-nav" data-mobile-nav aria-hidden="true">
-    <div class="mobile-nav__top wrap">
-      <a class="brand" href="#top" aria-label="母港 Homeport 首页">
-        <svg class="brand__mark" aria-hidden="true"><use href="#i-mark"/></svg>
-        <span class="brand__word">HOMEPORT</span>
-        <span class="brand__cn">母港</span>
-      </a>
-      <button class="mobile-nav__close" type="button" data-menu-close aria-label="关闭菜单">
-        <svg aria-hidden="true"><use href="#i-close"/></svg>
-      </button>
-    </div>
-    <nav class="mobile-nav__links wrap" aria-label="移动端导航">
-      <a href="#capabilities"><span class="mobile-nav__idx">01</span>能力</a>
-      <a href="#modes"><span class="mobile-nav__idx">02</span>双模</a>
-      <a href="#app"><span class="mobile-nav__idx">03</span>App</a>
-      <a href="#security"><span class="mobile-nav__idx">04</span>安全</a>
-      <a href="#faq"><span class="mobile-nav__idx">05</span>问答</a>
-      <a href="#download"><span class="mobile-nav__idx">06</span>下载</a>
-    </nav>
-    <div class="mobile-nav__foot wrap">
-      <p class="mono-label">为自托管而生 · EST. 2026</p>
-      <button class="theme-toggle theme-toggle--text" type="button" data-theme-toggle aria-label="切换夜间模式" aria-pressed="false">
-        <svg aria-hidden="true"><use href="#i-moon"/></svg><span data-theme-label>夜间</span>
-      </button>
-    </div>
-  </div>
-
   <main id="main">
-    <!-- 01 · HERO -->
-    <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="wrap hero__grid">
-        <div class="hero__copy">
-          <div class="hero__kicker reveal">
-            <span class="bracket">[ 自托管 · 双模一体 ]</span>
-            <span class="mono-label">EST. 2026</span>
-          </div>
-
-          <h1 class="hero__title" id="hero-title">
-            <span class="hero__line"><span>为服务器，</span></span>
-            <span class="hero__line"><span>留一盏灯<span class="hero__dot" aria-hidden="true"></span></span></span>
-          </h1>
-
-          <p class="hero__lede reveal" data-delay="1">
-            母港是一套自托管优先的服务器监控与运维平台。SSH / SFTP、实时指标、分级告警、AI 排障与原生 MCP，收拢在一处——安静地值守，直到你需要它。
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow-pill"><span class="pulse" aria-hidden="true"></span>开源 · 自托管 · 双模一体</span>
+          <h1 class="hero-title">安静值守，<br>随时接手</h1>
+          <p class="hero-sub">
+            Homeport（母港）是一套自托管优先的服务器监控与运维平台。零 Agent SSH 采集、PTY 终端与 SFTP、分级告警、ReAct AI 排障与原生 MCP 收拢在一个客户端里；在线走母港服务端，断网自动切单机直连。
           </p>
-
-          <div class="hero__actions reveal" data-delay="2">
-            <a class="btn btn--solid" href="#download">
-              <span>下载 App</span>
-              <svg class="btn__icon" aria-hidden="true"><use href="#i-arrow-r"/></svg>
+          <div class="hero-actions">
+            <a class="btn-primary" href="#download" data-hero-download>
+              <svg aria-hidden="true"><use href="#i-download"/></svg>
+              <span class="btn-label-group">
+                <strong data-hero-label>下载 Homeport App</strong>
+                <small data-hero-meta>Android · iOS · HarmonyOS · Web</small>
+              </span>
             </a>
-            <a class="btn btn--ghost" href="#capabilities">
-              <span>了解能力</span>
-              <svg class="btn__icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+            <a class="btn-secondary" href="#download">
+              部署母港服务端
+              <svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
             </a>
           </div>
-
-          <ul class="hero__platforms reveal" data-delay="3" aria-label="支持的平台">
-            <li>iOS</li>
-            <li>Android</li>
-            <li>HarmonyOS</li>
-            <li>Web</li>
-            <li>Desktop</li>
-            <li class="hero__platforms-note">六端同步</li>
+          <ul class="hero-specs" aria-label="支持平台与核心特性">
+            <li>Android · iOS · HarmonyOS · Web · Desktop，六端同步</li>
+            <li>SSH / SFTP / ProxyJump · PTY 断线驻留</li>
+            <li>零 Agent 采集 · 5m / 1h 降采样 · 30 天趋势</li>
+            <li>ReAct AI · 分级审批 · 原生 MCP Server</li>
           </ul>
         </div>
 
-        <figure class="gate reveal" data-delay="2" data-gate>
-          <div class="gate__plate">
-            <svg class="gate__art" viewBox="0 0 600 760" role="img" aria-labelledby="gate-title gate-desc">
-              <title id="gate-title">母港港门</title>
-              <desc id="gate-desc">深蓝色夜海上，一道象牙白的拱门与一盏琥珀色的灯，象征母港的品牌标识。</desc>
-              <defs>
-                <linearGradient id="gate-sky" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#0b111e"/>
-                  <stop offset="0.62" stop-color="#0d1626"/>
-                  <stop offset="1" stop-color="#0a0f1a"/>
-                </linearGradient>
-                <linearGradient id="gate-arch" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#f5efe2"/>
-                  <stop offset="0.55" stop-color="#e7dfcf"/>
-                  <stop offset="1" stop-color="#cfc5b2"/>
-                </linearGradient>
-                <radialGradient id="gate-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0" stop-color="#f2a33c" stop-opacity="0.42"/>
-                  <stop offset="0.45" stop-color="#f2a33c" stop-opacity="0.12"/>
-                  <stop offset="1" stop-color="#f2a33c" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="gate-tide" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stop-color="#f2a33c" stop-opacity="0"/>
-                  <stop offset="0.5" stop-color="#f2a33c" stop-opacity="0.8"/>
-                  <stop offset="1" stop-color="#f2a33c" stop-opacity="0"/>
-                </linearGradient>
-                <pattern id="gate-grid" width="60" height="60" patternUnits="userSpaceOnUse">
-                  <path d="M60 0H0v60" fill="none" stroke="#f5efe2" stroke-opacity="0.055" stroke-width="1"/>
-                </pattern>
-                <filter id="gate-blur" x="-60%" y="-60%" width="220%" height="220%">
-                  <feGaussianBlur stdDeviation="26"/>
-                </filter>
-              </defs>
-
-              <rect width="600" height="760" fill="url(#gate-sky)"/>
-              <rect width="600" height="760" fill="url(#gate-grid)"/>
-
-              <g class="gate__stars" fill="#f5efe2" opacity="0.5">
-                <circle cx="88" cy="128" r="1.4"/>
-                <circle cx="486" cy="96" r="1.2"/>
-                <circle cx="530" cy="238" r="1.6"/>
-                <circle cx="122" cy="304" r="1.1"/>
-                <circle cx="452" cy="360" r="1.3"/>
-              </g>
-
-              <g class="gate__horizon" stroke="#f5efe2" stroke-opacity="0.12" stroke-width="1">
-                <line x1="0" y1="612" x2="600" y2="612"/>
-                <line x1="0" y1="648" x2="600" y2="648" stroke-opacity="0.07"/>
-                <line x1="0" y1="684" x2="600" y2="684" stroke-opacity="0.055"/>
-              </g>
-
-              <!-- 港门：品牌标识的纪念性放大 -->
-              <path class="gate__arch" d="M132 646 V318 A168 168 0 0 1 468 318 V646" fill="none" stroke="url(#gate-arch)" stroke-width="52" stroke-linecap="round"/>
-              <path d="M184 646 V330 A116 116 0 0 1 416 330 V646" fill="none" stroke="#f5efe2" stroke-opacity="0.1" stroke-width="1"/>
-
-              <circle cx="300" cy="470" r="150" fill="url(#gate-glow)" class="gate__halo"/>
-              <circle cx="300" cy="470" r="26" fill="#f2a33c" class="gate__lamp"/>
-              <circle cx="300" cy="470" r="44" fill="none" stroke="#f2a33c" stroke-opacity="0.4" class="gate__ring"/>
-
-              <!-- 潮线 -->
-              <g class="gate__tide" stroke="url(#gate-tide)" stroke-width="2" fill="none">
-                <path d="M96 690 C 168 682, 232 698, 300 690 S 432 698, 504 690"/>
-                <path d="M120 712 C 190 706, 244 720, 310 712 S 430 720, 492 712" stroke-opacity="0.55"/>
-              </g>
-
-              <!-- 一艘归港的小船 -->
-              <g class="gate__ship">
-                <line x1="0" y1="0" x2="-42" y2="0" stroke="#f5efe2" stroke-opacity="0.28" stroke-width="1"/>
-                <circle cx="0" cy="0" r="3.4" fill="#f5efe2"/>
-              </g>
-
-              <g fill="#f5efe2" stroke-opacity="0.5">
-                <path d="M36 36h10M36 36v10M564 36h-10M564 36v10M36 724h10M36 724v-10M564 724h-10M564 724v-10" fill="none" stroke="#f5efe2" stroke-opacity="0.28"/>
-              </g>
-            </svg>
-
-            <div class="gate__overlay" aria-hidden="true">
-              <span class="gate__tag gate__tag--tl">母港 · HARBOUR GATE</span>
-              <span class="gate__tag gate__tag--tr">FIG. 01</span>
-              <span class="gate__tag gate__tag--bl">POINT 31.23°N · 121.47°E</span>
-              <span class="gate__tag gate__tag--br">AES-256-GCM</span>
-            </div>
+        <div class="hero-visual">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <div class="device-composition">
+            <figure class="device device-back" aria-hidden="true">
+              <img src="assets/img/app-hosts.png" alt="" width="1080" height="2400" loading="lazy" decoding="async">
+            </figure>
+            <figure class="device device-main">
+              <img src="assets/img/app-detail.png" alt="Homeport App 主机详情界面：CPU 与内存使用率趋势曲线" width="1080" height="2400" decoding="async">
+            </figure>
           </div>
-          <figcaption class="gate__caption">
-            <span class="mono-label">[ 港门 · THE GATE ]</span>
-            <span class="mono-label gate__caption-r">零点值守 · 0 目标机 Agent</span>
-          </figcaption>
-        </figure>
-      </div>
-
-      <div class="wrap hero__foot reveal" data-delay="3">
-        <span class="scroll-cue"><span class="scroll-cue__line" aria-hidden="true"></span>向下浏览</span>
-        <span class="live-chip"><span class="live-chip__dot" aria-hidden="true"></span>运行中 · 12 台主机 · 24 小时采集</span>
-        <a class="hero__foot-link" href="#capabilities">能力总览 <svg aria-hidden="true"><use href="#i-arrow-ur"/></svg></a>
-      </div>
-    </section>
-
-    <!-- 跑马灯 -->
-    <div class="marquee" aria-hidden="true">
-      <div class="marquee__track" data-marquee>
-        <span class="marquee__group">
-          无侵入采集 <i>✦</i> SSH / SFTP <i>✦</i> 分级告警 <i>✦</i> AI 排障 <i>✦</i> 原生 MCP <i>✦</i> 六端同步 <i>✦</i> 本地加密 <i>✦</i> 30 天趋势 <i>✦</i>
-        </span>
-        <span class="marquee__group">
-          无侵入采集 <i>✦</i> SSH / SFTP <i>✦</i> 分级告警 <i>✦</i> AI 排障 <i>✦</i> 原生 MCP <i>✦</i> 六端同步 <i>✦</i> 本地加密 <i>✦</i> 30 天趋势 <i>✦</i>
-        </span>
-      </div>
-    </div>
-
-    <!-- 02 · 宣言 -->
-    <section class="manifesto" aria-labelledby="manifesto-title">
-      <div class="wrap manifesto__inner">
-        <div class="manifesto__aside">
-          <p class="kicker reveal">[ 01 — 母港 ]</p>
-          <h2 class="sr-only" id="manifesto-title">母港的设计原则</h2>
-        </div>
-        <div class="manifesto__lines" data-scroll-lines>
-          <p class="mline"><span>真正的掌控，</span></p>
-          <p class="mline"><span>从来不是目不转睛。</span></p>
-          <p class="mline"><span>而是知道一切安好，</span></p>
-          <p class="mline"><span>然后转身，</span></p>
-          <p class="mline"><span>去做更重要的事。</span></p>
-        </div>
-        <div class="manifesto__meta">
-          <p class="manifesto__note">母港 · 设计原则 001<br>把注意力还给生活，把确定性留给系统。</p>
-          <span class="mono-label">ATTENTION IS THE SCARCE RESOURCE</span>
+          <div class="float-chip float-status" aria-hidden="true">
+            <span class="dot dot-ok"></span>
+            在线 6 / 6
+            <small>CPU 34%</small>
+          </div>
+          <div class="float-chip float-alert" aria-hidden="true">
+            <svg aria-hidden="true"><use href="#i-bell"/></svg>
+            1 条待处理告警
+            <small>磁盘 83%</small>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 03 · 能力 -->
-    <section class="section" id="capabilities" aria-labelledby="cap-title">
-      <div class="wrap">
+    <!-- 核心能力 -->
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="container">
         <header class="section-head">
-          <p class="kicker reveal">[ 02 — 能力 ]</p>
-          <div class="section-head__row">
-            <h2 class="section-title reveal" id="cap-title">六件事，<br>做到安静而确定。</h2>
-            <p class="section-intro reveal" data-delay="1">没有仪表盘噪音，也没有多余的开关。每项能力只在你需要时出现，其余时间，它替你看着。</p>
-          </div>
+          <p class="eyebrow">核心能力</p>
+          <h2 class="section-title" id="features-title">把运维收进同一条工作流</h2>
+          <p class="section-desc">监控、终端、文件、告警与 AI 排障不再散落在五个工具里。母港用一套连接、一份凭证和一条审计链路把它们串起来。</p>
         </header>
 
-        <div class="bento">
-          <!-- 01 无侵入监控 -->
-          <article class="card card--7 reveal">
-            <div class="card__top">
-              <span class="card__idx">[ 01 ]</span>
-              <span class="card__tag">MONITOR</span>
-            </div>
-            <h3 class="card__title">无侵入监控</h3>
-            <p class="card__desc">零目标机 Agent。通过 SSH 采集 Linux、macOS 与 Windows 的秒级指标；服务端自动降采样，保留 30 天趋势。</p>
-            <div class="chart" aria-hidden="true">
-              <div class="chart__meta"><span>CPU 使用率</span><span class="chart__now">23.4%</span></div>
-              <svg viewBox="0 0 560 150" class="chart__svg" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#f2a33c" stop-opacity="0.34"/>
-                    <stop offset="1" stop-color="#f2a33c" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <g class="chart__grid" stroke="currentColor" stroke-opacity="0.14">
-                  <line x1="0" y1="1" x2="560" y2="1"/>
-                  <line x1="0" y1="50" x2="560" y2="50"/>
-                  <line x1="0" y1="100" x2="560" y2="100"/>
-                  <line x1="0" y1="149" x2="560" y2="149"/>
-                </g>
-                <path class="chart__area" d="M0 118 C40 112 60 96 96 100 S150 74 190 84 S250 60 288 72 S344 38 380 52 S448 30 486 44 S540 24 560 28 V150 H0 Z" fill="url(#area)"/>
-                <path class="chart__line" d="M0 118 C40 112 60 96 96 100 S150 74 190 84 S250 60 288 72 S344 38 380 52 S448 30 486 44 S540 24 560 28" fill="none" stroke="#f2a33c" stroke-width="1.6" stroke-linecap="round"/>
-                <line x1="0" y1="34" x2="560" y2="34" stroke="#a63123" stroke-width="1" stroke-dasharray="3 5" stroke-opacity="0.8"/>
-                <circle cx="486" cy="44" r="3.4" fill="#f2a33c"/>
-              </svg>
-              <div class="chart__legend">
-                <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
-              </div>
-            </div>
-            <ul class="tag-row">
-              <li>CPU</li><li>内存</li><li>磁盘</li><li>Load</li><li>带宽</li>
-            </ul>
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true"><svg><use href="#i-pulse"/></svg></div>
+            <h3>零 Agent 无侵入监控</h3>
+            <p>只走 SSH。Linux、macOS 与 Windows 秒级指标，服务端按 <code>5 分钟</code> 与 <code>1 小时</code> 降采样，保留 <code>30 天</code> 趋势；没有目标机 Agent，也没有被打开的入站端口。</p>
           </article>
-
-          <!-- 02 SSH/SFTP -->
-          <article class="card card--5 reveal" data-delay="1">
-            <div class="card__top">
-              <span class="card__idx">[ 02 ]</span>
-              <span class="card__tag">SHELL</span>
-            </div>
-            <h3 class="card__title">SSH 与 SFTP</h3>
-            <p class="card__desc">密码、PEM 私钥、keyboard-interactive 与多级 ProxyJump。终端断线驻留，文件在线编辑，一步直达。</p>
-            <div class="terminal" aria-hidden="true">
-              <div class="terminal__bar"><i></i><i></i><i></i><span>prod@web-01 — zsh</span></div>
-              <pre class="terminal__body"><span class="t-dim">$</span> ssh prod@web-01
-<span class="t-dim">→</span> via bastion-02 <span class="t-amber">(ProxyJump)</span>
-<span class="t-dim">$</span> systemctl status homeport-agent
-<span class="t-dim">→</span> session attached <span class="t-ok">●</span>
-<span class="t-cursor" aria-hidden="true"></span></pre>
-            </div>
+          <article class="feature-card reveal" data-delay="1">
+            <div class="feature-icon" aria-hidden="true"><svg><use href="#i-terminal"/></svg></div>
+            <h3>SSH 终端与 SFTP</h3>
+            <p>密码、PEM、<code>keyboard-interactive</code> 与多级 ProxyJump；PTY 断线驻留，SFTP 在线编辑、上传与下载。终端与文件在同一个主机会话里。</p>
           </article>
-
-          <!-- 03 告警 -->
-          <article class="card card--5 reveal">
-            <div class="card__top">
-              <span class="card__idx">[ 03 ]</span>
-              <span class="card__tag">ALERTS</span>
-            </div>
-            <h3 class="card__title">分级告警</h3>
-            <p class="card__desc">阈值、防抖与冷却。Webhook 推送到飞书、企业微信与 Slack；单机端启动即巡检，不放过任何一个清晨。</p>
-            <ul class="alert-list" aria-hidden="true">
-              <li class="alert alert--high"><span class="alert__dot"></span><div><b>磁盘使用率 83%</b><small>db-01 · 08:12 · 已通知值班群</small></div><span class="alert__badge">HIGH</span></li>
-              <li class="alert"><span class="alert__dot"></span><div><b>负载 4.2 / 4 核</b><small>edge-02 · 08:26 · 防抖中</small></div><span class="alert__badge">WARN</span></li>
-              <li class="alert alert--ok"><span class="alert__dot"></span><div><b>主机恢复在线</b><small>web-03 · 08:31</small></div><span class="alert__badge">OK</span></li>
-            </ul>
-            <ul class="tag-row">
-              <li>飞书</li><li>企业微信</li><li>Slack</li>
-            </ul>
+          <article class="feature-card reveal" data-delay="2">
+            <div class="feature-icon" aria-hidden="true"><svg><use href="#i-bell"/></svg></div>
+            <h3>分级告警与防抖</h3>
+            <p>阈值、持续时长与冷却共同生效；离线与资源告警经 Webhook 推送到飞书、企业微信与 Slack。单机端启动即巡检，不用先建服务端。</p>
           </article>
-
-          <!-- 04 AI -->
-          <article class="card card--7 reveal" data-delay="1">
-            <div class="card__top">
-              <span class="card__idx">[ 04 ]</span>
-              <span class="card__tag">AGENT</span>
-            </div>
-            <h3 class="card__title">AI 运维助手</h3>
-            <p class="card__desc">ReAct 多轮诊断。只读命令自动放行，写操作等待你批准，高危指令硬拦截。AI 负责排查，你负责点头。</p>
-            <div class="approve" aria-hidden="true">
-              <div class="approve__head"><span class="mono-label">诊断 · 第 3 轮</span><span class="approve__flag">写操作 · 需确认</span></div>
-              <p class="approve__text">已读取 24 小时指标：<code>worker-3</code> 进程占用 78% CPU，与昨日同期相比上升 3.1 倍。建议重启该进程。</p>
-              <pre class="approve__cmd">systemctl restart worker-3</pre>
-              <div class="approve__actions"><span class="approve__btn">批准执行</span><span class="approve__btn approve__btn--ghost">拒绝</span></div>
-            </div>
-            <p class="card__foot"><span class="dot dot--danger" aria-hidden="true"></span>高危指令（rm -rf、drop table 等）将被直接拦截</p>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true"><svg><use href="#i-sparkles"/></svg></div>
+            <h3>ReAct AI 排障</h3>
+            <p>多轮诊断循环：只读命令自动放行，写操作等待人工批准，<code>rm -rf</code> 与 <code>drop table</code> 等高危指令硬拦截。AI 负责排查，你负责点头。</p>
           </article>
-
-          <!-- 05 MCP -->
-          <article class="card card--6 reveal">
-            <div class="card__top">
-              <span class="card__idx">[ 05 ]</span>
-              <span class="card__tag">MCP</span>
-            </div>
-            <h3 class="card__title">原生 MCP</h3>
-            <p class="card__desc">Streamable HTTP、SSE 与本地 stdio 三种接入方式。三档权限，让 AI 客户端在边界内工作。</p>
-            <ul class="tiers" aria-hidden="true">
-              <li class="tier"><span class="tier__name">metrics_readonly</span><span class="tier__bar"><i style="--w:34%"></i></span><span class="tier__hint">指标</span></li>
-              <li class="tier"><span class="tier__name">diag_readonly</span><span class="tier__bar"><i style="--w:66%"></i></span><span class="tier__hint">诊断</span></li>
-              <li class="tier"><span class="tier__name">ops_readwrite</span><span class="tier__bar"><i style="--w:100%"></i></span><span class="tier__hint">运维</span></li>
-            </ul>
-            <p class="card__foot"><span class="mono-label">POST /mcp · Bearer Token · 可审计</span></p>
+          <article class="feature-card reveal" data-delay="1">
+            <div class="feature-icon" aria-hidden="true"><svg><use href="#i-plug"/></svg></div>
+            <h3>原生 MCP Server</h3>
+            <p><code>POST /mcp</code>、<code>GET /mcp/sse</code> 与本地 <code>mcp-stdio</code> 三种接入；按 <code>metrics_readonly</code>、<code>diag_readonly</code>、<code>ops_readwrite</code> 三档权限放行。</p>
           </article>
-
-          <!-- 06 双模 -->
-          <article class="card card--6 reveal" data-delay="1">
-            <div class="card__top">
-              <span class="card__idx">[ 06 ]</span>
-              <span class="card__tag">SYNC</span>
-            </div>
-            <h3 class="card__title">双模同步</h3>
-            <p class="card__desc">单机直连与服务端协作自动切换。UUID + LWW 双向同步：在线走服务端，断网静默降级，始终可用。</p>
-            <div class="sync" aria-hidden="true">
-              <span class="sync__node">单机<small>LOCAL</small></span>
-              <span class="sync__line"><i></i></span>
-              <span class="sync__node sync__node--dark">服务端<small>SERVER</small></span>
-            </div>
-            <ul class="tag-row">
-              <li>AES-256-GCM</li><li>UUID</li><li>LWW</li>
-            </ul>
+          <article class="feature-card reveal" data-delay="2">
+            <div class="feature-icon" aria-hidden="true"><svg><use href="#i-sync"/></svg></div>
+            <h3>双模同步与数据自持</h3>
+            <p>登录服务端自动开启 UUID + LWW 双向同步；断网静默降级单机直连。凭证 AES-256-GCM 落盘，主密钥与审计都在你自己的机器上。</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 04 · 双模 -->
-    <section class="section section--modes" id="modes" aria-labelledby="modes-title">
-      <div class="wrap modes">
-        <div class="modes__copy">
-          <p class="kicker reveal">[ 03 — 双模 ]</p>
-          <h2 class="section-title reveal" id="modes-title">一台电脑，<br>两种值守。</h2>
-          <p class="section-intro reveal" data-delay="1">母港不要求你先建服务端。装上 App，连上第一台主机，运维就已经开始。需要团队协作时，再让中心化服务端接手。</p>
-
-          <div class="tabs reveal" data-delay="2">
-            <div class="tabs__list" role="tablist" aria-label="值守模式">
-              <button class="tab is-active" type="button" role="tab" id="tab-standalone" aria-selected="true" aria-controls="panel-standalone" data-mode-tab="standalone">单机直连</button>
-              <button class="tab" type="button" role="tab" id="tab-server" aria-selected="false" aria-controls="panel-server" tabindex="-1" data-mode-tab="server">母港服务端</button>
-            </div>
-            <div class="tabpanel is-active" role="tabpanel" id="panel-standalone" aria-labelledby="tab-standalone" data-mode-panel="standalone">
-              <ul class="mode-list">
-                <li>无需部署，开箱即用</li>
-                <li>纯 Dart SSH / SFTP / ProxyJump 直连</li>
-                <li>本地 AES-256-GCM 加密，支持主密码锁</li>
-                <li>离线可用，启动自动巡检</li>
-                <li>本地 LLM 分级审批式 AI 排障</li>
-              </ul>
-            </div>
-            <div class="tabpanel" role="tabpanel" id="panel-server" aria-labelledby="tab-server" data-mode-panel="server" hidden>
-              <ul class="mode-list">
-                <li>单二进制 + 内嵌 Web 控制台</li>
-                <li>24 小时无侵入采集，30 天降采样</li>
-                <li>PTY 断线驻留，多端接管终端</li>
-                <li>Webhook 多渠道告警，防抖冷却</li>
-                <li>RBAC + 2FA + 全链路审计</li>
-              </ul>
-            </div>
-          </div>
-
-          <p class="modes__note reveal" data-delay="3">登录服务端后自动开启双向同步；断网时，静默降级为单机直连。</p>
-        </div>
-
-        <div class="modes__diagram reveal" data-delay="1">
-          <div class="mode-plate mode-plate--server is-active" data-mode-plate="server">
-            <div class="mode-plate__head">
-              <span class="mono-label">港口 · SERVER</span>
-              <span class="mode-plate__status"><span class="dot dot--ok" aria-hidden="true"></span>24h 采集</span>
-            </div>
-            <p class="mode-plate__title">母港服务端</p>
-            <p class="mode-plate__desc">单二进制，常驻值守。指标、告警、审计与 MCP 都在你自己的服务器上。</p>
-            <ul class="mode-plate__stats">
-              <li><b>30</b><span>天趋势</span></li>
-              <li><b>24h</b><span>采集</span></li>
-              <li><b>Webhook</b><span>告警</span></li>
-            </ul>
-            <div class="mode-plate__foot"><span class="mono-label">SQLITE · JWT · TOTP · RBAC</span><span class="mono-label">:8080</span></div>
-          </div>
-
-          <div class="bridge" aria-hidden="true"><span class="bridge__dot"></span><span class="mono-label">UUID + LWW 双向同步</span></div>
-
-          <div class="mode-plate mode-plate--app is-active" data-mode-plate="standalone">
-            <div class="mode-plate__head">
-              <span class="mono-label">口袋 · APP</span>
-              <span class="mode-plate__status"><span class="dot dot--ok" aria-hidden="true"></span>离线可用</span>
-            </div>
-            <p class="mode-plate__title">单机直连</p>
-            <p class="mode-plate__desc">Flutter 客户端直接通过 SSH 管理主机，无须后端，凭证只在设备上。</p>
-            <ul class="mode-plate__stats">
-              <li><b>0</b><span>部署成本</span></li>
-              <li><b>6</b><span>端覆盖</span></li>
-              <li><b>AES</b><span>本地加密</span></li>
-            </ul>
-            <div class="mode-plate__foot"><span class="mono-label">DART SSH · SFTP · LLM</span><span class="mono-label">OFFLINE</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 05 · APP -->
-    <section class="section section--app" id="app" aria-labelledby="app-title">
-      <div class="wrap">
+    <!-- 双模 -->
+    <section class="section section-tinted" id="modes" aria-labelledby="modes-title">
+      <div class="container">
         <header class="section-head">
-          <p class="kicker reveal">[ 04 — App ]</p>
-          <div class="section-head__row">
-            <h2 class="section-title reveal" id="app-title">在你的口袋里，<br>留一盏灯。</h2>
-            <p class="section-intro reveal" data-delay="1">母港 App 覆盖 Android、iOS 与 HarmonyOS。登录服务端后自动同步主机、分组与凭证；不登录，也能直连。</p>
-          </div>
+          <p class="eyebrow">双模一体</p>
+          <h2 class="section-title" id="modes-title">一台电脑，两种值守方式</h2>
+          <p class="section-desc">母港不要求你先建服务端：装上客户端连上第一台主机，运维就已经开始。需要团队协作、历史趋势与后台告警时，再让中心化服务端接手。</p>
         </header>
 
-        <div class="phones">
-          <figure class="phone-card reveal" data-delay="1">
-            <div class="phone" data-tilt>
-              <div class="phone__screen phone__screen--shot">
-                <img class="phone__shot" src="assets/img/app-hosts.png" width="1080" height="2400" loading="lazy" decoding="async" alt="母港 App 主机列表：6 台主机在线，显示 CPU、内存、磁盘使用率与主机地址">
-              </div>
-            </div>
-            <figcaption class="phone-card__cap"><span class="mono-label">[ 01 ]</span><span>主机列表 · 在线状态与负载</span></figcaption>
-          </figure>
+        <div class="tabs" data-tabs>
+          <div class="tab-list" role="tablist" aria-label="切换值守模式">
+            <button class="tab-btn" type="button" role="tab" id="tab-standalone" aria-selected="true" aria-controls="panel-standalone" tabindex="0">单机直连</button>
+            <button class="tab-btn" type="button" role="tab" id="tab-server" aria-selected="false" aria-controls="panel-server" tabindex="-1">母港服务端</button>
+          </div>
 
-          <figure class="phone-card phone-card--raised reveal" data-delay="2">
-            <div class="phone" data-tilt>
-              <div class="phone__screen phone__screen--shot">
-                <img class="phone__shot" src="assets/img/app-detail.png" width="1080" height="2400" loading="lazy" decoding="async" alt="母港 App 主机详情：CPU 与内存使用率的一小时趋势曲线">
+          <div class="tab-panel" role="tabpanel" id="panel-standalone" aria-labelledby="tab-standalone">
+            <div class="table-card">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="单机直连能力对比表，可横向滚动">
+                <table>
+                  <thead>
+                    <tr><th scope="col">能力</th><th scope="col">单机直连</th><th scope="col">说明</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>部署方式</td><td><span class="badge">免部署</span></td><td>安装 Flutter 客户端即可，无需后端与域名。</td></tr>
+                    <tr><td>数据位置</td><td><span class="badge">本机加密</span></td><td>AES-256-GCM 本地库；可选主密码锁，凭证不出设备。</td></tr>
+                    <tr><td>采集与历史</td><td><span class="badge">前台实时</span></td><td>打开 App 拉取秒级快照；启动时检查阈值并本地告警。</td></tr>
+                    <tr><td>终端与文件</td><td><span class="badge">直连 SSH</span></td><td>SSH / SFTP / ProxyJump 与 PTY；断网也能继续操作。</td></tr>
+                    <tr><td>AI 排障</td><td><span class="badge">本地 LLM</span></td><td>只读命令放行，写操作审批，高危指令拦截。</td></tr>
+                    <tr><td>适用场景</td><td><span class="badge">个人 / 临时</span></td><td>单机排查、离网环境、还没有服务端的第一次接入。</td></tr>
+                  </tbody>
+                </table>
               </div>
             </div>
-            <figcaption class="phone-card__cap"><span class="mono-label">[ 02 ]</span><span>监控详情 · 一小时趋势</span></figcaption>
-          </figure>
+            <p class="tab-intro"><span class="dot dot-ok" aria-hidden="true"></span>适合先跑起来：不部署服务端，凭证只留在设备上。</p>
+          </div>
 
-          <figure class="phone-card reveal" data-delay="3">
-            <div class="phone" data-tilt>
-              <div class="phone__screen phone__screen--shot">
-                <img class="phone__shot" src="assets/img/app-alerts.png" width="1080" height="2400" loading="lazy" decoding="async" alt="母港 App 告警中心：CPU 与磁盘告警、已恢复事件与确认状态">
+          <div class="tab-panel" role="tabpanel" id="panel-server" aria-labelledby="tab-server" hidden>
+            <div class="table-card">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="母港服务端能力对比表，可横向滚动">
+                <table>
+                  <thead>
+                    <tr><th scope="col">能力</th><th scope="col">母港服务端</th><th scope="col">说明</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>部署方式</td><td><span class="badge">单二进制</span></td><td>Docker Compose 或直接运行；Web 控制台已内嵌。</td></tr>
+                    <tr><td>数据位置</td><td><span class="badge">自持</span></td><td>SQLite + 审计日志；主密钥与 JWT 密钥本地落盘。</td></tr>
+                    <tr><td>采集与历史</td><td><span class="badge">24h 后台</span></td><td>无侵入采集；5m / 1h 降采样，30 天趋势留存。</td></tr>
+                    <tr><td>告警</td><td><span class="badge">Webhook</span></td><td>飞书 / 企业微信 / Slack；防抖、冷却与恢复通知。</td></tr>
+                    <tr><td>协作与权限</td><td><span class="badge">RBAC + 2FA</span></td><td>角色最小授权、TOTP 两步验证与全链路审计。</td></tr>
+                    <tr><td>AI 与 MCP</td><td><span class="badge">服务端托管</span></td><td>ReAct Agent 与原生 MCP Server；三档权限边界。</td></tr>
+                  </tbody>
+                </table>
               </div>
             </div>
-            <figcaption class="phone-card__cap"><span class="mono-label">[ 03 ]</span><span>告警中心 · 确认与恢复</span></figcaption>
-          </figure>
+            <p class="tab-intro"><span class="dot dot-ok" aria-hidden="true"></span>适合长期值守：后台采集、多人协作与 MCP 都在服务端。</p>
+          </div>
         </div>
-        <p class="section-foot note">* 截图为 Android 版 App 实机界面；演示数据均为虚构。</p>
+
+        <p class="section-note">登录服务端后自动开启双向同步；断网时静默降级为单机直连，恢复后继续同步，不需要手动切换。</p>
       </div>
     </section>
 
-    <!-- 06 · 时刻 -->
-    <section class="section section--moments" id="moments" aria-labelledby="moments-title">
-      <div class="wrap">
-        <header class="section-head section-head--rail">
-          <div>
-            <p class="kicker reveal">[ 05 — 时刻 ]</p>
-            <h2 class="section-title section-title--sm reveal" id="moments-title">好的运维，<br>几乎不被察觉。</h2>
-          </div>
-          <div class="rail-controls reveal" data-delay="1">
-            <button class="rail-btn" type="button" data-rail-prev aria-label="上一个时刻"><svg aria-hidden="true" style="transform:rotate(180deg)"><use href="#i-arrow-r"/></svg></button>
-            <button class="rail-btn" type="button" data-rail-next aria-label="下一个时刻"><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
-          </div>
+    <!-- App -->
+    <section class="section" id="app" aria-labelledby="app-title">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">母港 App</p>
+          <h2 class="section-title" id="app-title">在手机上，接管一台服务器</h2>
+          <p class="section-desc">登录服务端后自动同步主机、分组与凭证；不登录也能直连 SSH。Android、iOS 与 HarmonyOS 共用同一套工作流。</p>
         </header>
-      </div>
-      <div class="rail" data-rail tabindex="0" role="region" aria-label="三个运维时刻，横向滚动查看">
-        <article class="moment moment--dawn">
-          <div class="moment__art" aria-hidden="true">
-            <span class="moment__sun"></span>
-            <span class="moment__ray"></span><span class="moment__ray"></span><span class="moment__ray"></span>
-            <span class="moment__time">07:12</span>
-          </div>
-          <div class="moment__body">
-            <span class="mono-label">通勤 · COMMUTE</span>
-            <h3>地铁进站，<br>一眼扫过昨夜曲线。</h3>
-            <p>没有红点，就是一个好消息。推送只在你关心的阈值上发生。</p>
-          </div>
-        </article>
-        <article class="moment moment--noon">
-          <div class="moment__art" aria-hidden="true">
-            <span class="moment__pulse"></span><span class="moment__pulse moment__pulse--2"></span>
-            <span class="moment__time">14:30</span>
-            <span class="moment__tag">WARN → OK</span>
-          </div>
-          <div class="moment__body">
-            <span class="mono-label">现场 · ON SITE</span>
-            <h3>告警先到，<br>处理随后。</h3>
-            <p>防抖与冷却让噪音安静下来；值班群里只有需要你看的那一条。</p>
-          </div>
-        </article>
-        <article class="moment moment--night">
-          <div class="moment__art" aria-hidden="true">
-            <span class="moment__lamp"></span>
-            <span class="moment__wave"></span><span class="moment__wave moment__wave--2"></span>
-            <span class="moment__time">02:41</span>
-          </div>
-          <div class="moment__body">
-            <span class="mono-label">深夜 · NIGHT WATCH</span>
-            <h3>不必起床。<br>AI 已停在审批前。</h3>
-            <p>初诊完成，结论与命令都已备好。你只需要点一次「同意」。</p>
-          </div>
-        </article>
-      </div>
-      <div class="wrap"><p class="section-foot note">横向滑动查看 · 也可使用左右方向键</p></div>
-    </section>
 
-    <!-- 07 · 数字 -->
-    <section class="section section--stats" aria-labelledby="stats-title">
-      <div class="wrap">
-        <p class="kicker reveal">[ 06 — 体量 ]</p>
-        <h2 class="sr-only" id="stats-title">平台数据</h2>
-        <dl class="stats">
-          <div class="stat reveal"><dt>目标机 Agent 依赖</dt><dd><span data-count="0">0</span><small>台</small></dd></div>
-          <div class="stat reveal" data-delay="1"><dt>指标降采样留存</dt><dd><span data-count="30">30</span><small>天</small></dd></div>
-          <div class="stat reveal" data-delay="2"><dt>平台与端覆盖</dt><dd><span data-count="6">6</span><small>端</small></dd></div>
-          <div class="stat reveal" data-delay="3"><dt>MCP 权限档位</dt><dd><span data-count="3">3</span><small>档</small></dd></div>
-        </dl>
-        <p class="section-foot note">数字不大，但每一个都真实。</p>
-      </div>
-    </section>
-
-    <!-- 08 · 私密（夜间章节） -->
-    <section class="chapter chapter--night" id="security" aria-labelledby="security-title">
-      <div class="wrap chapter__inner">
-        <div class="chapter__copy">
-          <p class="kicker kicker--invert reveal">[ 07 — 私密 ]</p>
-          <h2 class="chapter__title reveal" id="security-title">你的数据，<br>停在你的母港。</h2>
-          <p class="chapter__lede reveal" data-delay="1">凭证在本地以 AES-256-GCM 加密落盘；主密钥、JWT 与审计日志都在你自己的服务器上。没有云端中转，没有第三方可见。</p>
-          <blockquote class="chapter__quote reveal" data-delay="2">
-            “好的基础设施工具，应该像港口——存在感很低，但永远可靠。”
-            <cite>— 母港 · 设计原则 No.004</cite>
-          </blockquote>
+        <div class="app-grid">
+          <article class="app-card reveal">
+            <div class="app-shot"><img src="assets/img/app-hosts.png" alt="母港 App 主机列表：6 台主机在线，显示 CPU、内存、磁盘与地址" width="1080" height="2400" loading="lazy" decoding="async"></div>
+            <div>
+              <h3>主机与分组</h3>
+              <p>在线状态、CPU、内存与磁盘一屏可见；支持搜索、分组与最近活动。</p>
+            </div>
+            <div class="app-tags"><span>状态</span><span>搜索</span><span>分组</span></div>
+          </article>
+          <article class="app-card reveal" data-delay="1">
+            <div class="app-shot"><img src="assets/img/app-detail.png" alt="母港 App 主机详情：1 小时 CPU 与内存趋势图" width="1080" height="2400" loading="lazy" decoding="async"></div>
+            <div>
+              <h3>监控详情</h3>
+              <p>1 小时 / 24 小时 / 7 天 / 30 天趋势；CPU、内存、网络与磁盘曲线。</p>
+            </div>
+            <div class="app-tags"><span>趋势</span><span>告警</span><span>采样</span></div>
+          </article>
+          <article class="app-card reveal" data-delay="2">
+            <div class="app-shot"><img src="assets/img/app-alerts.png" alt="母港 App 告警中心：CPU 与磁盘告警、已恢复事件" width="1080" height="2400" loading="lazy" decoding="async"></div>
+            <div>
+              <h3>告警中心</h3>
+              <p>分级事件、确认与恢复；Webhook 推送与冷却状态同屏可见。</p>
+            </div>
+            <div class="app-tags"><span>FIRING</span><span>已确认</span><span>已恢复</span></div>
+          </article>
         </div>
-        <div class="chapter__grid">
-          <ul class="vault">
-            <li class="reveal"><span class="vault__idx">01</span><span class="vault__name">AES-256-GCM</span><span class="vault__desc">凭证加密落盘</span></li>
-            <li class="reveal"><span class="vault__idx">02</span><span class="vault__name">主密码锁</span><span class="vault__desc">可选，本地解锁</span></li>
-            <li class="reveal"><span class="vault__idx">03</span><span class="vault__name">TOTP 两步验证</span><span class="vault__desc">登录第二因子</span></li>
-            <li class="reveal"><span class="vault__idx">04</span><span class="vault__name">JWT + Refresh</span><span class="vault__desc">短时会话与续期</span></li>
-            <li class="reveal"><span class="vault__idx">05</span><span class="vault__name">RBAC 角色权限</span><span class="vault__desc">按角色最小授权</span></li>
-            <li class="reveal"><span class="vault__idx">06</span><span class="vault__name">全链路审计</span><span class="vault__desc">操作留痕可追溯</span></li>
-            <li class="reveal"><span class="vault__idx">07</span><span class="vault__name">数据自持</span><span class="vault__desc">无云端中转</span></li>
-            <li class="reveal"><span class="vault__idx">08</span><span class="vault__name">离线部署</span><span class="vault__desc">单二进制，内网可用</span></li>
-          </ul>
-          <div class="chapter__plate reveal" data-delay="1" aria-hidden="true">
-            <div class="plate__top"><span class="mono-label">TRUST BOUNDARY</span><span class="mono-label">FIG. 04</span></div>
-            <div class="plate__rings"><i></i><i></i><i></i><span class="plate__lock"></span></div>
-            <div class="plate__bottom"><span>AES-256-GCM</span><span>TLS 1.3</span><span>NO CLOUD</span></div>
+        <p class="section-note">* 以上为 Android 版实机截图（演示数据，主机均为虚构）。</p>
+      </div>
+    </section>
+
+    <!-- 安全 -->
+    <section class="section section-tinted" id="security" aria-labelledby="security-title">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">私密与边界</p>
+          <h2 class="section-title" id="security-title">凭证、日志与数据，都停在母港</h2>
+          <p class="section-desc">没有云端中转，也没有第三方可见：密钥、审计与指标都在你自己的服务器或设备上。开源单二进制，内网与离线环境同样能部署。</p>
+        </header>
+
+        <div class="security-grid">
+          <div class="security-list">
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-lock"/></svg><div><h3>AES-256-GCM</h3><p>凭证加密落盘</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-key"/></svg><div><h3>主密码锁</h3><p>可选，本地解锁</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-shield"/></svg><div><h3>TOTP 两步验证</h3><p>登录第二因子</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-sync"/></svg><div><h3>JWT + Refresh</h3><p>短时会话与续期</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-server"/></svg><div><h3>RBAC 角色权限</h3><p>按角色最小授权</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-doc"/></svg><div><h3>全链路审计</h3><p>操作留痕可追溯</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-database"/></svg><div><h3>数据自持</h3><p>无云端中转</p></div></div>
+            <div class="sec-item"><svg aria-hidden="true"><use href="#i-box"/></svg><div><h3>离线部署</h3><p>单二进制，内网可用</p></div></div>
           </div>
-        </div>
-      </div>
-      <p class="chapter__foot mono-label">TRUST IS A STRUCTURE, NOT A PROMISE.</p>
-    </section>
 
-    <!-- 09 · 引语 -->
-    <section class="quote" id="principles" aria-labelledby="quote-title">
-      <div class="wrap quote__inner">
-        <p class="kicker reveal">[ 08 — 原则 ]</p>
-        <h2 class="quote__text reveal" id="quote-title">“让机器保持安静，<br>让使用者保持清醒。”</h2>
-        <p class="quote__cite reveal" data-delay="1"><span class="mono-label">母港 · 设计原则</span><span class="quote__num">No.004</span></p>
-      </div>
-    </section>
+          <div class="code-card">
+            <div class="code-head">
+              <span>数据目录 · 首次启动自动生成</span>
+              <button class="copy-btn" type="button" data-copy-target="#security-code" aria-label="复制数据目录说明">
+                <svg aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>复制</span>
+              </button>
+            </div>
+            <pre id="security-code"><span class="c"># 默认持久化于 homeport_data 卷（/app/data）</span>
+data/.master_key   <span class="c"># AES-256-GCM 主密钥</span>
+data/.jwt_secret   <span class="c"># 会话签名密钥</span>
+data/homeport.db   <span class="c"># 指标 · 审计 · 用户</span>
 
-    <!-- 10 · 问答 -->
-    <section class="section section--faq" id="faq" aria-labelledby="faq-title">
-      <div class="wrap faq">
-        <div class="faq__aside">
-          <p class="kicker reveal">[ 09 — 问答 ]</p>
-          <h2 class="section-title section-title--sm reveal" id="faq-title">你可能<br>想知道。</h2>
-          <p class="faq__aside-note reveal" data-delay="1">没有找到答案？<br><a class="text-link" href="https://github.com/imlinhanchao/svr/issues" target="_blank" rel="noopener noreferrer">在 GitHub 提问 <svg aria-hidden="true"><use href="#i-arrow-ur"/></svg></a></p>
-        </div>
-        <div class="faq__list">
-          <details class="faq__item reveal">
-            <summary><span class="faq__q">需要先在被监控的机器上安装 Agent 吗？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>不需要。母港通过 SSH 协议采集指标，目标机零 Agent 依赖。支持 Linux、macOS（Darwin）与 Windows（OpenSSH + PowerShell），只要机器允许 SSH 登录即可纳管。</p></div>
-          </details>
-          <details class="faq__item reveal" data-delay="1">
-            <summary><span class="faq__q">单机模式与服务端模式有什么区别？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>单机模式由 Flutter 客户端直接通过 SSH 管理主机，无需部署后端，凭证只保存在设备上；服务端模式提供 24 小时后台采集、30 天趋势、Webhook 告警、PTY 断线驻留、RBAC 与原生 MCP。两者可以同时使用，登录服务端后自动双向同步。</p></div>
-          </details>
-          <details class="faq__item reveal" data-delay="2">
-            <summary><span class="faq__q">支持哪些平台？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>Web 控制台、Android、iOS、HarmonyOS NEXT、Linux、macOS 与 Windows。客户端基于 Flutter 构建，Web 控制台内嵌于 Go 服务端，无需额外部署前端。</p></div>
-          </details>
-          <details class="faq__item reveal" data-delay="3">
-            <summary><span class="faq__q">数据存放在哪里？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>全部在你自己的机器上。服务端默认使用 SQLite，数据持久化在 <code>homeport_data</code> 卷（<code>/app/data</code>）；主密钥与 JWT 密钥自动生成并落盘。没有云端中转。</p></div>
-          </details>
-          <details class="faq__item reveal" data-delay="4">
-            <summary><span class="faq__q">AI 会自动执行命令吗？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>不会。内置 ReAct 多轮诊断循环，只读命令自动放行；写操作必须经过人工审批；<code>rm -rf</code>、<code>drop table</code> 一类高危指令会被硬拦截。你可以完全掌控执行边界。</p></div>
-          </details>
-          <details class="faq__item reveal" data-delay="5">
-            <summary><span class="faq__q">如何把母港接入 MCP 客户端？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>在「设置 → MCP Server Tokens」生成 Token 后，可选三种方式接入 Cursor、Claude、Antigravity 等客户端：Streamable HTTP（<code>POST /mcp</code>）、Legacy SSE（<code>GET /mcp/sse</code>），或本地 <code>homeport mcp-stdio</code> 桥接。权限按 <code>metrics_readonly</code> / <code>diag_readonly</code> / <code>ops_readwrite</code> 三档控制。</p></div>
-          </details>
-          <details class="faq__item reveal" data-delay="6">
-            <summary><span class="faq__q">可以完全离线部署吗？</span><span class="faq__icon" aria-hidden="true"><svg><use href="#i-plus"/></svg></span></summary>
-            <div class="faq__a"><p>可以。服务端是单 Go 二进制，Web 控制台已内嵌，可用 Docker Compose 或直接运行二进制部署在内网；客户端在单机模式下甚至不需要服务端。AI 功能支持本地 LLM 直连。</p></div>
-          </details>
+<span class="c"># 不经过任何云端中转</span>
+<span class="k">数据位置</span>   你的服务器 / 你的设备
+<span class="k">备份方式</span>   直接复制 data 目录
+<span class="k">外部依赖</span>   无（可选反向代理终止 TLS）</pre>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 11 · 下载 -->
-    <section class="section download" id="download" aria-labelledby="download-title">
-      <div class="wrap download__inner">
-        <p class="kicker reveal">[ 10 — 下载 ]</p>
-        <h2 class="download__title reveal" id="download-title">把母港，<br>放进你的口袋。</h2>
-        <p class="download__lede reveal" data-delay="1">开源 · 自托管 · 数据在你手里。选择一个入口，今晚就能亮灯。</p>
+    <!-- MCP -->
+    <section class="section" id="mcp" aria-labelledby="mcp-title">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">开发者接口</p>
+          <h2 class="section-title" id="mcp-title">让 AI 客户端，在你的边界内工作</h2>
+          <p class="section-desc">生成 Token 后接入 Cursor、Claude、Antigravity 等 MCP 客户端。三种传输、三档权限、全程可审计，写操作始终需要你点头。</p>
+        </header>
 
-        <div class="download__actions reveal" data-delay="2">
-          <a class="btn btn--solid btn--lg" href="https://github.com/imlinhanchao/svr/releases" target="_blank" rel="noopener noreferrer">
-            <span>下载 App</span><svg class="btn__icon" aria-hidden="true"><use href="#i-download"/></svg>
-          </a>
-          <a class="btn btn--ghost btn--lg" href="https://github.com/imlinhanchao/svr" target="_blank" rel="noopener noreferrer">
-            <span>查看源码</span><svg class="btn__icon" aria-hidden="true"><use href="#i-github"/></svg>
-          </a>
+        <div class="mcp-grid">
+          <div class="table-card">
+            <div class="table-scroll" tabindex="0" role="region" aria-label="MCP 权限档位表，可横向滚动">
+              <table>
+                <thead>
+                  <tr><th scope="col">权限档位</th><th scope="col">可读取</th><th scope="col">可执行</th><th scope="col">典型用途</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>metrics_readonly</code></td>
+                    <td>指标 / 主机列表</td>
+                    <td><span class="badge">只读</span></td>
+                    <td>状态看板、容量分析</td>
+                  </tr>
+                  <tr>
+                    <td><code>diag_readonly</code></td>
+                    <td>指标 + 诊断命令</td>
+                    <td><span class="badge">只读命令</span></td>
+                    <td>异常定位、日志排查</td>
+                  </tr>
+                  <tr>
+                    <td><code>ops_readwrite</code></td>
+                    <td>全部能力</td>
+                    <td><span class="badge badge-warn">写操作需审批</span></td>
+                    <td>受控运维、自动化</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-head">
+              <span>接入端点</span>
+              <button class="copy-btn" type="button" data-copy-target="#mcp-code" aria-label="复制 MCP 接入端点">
+                <svg aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>复制</span>
+              </button>
+            </div>
+            <pre id="mcp-code"><span class="c"># Streamable HTTP</span>
+POST /mcp
+Authorization: Bearer &lt;token&gt;
+
+<span class="c"># Legacy SSE</span>
+GET /mcp/sse
+Authorization: Bearer &lt;token&gt;
+
+<span class="c"># 本地 stdio 桥接</span>
+homeport mcp-stdio \
+  --url http://host:8080 \
+  --token &lt;token&gt;</pre>
+          </div>
+        </div>
+        <p class="section-note">在「设置 → MCP Server Tokens」生成 Token，按客户端选择接入方式；所有调用写入审计日志。</p>
+      </div>
+    </section>
+
+    <!-- 下载 -->
+    <section class="section section-tinted" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">获取 Homeport</p>
+          <h2 class="section-title" id="download-title">六端接入，或自托管一个母港</h2>
+          <p class="section-desc">客户端覆盖 Android、iOS、HarmonyOS NEXT、Web、Linux、macOS 与 Windows；服务端是一个 Go 单二进制，数据落在你自己的卷里。</p>
+        </header>
+
+        <div class="release-bar" aria-live="polite">
+          <div class="release-meta">
+            <span class="version-pill"><span class="dot dot-accent" aria-hidden="true"></span><span data-release-tag>最新 Release</span></span>
+            <span data-release-date>正在读取 GitHub Releases…</span>
+            <span class="detected-pill" data-detected hidden></span>
+          </div>
+          <div class="release-controls">
+            <a class="pill-link" data-checksums href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer" hidden>SHA-256 校验清单</a>
+            <button class="mirror-btn" type="button" data-mirror-toggle aria-pressed="false" title="切换 GitHub 直连 / ghfast.top 加速镜像">
+              <span class="mirror-dot" aria-hidden="true"></span>
+              <span data-mirror-label>线路：GitHub 直连</span>
+            </button>
+          </div>
         </div>
 
-        <div class="install reveal" data-delay="2">
-          <div class="install__head">
-            <span class="mono-label">[ 部署 · DOCKER ]</span>
-            <button class="copy-btn" type="button" data-copy="cd deploy && docker compose up -d --build" aria-label="复制部署命令">
+        <div class="download-grid">
+          <article class="platform-card" data-platform-card="android">
+            <div class="card-top">
+              <span class="platform-icon" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>
+              <span class="rec-badge" data-rec-badge hidden>推荐 · 当前设备</span>
+            </div>
+            <h3>Android</h3>
+            <p class="platform-desc">Flutter 原生客户端；单机直连与服务端同步，支持 APK 安装与后台告警。</p>
+            <p class="asset-meta" data-asset-meta="android">APK · GitHub Releases</p>
+            <div class="card-actions">
+              <a class="dl-btn" data-download="android" href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer"><span>下载 APK</span><span class="dl-size" data-size="android"></span></a>
+            </div>
+          </article>
+
+          <article class="platform-card" data-platform-card="ios">
+            <div class="card-top">
+              <span class="platform-icon" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>
+              <span class="rec-badge" data-rec-badge hidden>推荐 · 当前设备</span>
+            </div>
+            <h3>iOS / HarmonyOS</h3>
+            <p class="platform-desc">HarmonyOS NEXT 原生客户端；iOS 暂未随 Release 分发，可从源码构建。</p>
+            <p class="asset-meta" data-asset-meta="harmony">HAP · GitHub Releases</p>
+            <div class="card-actions">
+              <a class="dl-btn" data-download="harmony" href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer"><span>下载 HarmonyOS HAP</span><span class="dl-size" data-size="harmony"></span></a>
+              <a class="asset-link" href="https://github.com/imlinhanchao/homeport#快速开始" target="_blank" rel="noopener noreferrer">iOS 安装 / 源码构建方式 <svg aria-hidden="true"><use href="#i-arrow-ur"/></svg></a>
+            </div>
+          </article>
+
+          <article class="platform-card" data-platform-card="windows">
+            <div class="card-top">
+              <span class="platform-icon" aria-hidden="true"><svg><use href="#i-windows"/></svg></span>
+              <span class="rec-badge" data-rec-badge hidden>推荐 · 当前系统</span>
+            </div>
+            <h3>Windows</h3>
+            <p class="platform-desc">x64 绿色压缩包，解压即用；支持单机直连、服务端同步与 PTY 终端。</p>
+            <p class="asset-meta" data-asset-meta="windows">ZIP · GitHub Releases</p>
+            <div class="card-actions">
+              <a class="dl-btn" data-download="windows" href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer"><span>下载 Windows x64</span><span class="dl-size" data-size="windows"></span></a>
+            </div>
+          </article>
+
+          <article class="platform-card" data-platform-card="macos">
+            <div class="card-top">
+              <span class="platform-icon" aria-hidden="true"><svg><use href="#i-monitor"/></svg></span>
+              <span class="rec-badge" data-rec-badge hidden>推荐 · 当前系统</span>
+            </div>
+            <h3>macOS</h3>
+            <p class="platform-desc">Apple Silicon 与 Intel 通用的 Flutter 客户端压缩包，解压后直接运行。</p>
+            <p class="asset-meta" data-asset-meta="macos">ZIP · GitHub Releases</p>
+            <div class="card-actions">
+              <a class="dl-btn" data-download="macos" href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer"><span>下载 macOS 版</span><span class="dl-size" data-size="macos"></span></a>
+            </div>
+          </article>
+
+          <article class="platform-card" data-platform-card="linux">
+            <div class="card-top">
+              <span class="platform-icon" aria-hidden="true"><svg><use href="#i-terminal"/></svg></span>
+              <span class="rec-badge" data-rec-badge hidden>推荐 · 当前系统</span>
+            </div>
+            <h3>Linux</h3>
+            <p class="platform-desc">Linux x64 客户端归档，解压运行；也可直接使用内嵌于服务端的 Web 控制台。</p>
+            <p class="asset-meta" data-asset-meta="linux">TAR.GZ · GitHub Releases</p>
+            <div class="card-actions">
+              <a class="dl-btn" data-download="linux" href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer"><span>下载 Linux x64</span><span class="dl-size" data-size="linux"></span></a>
+            </div>
+          </article>
+
+          <article class="platform-card is-recommended" data-platform-card="server">
+            <div class="card-top">
+              <span class="platform-icon" aria-hidden="true"><svg><use href="#i-server"/></svg></span>
+              <span class="rec-badge" data-rec-badge>推荐 · 自托管</span>
+            </div>
+            <h3>母港服务端</h3>
+            <p class="platform-desc">单二进制 + 内嵌控制台；Docker Compose 一键部署，数据落在本地卷。</p>
+            <p class="asset-meta" data-asset-meta="server">Docker · Go 单二进制</p>
+            <div class="card-actions">
+              <a class="dl-btn" href="#deploy"><span>Docker 部署</span></a>
+              <a class="dl-btn dl-btn-secondary" data-download="server" href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer"><span>服务端二进制</span><span class="dl-size" data-size="server"></span></a>
+            </div>
+          </article>
+        </div>
+
+        <div class="code-card deploy-card" id="deploy">
+          <div class="code-head">
+            <span>一键部署 · Docker Compose</span>
+            <button class="copy-btn" type="button" data-copy-target="#deploy-code" aria-label="复制部署命令">
               <svg aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>复制</span>
             </button>
           </div>
-          <pre class="install__code"><span class="t-dim">$</span> cd deploy &amp;&amp; docker compose up -d --build
-<span class="t-dim">→</span> 打开 http://localhost:8080 完成管理员初始化</pre>
+          <pre id="deploy-code"><span class="c"># 构建并启动服务端</span>
+cd deploy &amp;&amp; docker compose up -d --build
+
+<span class="c"># 打开控制台，按向导创建管理员</span>
+http://localhost:8080
+
+<span class="c"># 数据默认持久化在 homeport_data 卷</span></pre>
         </div>
 
-        <ul class="platforms reveal" data-delay="3" aria-label="支持平台">
-          <li>Web 控制台</li><li>Android</li><li>iOS</li><li>HarmonyOS NEXT</li><li>Linux</li><li>macOS</li><li>Windows</li>
+        <ul class="platform-chips" aria-label="支持平台">
+          <li>Android</li><li>iOS</li><li>HarmonyOS NEXT</li><li>Web</li><li>Linux</li><li>macOS</li><li>Windows</li><li>Docker</li>
         </ul>
-        <p class="download__note reveal" data-delay="3">版本与构建产物见 GitHub Releases；数据默认持久化于 <code>homeport_data</code> 卷。</p>
+        <p class="section-note">下载链接实时匹配 GitHub 最新 Release；页面会自动识别当前系统并推荐对应资产。镜像线路由 ghfast.top 代理 GitHub 下载，版本与 SHA-256 校验和不变；iOS 暂未随 Release 分发。</p>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="wrap">
-      <div class="site-footer__top">
-        <div class="site-footer__brand">
-          <svg class="brand__mark brand__mark--lg" aria-hidden="true"><use href="#i-mark"/></svg>
-          <p class="site-footer__word">HOMEPORT</p>
-          <p class="site-footer__cn">母港 <span class="dot dot--amber" aria-hidden="true"></span></p>
-          <p class="site-footer__tag">为自托管而生<br>把注意力还给生活。</p>
-        </div>
-        <div class="site-footer__cols">
-          <div class="footer-col">
-            <p class="mono-label">产品</p>
-            <a href="#capabilities">能力</a>
-            <a href="#modes">双模</a>
-            <a href="#app">App</a>
-            <a href="#download">下载</a>
-          </div>
-          <div class="footer-col">
-            <p class="mono-label">文档</p>
-            <a href="https://github.com/imlinhanchao/svr#快速开始" target="_blank" rel="noopener noreferrer">快速开始</a>
-            <a href="https://github.com/imlinhanchao/svr#mcp-客户端接入" target="_blank" rel="noopener noreferrer">MCP 接入</a>
-            <a href="https://github.com/imlinhanchao/svr#配置说明" target="_blank" rel="noopener noreferrer">配置说明</a>
-            <a href="https://github.com/imlinhanchao/svr#开发与测试" target="_blank" rel="noopener noreferrer">开发与测试</a>
-          </div>
-          <div class="footer-col">
-            <p class="mono-label">项目</p>
-            <a href="https://github.com/imlinhanchao/svr" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="https://github.com/imlinhanchao/svr/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-            <a href="https://github.com/imlinhanchao/svr/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
-          </div>
-          <div class="footer-col">
-            <p class="mono-label">品牌</p>
-            <a href="#principles">母港 · 设计原则</a>
-            <a href="https://github.com/imlinhanchao/svr/tree/main/design/logo" target="_blank" rel="noopener noreferrer">标识规范</a>
-          </div>
-        </div>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-logo" aria-hidden="true"><svg><use href="#i-mark"/></svg></span>
+        <span>
+          <span class="footer-name">Homeport · 母港</span>
+          <span class="footer-sub">自托管运维 · 双模一体</span>
+        </span>
       </div>
-
-      <div class="site-footer__bottom">
-        <p class="mono-label">© 2026 Homeport · 母港 · 为自托管而生</p>
-        <div class="site-footer__actions">
-          <button class="theme-toggle theme-toggle--text" type="button" data-theme-toggle aria-label="切换夜间模式" aria-pressed="false">
-            <svg aria-hidden="true"><use href="#i-moon"/></svg><span data-theme-label>夜间</span>
-          </button>
-          <a class="text-link" href="#top">回到顶部 <svg aria-hidden="true"><use href="#i-arrow-ur"/></svg></a>
-        </div>
-      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="https://github.com/imlinhanchao/homeport#快速开始" target="_blank" rel="noopener noreferrer">文档</a>
+        <a href="https://github.com/imlinhanchao/homeport" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/imlinhanchao/homeport/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/imlinhanchao/homeport/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
+        <a href="https://github.com/imlinhanchao/homeport/tree/main/design/logo" target="_blank" rel="noopener noreferrer">标识规范</a>
+      </nav>
+      <p class="copyright">© 2026 Homeport · 母港 · 为自托管而生</p>
     </div>
   </footer>
 

@@ -1,200 +1,135 @@
 /* ==========================================================================
-   母港 Homeport — Design Tokens
-   三层令牌：原始值 → 语义 → 组件。组件样式只引用语义令牌。
+   Homeport · 母港 — Design tokens
+   参考 Echo 主页的暖墨黑 / 羊皮纸双主题、金色主操作与 8pt 间距体系。
    ========================================================================== */
 
-/* ---------- 中文字体（本地子集，OFL 许可） ---------- */
-@font-face {
-  font-family: 'Homeport Serif CJK';
-  src: url('../fonts/homeport-serif-cjk.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* ---------- 原始调色板 ---------- */
 :root {
-  /* 纸与墨 */
-  --c-ivory-50: #faf6ee;
-  --c-ivory-100: #f3eee4;
-  --c-ivory-200: #ece5d7;
-  --c-ivory-300: #e3dac8;
-  --c-ink-900: #14110c;
-  --c-ink-800: #221c14;
-  --c-ink-700: #3a3226;
-  --c-ink-500: #5d5546;
-  --c-ink-400: #6b6151;
-  --c-ink-300: #a0988a;
+  color-scheme: dark;
 
-  /* 夜海 */
-  --c-night-900: #0b111e;
-  --c-night-800: #0f1727;
-  --c-night-700: #162136;
-  --c-night-ink: #efe8da;
-  --c-night-soft: #b4ab99;
+  /* 表面 */
+  --bg: #0a0d12;
+  --bg-elevated: #131820;
+  --bg-soft: #1a212c;
+  --bg-tinted: #0d1117;
+  --bg-glass: rgba(10, 13, 18, 0.84);
+  --bg-tint: rgba(243, 245, 248, 0.025);
 
-  /* 灯 */
-  --c-amber-500: #f2a33c;
-  --c-amber-600: #d88a24;
-  --c-amber-700: #8a4d09;
+  /* 文字 */
+  --ink: #f3f5f8;
+  --ink-2: #a7b3c4;
+  --ink-3: #7e8ba0;
 
-  /* 语义色：仅用于状态，不做装饰 */
-  --c-danger: #a63123;
-  --c-danger-bright: #e0685a;
-  --c-ok: #2f6b4f;
-  --c-ok-bright: #7bc0a0;
-  --c-warn: #8f5609;
+  /* 线条 */
+  --line: #232c3a;
+  --line-strong: #334054;
+  --grid: rgba(243, 245, 248, 0.04);
+
+  /* 品牌与主操作 */
+  --brand: #f2a33c;
+  --primary: #f2a33c;
+  --primary-hover: #f6b763;
+  --primary-active: #e08e24;
+  --primary-ink: #1a1002;
+  --primary-text: #f2a33c;
+  --primary-soft: rgba(242, 163, 60, 0.14);
+  --primary-line: rgba(242, 163, 60, 0.32);
+
+  /* 语义 */
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.12);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --warning: #f59e0b;
+  --info: #38bdf8;
+
+  /* 终端 / 代码块：与 App terminalBg 一致 */
+  --terminal-bg: #07090d;
+  --code-ink: #a7b3c4;
+  --code-muted: #7e8ba0;
+  --code-accent: #f2a33c;
+
+  /* 阴影 */
+  --shadow-card: 0 14px 34px -28px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 28px 64px -30px rgba(0, 0, 0, 0.92);
 
   /* 字体 */
-  --font-display: 'Bodoni Moda', 'Homeport Serif CJK', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  --font-serif-cn: 'Homeport Serif CJK', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Consolas', 'Noto Sans Mono CJK SC', ui-monospace, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'HarmonyOS Sans SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    'Noto Sans Mono CJK SC', monospace;
 
-  /* 字号（rem，流体） */
-  --fs-hero: clamp(3.1rem, min(8.4vw, 10.5vh), 8rem);
-  --fs-display: clamp(2.6rem, min(5.4vw, 8vh), 5.4rem);
-  --fs-h2: clamp(2.2rem, min(4.2vw, 7.2vh), 4.4rem);
-  --fs-h3: clamp(1.5rem, min(2.3vw, 3.4vh), 2.15rem);
-  --fs-lead: clamp(1.0625rem, 1.35vw, 1.3125rem);
-  --fs-body: 1.0625rem;
-  --fs-sm: 0.9375rem;
-  --fs-label: 0.8125rem;
-  --fs-micro: 0.75rem;
-  --fs-nav: 0.875rem;
-
-  /* 行高 */
-  --lh-tight: 1.06;
-  --lh-display: 1.16;
-  --lh-title: 1.24;
-  --lh-body: 1.78;
-
-  /* 8pt 间距 */
-  --sp-1: 0.25rem;   /* 4 */
-  --sp-2: 0.5rem;    /* 8 */
-  --sp-3: 0.75rem;   /* 12 */
-  --sp-4: 1rem;      /* 16 */
-  --sp-5: 1.5rem;    /* 24 */
-  --sp-6: 2rem;      /* 32 */
-  --sp-7: 3rem;      /* 48 */
-  --sp-8: 4rem;      /* 64 */
-  --sp-9: 6rem;      /* 96 */
-  --sp-10: 8rem;     /* 128 */
-  --sp-11: 10rem;    /* 160 */
-  --sp-12: 12.5rem;  /* 200 */
+  /* 字号 */
+  --fs-h1: clamp(2.35rem, 4vw, 3.55rem);
+  --fs-h2: clamp(1.7rem, 2.5vw, 2.15rem);
+  --fs-h3: 1.03rem;
+  --fs-body: 0.95rem;
+  --fs-sm: 0.84rem;
+  --fs-xs: 0.76rem;
+  --fs-2xs: 0.68rem;
 
   /* 布局 */
-  --wrap: 1440px;
-  --gutter: clamp(1.25rem, 4.2vw, 4rem);
-  --header-h: 4.75rem;
-  --section-y: clamp(4.5rem, min(10.5vw, 16vh), 11rem);
+  --container: 1120px;
+  --gutter: clamp(1rem, 3vw, 1.75rem);
+  --header-h: 4rem;
+  --section-y: clamp(3.5rem, 6.5vw, 5.5rem);
 
-  /* 圆角（编辑风格：卡片近乎直角） */
-  --r-xs: 2px;
-  --r-sm: 6px;
+  /* 形状 */
+  --r-lg: 16px;
   --r-md: 12px;
-  --r-lg: 20px;
-  --r-xl: 32px;
+  --r-sm: 8px;
+  --r-xs: 6px;
   --r-pill: 999px;
 
   /* 动效 */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-1: 160ms;
-  --dur-2: 320ms;
-  --dur-3: 640ms;
-  --dur-4: 1100ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: 180ms;
+  --dur-slow: 420ms;
 }
 
-/* ---------- 语义令牌 · 日间（默认） ---------- */
-:root,
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: var(--c-ivory-100);
-  --bg-raised: var(--c-ivory-50);
-  --bg-sunken: var(--c-ivory-200);
-  --bg-deep: var(--c-ivory-300);
+  --bg: #f4f5f7;
+  --bg-elevated: #ffffff;
+  --bg-soft: #eceff3;
+  --bg-tinted: #eef1f5;
+  --bg-glass: rgba(244, 245, 247, 0.86);
+  --bg-tint: rgba(15, 20, 27, 0.025);
 
-  --fg: var(--c-ink-900);
-  --fg-strong: var(--c-ink-900);
-  --fg-muted: var(--c-ink-500);
-  --fg-faint: var(--c-ink-400);
+  --ink: #0f141b;
+  --ink-2: #475569;
+  --ink-3: #5f6b7c;
 
-  --line: rgba(20, 17, 12, 0.16);
-  --line-soft: rgba(20, 17, 12, 0.09);
-  --line-strong: rgba(20, 17, 12, 0.34);
+  --line: #e3e7ee;
+  --line-strong: #cbd2dd;
+  --grid: rgba(15, 20, 27, 0.04);
 
-  --accent: var(--c-amber-500);
-  --accent-text: var(--c-amber-700);
-  --accent-wash: rgba(242, 163, 60, 0.14);
-  --on-accent: var(--c-ink-900);
+  --brand: #d98218;
+  --primary: #d98218;
+  --primary-hover: #c7771a;
+  --primary-active: #b86c0e;
+  --primary-ink: #1a1002;
+  --primary-text: #8f4f08;
+  --primary-soft: rgba(217, 130, 24, 0.12);
+  --primary-line: rgba(217, 130, 24, 0.3);
 
-  --night-bg: var(--c-night-900);
-  --night-raised: var(--c-night-800);
-  --night-fg: var(--c-night-ink);
-  --night-muted: var(--c-night-soft);
-  --night-line: rgba(239, 232, 218, 0.16);
-  --night-accent: var(--c-amber-500);
-  --on-night: var(--c-night-ink);
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.1);
+  --danger: #b91c1c;
+  --danger-soft: rgba(185, 28, 28, 0.09);
+  --warning: #9a4508;
+  --info: #0369a1;
 
-  --danger: var(--c-danger);
-  --ok: var(--c-ok);
-  --warn: var(--c-warn);
+  --terminal-bg: #0a0d12;
+  --code-ink: #a7b3c4;
+  --code-muted: #7e8ba0;
+  --code-accent: #f2a33c;
 
-  --focus: var(--c-amber-700);
-
-  --shadow-plate: 0 24px 60px -32px rgba(20, 17, 12, 0.45), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
-  --shadow-float: 0 48px 120px -60px rgba(20, 17, 12, 0.55);
-  --grain-opacity: 0.055;
-  --grain-blend: multiply;
+  --shadow-card: 0 16px 34px -28px rgba(15, 23, 42, 0.22);
+  --shadow-pop: 0 26px 54px -30px rgba(15, 23, 42, 0.3);
 }
 
-/* ---------- 语义令牌 · 夜间 ---------- */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-
-  --bg: var(--c-night-900);
-  --bg-raised: var(--c-night-800);
-  --bg-sunken: var(--c-night-700);
-  --bg-deep: #1b2942;
-
-  --fg: var(--c-night-ink);
-  --fg-strong: #f7f1e4;
-  --fg-muted: var(--c-night-soft);
-  --fg-faint: #a79d89;
-
-  --line: rgba(239, 232, 218, 0.16);
-  --line-soft: rgba(239, 232, 218, 0.09);
-  --line-strong: rgba(239, 232, 218, 0.34);
-
-  --accent: var(--c-amber-500);
-  --accent-text: var(--c-amber-500);
-  --accent-wash: rgba(242, 163, 60, 0.16);
-  --on-accent: var(--c-ink-900);
-
-  --night-bg: var(--c-night-900);
-  --night-raised: var(--c-night-800);
-  --night-fg: var(--c-night-ink);
-  --night-muted: var(--c-night-soft);
-  --night-line: rgba(239, 232, 218, 0.16);
-  --night-accent: var(--c-amber-500);
-
-  --danger: var(--c-danger-bright);
-  --ok: var(--c-ok-bright);
-  --warn: var(--c-amber-500);
-
-  --focus: var(--c-amber-500);
-
-  --shadow-plate: 0 24px 60px -32px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(239, 232, 218, 0.06) inset;
-  --shadow-float: 0 48px 120px -60px rgba(0, 0, 0, 1);
-  --grain-opacity: 0.07;
-  --grain-blend: screen;
-}
-
-/* ==========================================================================
-   Reset & 基础
-   ========================================================================== */
+/* ---------- Reset ---------- */
 *,
 *::before,
 *::after {
@@ -202,44 +137,34 @@
 }
 
 html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 1rem);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--header-h) + var(--sp-5));
 }
 
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-body);
+  color: var(--ink);
+  font-family: var(--font-sans);
   font-size: var(--fs-body);
-  line-height: var(--lh-body);
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  line-height: 1.7;
+  letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
-  transition: background-color var(--dur-3) var(--ease-out), color var(--dur-3) var(--ease-out);
+  transition: background-color var(--dur-slow) var(--ease), color var(--dur-slow) var(--ease);
 }
 
-body.is-locked {
-  overflow: hidden;
-}
-
-h1, h2, h3, h4, p, figure, blockquote, dl, dd, ul, ol {
+h1, h2, h3, h4, p, figure, blockquote, ul, ol {
   margin: 0;
 }
 
 ul, ol {
   padding: 0;
   list-style: none;
-}
-
-img, svg, video {
-  display: block;
-  max-width: 100%;
 }
 
 a {
@@ -255,23 +180,29 @@ button {
   cursor: pointer;
 }
 
-code, pre, kbd, samp {
+img, svg {
+  display: block;
+  max-width: 100%;
+}
+
+code, pre, kbd {
   font-family: var(--font-mono);
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--primary-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-  border-radius: 1px;
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
-:target {
-  scroll-margin-top: calc(var(--header-h) + var(--sp-6));
+.container {
+  width: min(var(--container), calc(100% - 2 * var(--gutter)));
+  margin-inline: auto;
 }
 
 .sprite {
@@ -295,96 +226,21 @@ code, pre, kbd, samp {
 
 .skip-link {
   position: fixed;
-  top: var(--sp-4);
-  left: var(--sp-4);
+  top: 0.5rem;
+  left: 0.5rem;
   z-index: 200;
-  padding: var(--sp-3) var(--sp-5);
-  background: var(--fg);
-  color: var(--bg);
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--r-sm);
+  background: var(--primary);
+  color: var(--primary-ink);
   font-size: var(--fs-sm);
-  border-radius: var(--r-pill);
+  font-weight: 600;
   transform: translateY(-200%);
-  transition: transform var(--dur-2) var(--ease-out);
+  transition: transform var(--dur) var(--ease);
 }
 
 .skip-link:focus-visible {
-  transform: translateY(0);
-  outline-color: var(--accent);
-}
-
-/* 12 列栅格容器 */
-.wrap {
-  width: 100%;
-  max-width: var(--wrap);
-  margin-inline: auto;
-  padding-inline: var(--gutter);
-}
-
-/* 类型工具 */
-.serif {
-  font-family: var(--font-serif-cn);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.mono-label {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-}
-
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-}
-
-.kicker::after {
-  content: '';
-  width: var(--sp-7);
-  height: 1px;
-  background: var(--line);
-}
-
-.kicker--invert {
-  color: var(--night-muted);
-}
-
-.kicker--invert::after {
-  background: var(--night-line);
-}
-
-.bracket {
-  font-family: var(--font-mono);
-  letter-spacing: 0.12em;
-}
-
-.dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: middle;
-}
-
-.dot--amber { background: var(--accent); }
-.dot--ok { background: var(--ok); }
-.dot--warn { background: var(--warn); }
-.dot--danger { background: var(--danger); }
-
-.note {
-  font-size: var(--fs-sm);
-  color: var(--fg-muted);
-  letter-spacing: 0.02em;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -397,6 +253,5 @@ code, pre, kbd, samp {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }
