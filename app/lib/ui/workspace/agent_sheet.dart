@@ -33,6 +33,44 @@ class AgentChatItem {
   });
 }
 
+Future<void> showCompanionAgentSheet({
+  required BuildContext context,
+  required String serverId,
+  String? terminalSessionId,
+  void Function(String cmd)? onInsertCommand,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      final mq = MediaQuery.of(ctx);
+      final kb = mq.viewInsets.bottom;
+      final availableHeight = (mq.size.height - mq.padding.top - kb).clamp(240.0, mq.size.height);
+      final sheetHeight = kb > 0
+          ? availableHeight
+          : (mq.size.height * 0.85).clamp(240.0, availableHeight);
+      return AnimatedPadding(
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: kb),
+        child: MediaQuery.removePadding(
+          context: ctx,
+          removeBottom: kb > 0,
+          child: SizedBox(
+            height: sheetHeight,
+            child: CompanionAgentPanel(
+              serverId: serverId,
+              terminalSessionId: terminalSessionId,
+              onInsertCommand: onInsertCommand ?? (_) {},
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class CompanionAgentPanel extends ConsumerStatefulWidget {
   final String serverId;
   final String? terminalSessionId;

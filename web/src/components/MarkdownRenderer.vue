@@ -38,18 +38,69 @@
         <pre class="p-3 overflow-x-auto mono text-xs leading-relaxed m-0" style="color: var(--text-terminal)"><code>{{ block.text }}</code></pre>
       </div>
 
+      <!-- Horizontal Rule -->
+      <hr
+        v-else-if="block.kind === 'hr'"
+        class="my-2 border-0 border-t"
+        style="border-color: var(--border-subtle)"
+      />
+
+      <!-- GFM Table -->
+      <div
+        v-else-if="block.kind === 'table'"
+        class="rounded-xl overflow-hidden border"
+        style="border-color: var(--border-subtle); background: var(--bg-surface)"
+      >
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-xs sm:text-[13px]">
+            <thead>
+              <tr style="background: var(--bg-elevated)">
+                <th
+                  v-for="(hdr, hIdx) in block.headers"
+                  :key="hIdx"
+                  class="px-3 py-2 font-bold border-b"
+                  :style="{
+                    textAlign: block.alignments[hIdx] || 'left',
+                    borderColor: 'var(--border-subtle)',
+                    borderRight: hIdx < block.headers.length - 1 ? '1px solid var(--border-subtle)' : 'none',
+                  }"
+                >
+                  <InlineText :text="hdr" code-bg="var(--bg-surface)" />
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(row, rIdx) in block.rows"
+                :key="rIdx"
+                :style="{ background: rIdx % 2 === 1 ? 'rgba(255,255,255,0.02)' : 'transparent' }"
+              >
+                <td
+                  v-for="(cell, cIdx) in row"
+                  :key="cIdx"
+                  class="px-3 py-1.5 align-top border-t"
+                  :style="{
+                    textAlign: block.alignments[cIdx] || 'left',
+                    borderColor: 'var(--border-subtle)',
+                    borderRight: cIdx < row.length - 1 ? '1px solid var(--border-subtle)' : 'none',
+                  }"
+                >
+                  <InlineText :text="cell" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Heading -->
       <div
         v-else-if="block.kind === 'heading'"
         class="font-bold pt-1"
-        :class="block.level === 1 ? 'text-base' : 'text-[15px]'"
+        :class="headingClass(block.level)"
+        :style="block.level >= 6 ? { color: 'var(--text-secondary)' } : undefined"
       >
-        <template v-for="(seg, sidx) in parseInline(block.text)" :key="sidx">
-          <code v-if="seg.kind === 'code'" class="px-1.5 py-0.5 rounded mono text-xs" style="background: var(--bg-elevated); color: var(--brand)">{{ seg.text }}</code>
-          <strong v-else-if="seg.kind === 'bold'">{{ seg.text }}</strong>
-          <em v-else-if="seg.kind === 'italic'">{{ seg.text }}</em>
-          <span v-else>{{ seg.text }}</span>
-        </template>
+        <InlineText :text="block.text" />
       </div>
 
       <!-- Blockquote -->
@@ -58,42 +109,38 @@
         class="pl-3 py-1.5 pr-2 rounded-r-lg border-l-3 text-xs sm:text-sm whitespace-pre-wrap"
         style="border-color: var(--brand); background: var(--bg-elevated); color: var(--text-secondary)"
       >
-        <template v-for="(seg, sidx) in parseInline(block.text)" :key="sidx">
-          <code v-if="seg.kind === 'code'" class="px-1.5 py-0.5 rounded mono text-xs" style="background: var(--bg-surface); color: var(--brand)">{{ seg.text }}</code>
-          <strong v-else-if="seg.kind === 'bold'">{{ seg.text }}</strong>
-          <em v-else-if="seg.kind === 'italic'">{{ seg.text }}</em>
-          <span v-else>{{ seg.text }}</span>
-        </template>
+        <InlineText :text="block.text" code-bg="var(--bg-surface)" />
       </div>
 
       <!-- List Item -->
-      <div v-else-if="block.kind === 'list'" class="flex items-start gap-2 pl-1">
-        <span class="font-bold shrink-0" style="color: var(--brand)">{{ block.meta || '•' }}</span>
+      <div
+        v-else-if="block.kind === 'list'"
+        class="flex items-start gap-2"
+        :style="{ paddingLeft: `${4 + block.indent * 14}px` }"
+      >
+        <span
+          v-if="block.checked !== null"
+          class="shrink-0 mt-0.5 text-xs font-bold leading-none select-none"
+          :style="{ color: block.checked ? 'var(--ok)' : 'var(--text-muted)' }"
+        >
+          {{ block.checked ? '☑' : '☐' }}
+        </span>
+        <span v-else class="font-bold shrink-0" style="color: var(--brand)">{{ block.meta || '•' }}</span>
         <div class="min-w-0 flex-1">
-          <template v-for="(seg, sidx) in parseInline(block.text)" :key="sidx">
-            <code v-if="seg.kind === 'code'" class="px-1.5 py-0.5 rounded mono text-xs" style="background: var(--bg-elevated); color: var(--brand)">{{ seg.text }}</code>
-            <strong v-else-if="seg.kind === 'bold'">{{ seg.text }}</strong>
-            <em v-else-if="seg.kind === 'italic'">{{ seg.text }}</em>
-            <span v-else>{{ seg.text }}</span>
-          </template>
+          <InlineText :text="block.text" />
         </div>
       </div>
 
       <!-- Paragraph -->
       <p v-else class="m-0 whitespace-pre-wrap">
-        <template v-for="(seg, sidx) in parseInline(block.text)" :key="sidx">
-          <code v-if="seg.kind === 'code'" class="px-1.5 py-0.5 rounded mono text-xs" style="background: var(--bg-elevated); color: var(--brand)">{{ seg.text }}</code>
-          <strong v-else-if="seg.kind === 'bold'">{{ seg.text }}</strong>
-          <em v-else-if="seg.kind === 'italic'">{{ seg.text }}</em>
-          <span v-else>{{ seg.text }}</span>
-        </template>
+        <InlineText :text="block.text" />
       </p>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineComponent, h, ref, type VNodeChild } from 'vue'
 import { Check, Copy, Terminal } from 'lucide-vue-next'
 
 const props = withDefaults(
@@ -127,11 +174,73 @@ function isShellLang(lang: string) {
   return ['bash', 'sh', 'shell', 'zsh', 'powershell', 'pwsh', 'ps1', 'cmd', 'bat'].includes(lang.toLowerCase())
 }
 
+function headingClass(level: number) {
+  switch (level) {
+    case 1:
+      return 'text-base'
+    case 2:
+      return 'text-[15px]'
+    case 3:
+      return 'text-sm'
+    default:
+      return 'text-[13.5px]'
+  }
+}
+
+type CellAlign = 'left' | 'center' | 'right'
+
 interface MdBlock {
-  kind: 'paragraph' | 'heading' | 'code' | 'list' | 'quote'
+  kind: 'paragraph' | 'heading' | 'code' | 'list' | 'quote' | 'table' | 'hr'
   text: string
   meta: string
   level: number
+  headers: string[]
+  rows: string[][]
+  alignments: CellAlign[]
+  indent: number
+  checked: boolean | null
+}
+
+const hrRe = /^\s*([-*_])(\s*\1){2,}\s*$/
+const headingRe = /^(#{1,6})\s+(.+?)(?:\s+#+)?$/
+const tableSepMultiRe = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$/
+const tableSepSingleRe = /^\s*\|\s*:?-{1,}:?\s*\|?\s*$/
+const bulletRe = /^(\s*)([-*+])\s+(.+)$/
+const orderedRe = /^(\s*)(\d+[.)])\s+(.+)$/
+const taskRe = /^\[([ xX])\]\s+(.*)$/
+
+function isTableSeparator(line: string): boolean {
+  const t = line.trim()
+  return tableSepMultiRe.test(t) || tableSepSingleRe.test(t)
+}
+
+function splitTableRow(line: string): string[] {
+  let raw = line.trim()
+  if (raw.startsWith('|')) raw = raw.slice(1)
+  if (raw.endsWith('|') && !(raw.length >= 2 && raw[raw.length - 2] === '\\')) {
+    raw = raw.slice(0, -1)
+  }
+  const cells: string[] = []
+  let cur = ''
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]
+    if (ch === '\\' && i + 1 < raw.length && raw[i + 1] === '|') {
+      cur += '|'
+      i++
+    } else if (ch === '|') {
+      cells.push(cur.trim())
+      cur = ''
+    } else {
+      cur += ch
+    }
+  }
+  cells.push(cur.trim())
+  return cells
+}
+
+function computeIndent(leading: string): number {
+  const spaces = leading.replace(/\t/g, '  ').length
+  return Math.min(4, Math.floor(spaces / 2))
 }
 
 const blocks = computed<MdBlock[]>(() => {
@@ -141,7 +250,17 @@ const blocks = computed<MdBlock[]>(() => {
 
   const flushPara = () => {
     if (paraBuf.length > 0) {
-      out.push({ kind: 'paragraph', text: paraBuf.join('\n').trim(), meta: '', level: 1 })
+      out.push({
+        kind: 'paragraph',
+        text: paraBuf.join('\n').trim(),
+        meta: '',
+        level: 1,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent: 0,
+        checked: null,
+      })
       paraBuf = []
     }
   }
@@ -151,17 +270,28 @@ const blocks = computed<MdBlock[]>(() => {
     const line = lines[i]
     const trimmed = line.trim()
 
-    if (trimmed.startsWith('```')) {
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
       flushPara()
+      const fence = trimmed.startsWith('~~~') ? '~~~' : '```'
       const lang = trimmed.slice(3).trim()
       const codeLines: string[] = []
       i++
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) {
         codeLines.push(lines[i])
         i++
       }
-      if (i < lines.length && lines[i].trim().startsWith('```')) i++
-      out.push({ kind: 'code', text: codeLines.join('\n').replace(/\s+$/, ''), meta: lang, level: 1 })
+      if (i < lines.length && lines[i].trim().startsWith(fence)) i++
+      out.push({
+        kind: 'code',
+        text: codeLines.join('\n').replace(/\s+$/, ''),
+        meta: lang,
+        level: 1,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent: 0,
+        checked: null,
+      })
       continue
     }
 
@@ -171,37 +301,157 @@ const blocks = computed<MdBlock[]>(() => {
       continue
     }
 
-    const hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/)
+    if (hrRe.test(trimmed)) {
+      flushPara()
+      out.push({
+        kind: 'hr',
+        text: '',
+        meta: '',
+        level: 1,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent: 0,
+        checked: null,
+      })
+      i++
+      continue
+    }
+
+    const hMatch = trimmed.match(headingRe)
     if (hMatch) {
       flushPara()
-      out.push({ kind: 'heading', text: hMatch[2].trim(), meta: '', level: hMatch[1].length })
+      out.push({
+        kind: 'heading',
+        text: hMatch[2].trim(),
+        meta: '',
+        level: hMatch[1].length,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent: 0,
+        checked: null,
+      })
       i++
       continue
     }
 
-    if (trimmed.startsWith('> ')) {
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
       flushPara()
-      const qLines: string[] = []
-      while (i < lines.length && lines[i].trim().startsWith('> ')) {
-        qLines.push(lines[i].trim().slice(2))
+      const headers = splitTableRow(line)
+      const sepCells = splitTableRow(lines[i + 1])
+      const colCount = headers.length > 0 ? headers.length : sepCells.length
+      const alignments: CellAlign[] = Array.from({ length: colCount }, (_, idx) => {
+        const cell = (sepCells[idx] || '').trim()
+        const left = cell.startsWith(':')
+        const right = cell.endsWith(':')
+        if (left && right) return 'center'
+        if (right) return 'right'
+        return 'left'
+      })
+      const rows: string[][] = []
+      i += 2
+      while (i < lines.length) {
+        const rowTrimmed = lines[i].trim()
+        if (
+          !rowTrimmed ||
+          !lines[i].includes('|') ||
+          rowTrimmed.startsWith('```') ||
+          rowTrimmed.startsWith('~~~') ||
+          hrRe.test(rowTrimmed) ||
+          headingRe.test(rowTrimmed)
+        ) {
+          break
+        }
+        const cells = splitTableRow(lines[i])
+        rows.push(Array.from({ length: colCount }, (_, idx) => cells[idx] ?? ''))
         i++
       }
-      out.push({ kind: 'quote', text: qLines.join('\n'), meta: '', level: 1 })
+      out.push({
+        kind: 'table',
+        text: '',
+        meta: '',
+        level: 1,
+        headers: Array.from({ length: colCount }, (_, idx) => headers[idx] ?? ''),
+        rows,
+        alignments,
+        indent: 0,
+        checked: null,
+      })
       continue
     }
 
-    const bMatch = trimmed.match(/^[-*+]\s+(.+)$/)
+    if (trimmed.startsWith('>')) {
+      flushPara()
+      const qLines: string[] = []
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        let q = lines[i].trim().slice(1)
+        if (q.startsWith(' ')) q = q.slice(1)
+        qLines.push(q)
+        i++
+      }
+      out.push({
+        kind: 'quote',
+        text: qLines.join('\n'),
+        meta: '',
+        level: 1,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent: 0,
+        checked: null,
+      })
+      continue
+    }
+
+    const bMatch = line.match(bulletRe)
     if (bMatch) {
       flushPara()
-      out.push({ kind: 'list', text: bMatch[1], meta: '•', level: 1 })
+      const indent = computeIndent(bMatch[1])
+      let body = bMatch[3]
+      let checked: boolean | null = null
+      const tMatch = body.match(taskRe)
+      if (tMatch) {
+        checked = tMatch[1].toLowerCase() === 'x'
+        body = tMatch[2]
+      }
+      out.push({
+        kind: 'list',
+        text: body,
+        meta: '•',
+        level: 1,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent,
+        checked,
+      })
       i++
       continue
     }
 
-    const nMatch = trimmed.match(/^(\d+\.)\s+(.+)$/)
+    const nMatch = line.match(orderedRe)
     if (nMatch) {
       flushPara()
-      out.push({ kind: 'list', text: nMatch[2], meta: nMatch[1], level: 1 })
+      const indent = computeIndent(nMatch[1])
+      let body = nMatch[3]
+      let checked: boolean | null = null
+      const tMatch = body.match(taskRe)
+      if (tMatch) {
+        checked = tMatch[1].toLowerCase() === 'x'
+        body = tMatch[2]
+      }
+      out.push({
+        kind: 'list',
+        text: body,
+        meta: nMatch[2],
+        level: 1,
+        headers: [],
+        rows: [],
+        alignments: [],
+        indent,
+        checked,
+      })
       i++
       continue
     }
@@ -213,35 +463,89 @@ const blocks = computed<MdBlock[]>(() => {
   return out
 })
 
-interface InlineSeg {
-  kind: 'text' | 'code' | 'bold' | 'italic'
-  text: string
+const inlineTokenSource =
+  '`([^`]+)`' +
+  '|\\[([^\\]]+)\\]\\(([^)\\s]+)\\)' +
+  '|\\*\\*\\*(.+?)\\*\\*\\*' +
+  '|(?<![A-Za-z0-9_])___(.+?)___(?![A-Za-z0-9_])' +
+  '|\\*\\*(.+?)\\*\\*' +
+  '|(?<![A-Za-z0-9_])__(.+?)__(?![A-Za-z0-9_])' +
+  '|~~(.+?)~~' +
+  '|\\*([^\\s*](?:[^*]*?[^\\s*])?)\\*' +
+  '|(?<![A-Za-z0-9_])_([^\\s_](?:[^_]*?[^\\s_])?)_(?![A-Za-z0-9_])'
+
+function isSafeLinkUrl(url: string): boolean {
+  return /^(https?:\/\/|mailto:)/i.test(url.trim())
 }
 
-function parseInline(text: string): InlineSeg[] {
-  const segs: InlineSeg[] = []
-  const reg = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g
+function renderInlineNodes(text: string, codeBg: string): VNodeChild[] {
+  if (!text) return []
+  const reg = new RegExp(inlineTokenSource, 'g')
+  const nodes: VNodeChild[] = []
   let last = 0
   let m: RegExpExecArray | null
   while ((m = reg.exec(text)) !== null) {
     if (m.index > last) {
-      segs.push({ kind: 'text', text: text.slice(last, m.index) })
+      nodes.push(text.slice(last, m.index))
     }
-    const tok = m[0]
-    if (tok.startsWith('`') && tok.endsWith('`') && tok.length >= 2) {
-      segs.push({ kind: 'code', text: tok.slice(1, -1) })
-    } else if (tok.startsWith('**') && tok.endsWith('**') && tok.length >= 4) {
-      segs.push({ kind: 'bold', text: tok.slice(2, -2) })
-    } else if (tok.startsWith('*') && tok.endsWith('*') && tok.length >= 2) {
-      segs.push({ kind: 'italic', text: tok.slice(1, -1) })
+    if (m[1] !== undefined) {
+      nodes.push(
+        h(
+          'code',
+          {
+            class: 'px-1.5 py-0.5 rounded mono text-xs',
+            style: { background: codeBg, color: 'var(--brand)' }
+          },
+          m[1]
+        )
+      )
+    } else if (m[2] !== undefined && m[3] !== undefined) {
+      const inner = renderInlineNodes(m[2], codeBg)
+      if (isSafeLinkUrl(m[3])) {
+        nodes.push(
+          h(
+            'a',
+            {
+              href: m[3],
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              class: 'underline',
+              style: { color: 'var(--brand)' }
+            },
+            inner
+          )
+        )
+      } else {
+        nodes.push(h('span', { class: 'underline', style: { color: 'var(--brand)' } }, inner))
+      }
+    } else if (m[4] !== undefined || m[5] !== undefined) {
+      const inner = renderInlineNodes(m[4] ?? m[5], codeBg)
+      nodes.push(h('strong', null, [h('em', null, inner)]))
+    } else if (m[6] !== undefined || m[7] !== undefined) {
+      nodes.push(h('strong', null, renderInlineNodes(m[6] ?? m[7], codeBg)))
+    } else if (m[8] !== undefined) {
+      nodes.push(h('del', { class: 'line-through opacity-80' }, renderInlineNodes(m[8], codeBg)))
+    } else if (m[9] !== undefined || m[10] !== undefined) {
+      nodes.push(h('em', null, renderInlineNodes(m[9] ?? m[10], codeBg)))
     } else {
-      segs.push({ kind: 'text', text: tok })
+      nodes.push(m[0])
     }
     last = reg.lastIndex
   }
   if (last < text.length) {
-    segs.push({ kind: 'text', text: text.slice(last) })
+    nodes.push(text.slice(last))
   }
-  return segs
+  return nodes
 }
+
+const InlineText = defineComponent({
+  name: 'InlineText',
+  props: {
+    text: { type: String, required: true },
+    codeBg: { type: String, default: 'var(--bg-elevated)' }
+  },
+  setup(p) {
+    return () => renderInlineNodes(p.text, p.codeBg)
+  }
+})
 </script>

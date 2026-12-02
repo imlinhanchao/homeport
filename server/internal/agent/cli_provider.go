@@ -153,6 +153,10 @@ func DiscoverCLIInfo(ctx context.Context, kind string) CLIInfo {
 }
 
 func buildCLIPrompt(messages []ChatMsg, tools []ToolSpec) string {
+	return buildCLIPromptWithOptions(messages, tools, false)
+}
+
+func buildCLIPromptWithOptions(messages []ChatMsg, tools []ToolSpec, useNativeMCP bool) string {
 	var sb strings.Builder
 	for _, m := range messages {
 		if m.Role == "system" && strings.TrimSpace(m.Content) != "" {
@@ -163,15 +167,23 @@ func buildCLIPrompt(messages []ChatMsg, tools []ToolSpec) string {
 	}
 
 	if len(tools) > 0 {
-		sb.WriteString("[REMOTE SERVER TOOLS]\n")
-		sb.WriteString("Do NOT execute commands on your local workspace. Use Homeport's remote tools by emitting XML tags in the exact format:\n")
-		sb.WriteString(`<tool_call>{"name":"TOOL_NAME","arguments":{"key":"value"}}</tool_call>` + "\n")
-		sb.WriteString("Wait for `<tool_result>` after emitting `<tool_call>` tags. Available tools:\n")
-		for _, t := range tools {
-			paramsBytes, _ := json.Marshal(t.Parameters)
-			sb.WriteString(fmt.Sprintf("- %s: %s | schema: %s\n", t.Name, t.Description, string(paramsBytes)))
+		if useNativeMCP {
+			sb.WriteString("[HOMEPORT MCP TOOLS]\n")
+			sb.WriteString("The `homeport` MCP server is mounted in this session and provides Homeport's remote server tools (`list_servers`, `get_server_metrics`, `execute_command`, `read_remote_file`).\n")
+			sb.WriteString("ALWAYS invoke the mounted `homeport` MCP tools directly to inspect servers, fetch metrics, read remote files, or execute commands on managed hosts.\n")
+			sb.WriteString("NEVER run local Shell commands, local `ssh`, or local file tools (they are blocked by workspace policy). NEVER output raw `<tool_call>` XML tags.\n")
+			sb.WriteString("If `execute_command` requires operator approval under the current safety policy, Homeport will pause and prompt the operator automatically.\n\n")
+		} else {
+			sb.WriteString("[REMOTE SERVER TOOLS]\n")
+			sb.WriteString("Do NOT execute commands on your local workspace. Use Homeport's remote tools by emitting XML tags in the exact format:\n")
+			sb.WriteString(`<tool_call>{"name":"TOOL_NAME","arguments":{"key":"value"}}</tool_call>` + "\n")
+			sb.WriteString("Wait for `<tool_result>` after emitting `<tool_call>` tags. Available tools:\n")
+			for _, t := range tools {
+				paramsBytes, _ := json.Marshal(t.Parameters)
+				sb.WriteString(fmt.Sprintf("- %s: %s | schema: %s\n", t.Name, t.Description, string(paramsBytes)))
+			}
+			sb.WriteString("\n")
 		}
-		sb.WriteString("\n")
 	}
 
 	sb.WriteString("[CONVERSATION HISTORY]\n")
@@ -184,11 +196,19 @@ func buildCLIPrompt(messages []ChatMsg, tools []ToolSpec) string {
 				sb.WriteString("Assistant: " + m.Content + "\n")
 			}
 			for _, tc := range m.ToolCalls {
-				sb.WriteString(fmt.Sprintf("<tool_call>{\"name\":%q,\"arguments\":%s}</tool_call>\n", tc.Name, tc.Arguments))
+				if useNativeMCP {
+					sb.WriteString(fmt.Sprintf("[Tool Call %s] %s(%s)\n", tc.ID, tc.Name, tc.Arguments))
+				} else {
+					sb.WriteString(fmt.Sprintf("<tool_call>{\"name\":%q,\"arguments\":%s}</tool_call>\n", tc.Name, tc.Arguments))
+				}
 			}
 			sb.WriteString("\n")
 		case "tool":
-			sb.WriteString(fmt.Sprintf("<tool_result call_id=%q>%s</tool_result>\n\n", m.ToolCallID, m.Content))
+			if useNativeMCP {
+				sb.WriteString(fmt.Sprintf("[Tool Result %s]: %s\n\n", m.ToolCallID, m.Content))
+			} else {
+				sb.WriteString(fmt.Sprintf("<tool_result call_id=%q>%s</tool_result>\n\n", m.ToolCallID, m.Content))
+			}
 		}
 	}
 	sb.WriteString("Assistant:")
@@ -390,6 +410,17 @@ func streamCursor(
 	tools []ToolSpec,
 	onDelta func(string),
 ) (*LLMResponse, error) {
+	return streamCursorWithMCP(ctx, baseURL, apiKey, model, messages, tools, nil, onDelta)
+}
+
+func streamCursorWithMCP(
+	ctx context.Context,
+	baseURL, apiKey, model string,
+	messages []ChatMsg,
+	tools []ToolSpec,
+	mcpHandler cursorMCPToolHandler,
+	onDelta func(string),
+) (*LLMResponse, error) {
 	trimmedURL := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	bin, pathEnv, err := ResolveCLIBinary("cursor", trimmedURL)
 	if err != nil {
@@ -402,14 +433,41 @@ func streamCursor(
 	}
 	defer os.RemoveAll(tmpDir)
 
-	args := []string{
-		"-p",
-		"--output-format", "stream-json",
-		"--stream-partial-output",
-		"--mode", "ask",
-		"--trust",
-		"--workspace", tmpDir,
+	useNativeMCP := mcpHandler != nil && len(tools) > 0
+	var args []string
+	if useNativeMCP {
+		mcpSrv, err := startCursorMCPServer(tools, mcpHandler)
+		if err != nil {
+			return nil, err
+		}
+		defer mcpSrv.Close()
+
+		if err := writeCursorWorkspaceConfig(tmpDir, mcpSrv.url, mcpSrv.bearerToken); err != nil {
+			return nil, err
+		}
+		args = []string{
+			"-p",
+			"--output-format", "stream-json",
+			"--stream-partial-output",
+			"--force",
+			"--approve-mcps",
+			"--trust",
+			"--workspace", tmpDir,
+		}
+	} else {
+		if err := writeCursorWorkspaceConfig(tmpDir, "", ""); err != nil {
+			return nil, err
+		}
+		args = []string{
+			"-p",
+			"--output-format", "stream-json",
+			"--stream-partial-output",
+			"--mode", "ask",
+			"--trust",
+			"--workspace", tmpDir,
+		}
 	}
+
 	if apiKey != "" {
 		args = append(args, "--api-key", apiKey)
 	}
@@ -419,7 +477,7 @@ func streamCursor(
 	if model != "" && model != "default" {
 		args = append(args, "--model", model)
 	}
-	args = append(args, buildCLIPrompt(messages, tools))
+	args = append(args, buildCLIPromptWithOptions(messages, tools, useNativeMCP))
 
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = tmpDir
@@ -436,7 +494,11 @@ func streamCursor(
 		return nil, fmt.Errorf("start cursor-agent: %w", err)
 	}
 
-	emitter := &toolSafeDeltaEmitter{onDelta: onDelta}
+	var emitter *toolSafeDeltaEmitter
+	var directBuf strings.Builder
+	if !useNativeMCP {
+		emitter = &toolSafeDeltaEmitter{onDelta: onDelta}
+	}
 	var fallbackResult string
 	var cliErr string
 	sawDelta := false
@@ -450,7 +512,14 @@ func streamCursor(
 		}
 		if delta != "" {
 			sawDelta = true
-			emitter.Push(delta)
+			if useNativeMCP {
+				directBuf.WriteString(delta)
+				if onDelta != nil {
+					onDelta(delta)
+				}
+			} else {
+				emitter.Push(delta)
+			}
 		}
 		if resultText != "" {
 			fallbackResult = resultText
@@ -459,9 +528,24 @@ func streamCursor(
 
 	waitErr := cmd.Wait()
 	if !sawDelta && fallbackResult != "" {
-		emitter.Push(fallbackResult)
+		if useNativeMCP {
+			directBuf.WriteString(fallbackResult)
+			if onDelta != nil {
+				onDelta(fallbackResult)
+			}
+		} else {
+			emitter.Push(fallbackResult)
+		}
 	}
-	clean, calls := emitter.Finish()
+
+	var clean string
+	var calls []ToolCall
+	if useNativeMCP {
+		clean = strings.TrimSpace(directBuf.String())
+	} else {
+		clean, calls = emitter.Finish()
+	}
+
 	if waitErr != nil && clean == "" && len(calls) == 0 {
 		msg := cliErr
 		if msg == "" {

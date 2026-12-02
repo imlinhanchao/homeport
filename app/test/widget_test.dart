@@ -9,6 +9,7 @@ import 'package:homeport_app/ui/auth/connect_login_screen.dart';
 import 'package:homeport_app/ui/shared/lightweight_markdown.dart';
 import 'package:homeport_app/ui/shared/ops_widgets.dart';
 import 'package:homeport_app/ui/shell/adaptive_shell.dart';
+import 'package:homeport_app/ui/workspace/agent_sheet.dart';
 import 'package:homeport_app/ui/workspace/terminal_key_bar.dart';
 
 AppState _seededAuthState() {
@@ -192,6 +193,71 @@ void main() {
     expect(inserted, 'top -b -n 1');
   });
 
+  testWidgets('LightweightMarkdown renders GFM tables, hr, H1-H6, task lists, nested inline and snake_case', (WidgetTester tester) async {
+    const md = '''
+#### 四级标题
+###### 六级标题
+
+| 指标 | 值 | 解读 |
+|:---|---:|:---:|
+| 内存 | **73.7%** | `vm_stat` 偏高 |
+| 负载 | 3.97 | 正常 |
+
+---
+
+- [x] 已检查 execute_command
+  - [ ] 待确认 `vm_stat` 与 [Homeport](https://example.com)
+- ~~旧建议~~ 与 **粗体含 `server_id`**
+''';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: LightweightMarkdown(data: md),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Table), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank_rounded), findsOneWidget);
+
+    expect(find.text('四级标题', findRichText: true), findsOneWidget);
+    expect(find.text('六级标题', findRichText: true), findsOneWidget);
+    expect(find.text('指标', findRichText: true), findsOneWidget);
+    expect(find.text('73.7%', findRichText: true), findsOneWidget);
+    expect(find.textContaining('---', findRichText: true), findsNothing);
+    expect(find.textContaining('|:---|', findRichText: true), findsNothing);
+    expect(find.textContaining('已检查 execute_command', findRichText: true), findsOneWidget);
+
+    // Ensure snake_case identifiers in paragraphs/lists are never split as _italic_
+    expect(find.textContaining('execute_command', findRichText: true), findsOneWidget);
+    final richTexts = tester.widgetList<Text>(find.byType(Text));
+    for (final t in richTexts) {
+      final span = t.textSpan;
+      if (span is TextSpan) {
+        void checkNoItalicSnakeCase(InlineSpan s) {
+          if (s is TextSpan) {
+            if ((s.text ?? '').contains('execute_command') || (s.text ?? '').contains('command')) {
+              expect(s.style?.fontStyle, isNot(FontStyle.italic));
+            }
+            s.children?.forEach(checkNoItalicSnakeCase);
+          }
+        }
+        checkNoItalicSnakeCase(span);
+      }
+    }
+  });
+
   testWidgets('AdaptiveShell renders 4 mobile bottom tabs at 390x844 and sidebar at 1280x800', (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -224,5 +290,50 @@ void main() {
     await tester.pump();
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('设置与系统'), findsOneWidget);
+  });
+
+  testWidgets('showCompanionAgentSheet lifts input field above soft keyboard insets', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appProvider.overrideWith((_) => AppController(autoInit: false, initialState: _seededAuthState())),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              viewInsets: const EdgeInsets.only(bottom: 320),
+              padding: const EdgeInsets.only(top: 44, bottom: 34),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () => showCompanionAgentSheet(context: ctx, serverId: 's1'),
+                  child: const Text('open_sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open_sheet'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CompanionAgentPanel), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    final fieldBottom = tester.getBottomLeft(find.byType(TextField)).dy;
+    final panelTop = tester.getTopLeft(find.byType(CompanionAgentPanel)).dy;
+    expect(panelTop, greaterThanOrEqualTo(0));
+    expect(fieldBottom, lessThanOrEqualTo(844 - 320));
   });
 }

@@ -132,19 +132,13 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
   }
 
   void _openAgentSheet(String serverId) {
-    showModalBottomSheet(
+    showCompanionAgentSheet(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SizedBox(
-        height: MediaQuery.of(ctx).size.height * 0.85,
-        child: CompanionAgentPanel(
-          serverId: serverId,
-          onInsertCommand: (_) {
-            Navigator.pop(ctx);
-            widget.onOpenWorkspace?.call(serverId);
-          },
-        ),
-      ),
+      serverId: serverId,
+      onInsertCommand: (_) {
+        Navigator.of(context).pop();
+        widget.onOpenWorkspace?.call(serverId);
+      },
     );
   }
 

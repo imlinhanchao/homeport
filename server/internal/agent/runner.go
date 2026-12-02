@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -244,6 +245,9 @@ func (r *Runner) continueLoop(
 	}
 
 	sysPrompt := r.buildSystemPrompt(conv.ServerID, terminalSessionID, conv.SafetyMode)
+	if prov.ProviderType == "cursor" {
+		return r.runCursorTurn(ctx, prov, string(apiKey), model, conv, actorUsername, sysPrompt, emit)
+	}
 	const maxSteps = 8
 
 	for step := 0; step < maxSteps; step++ {
@@ -306,6 +310,132 @@ func (r *Runner) continueLoop(
 	}
 
 	emit(SSEEvent{Event: "done", Data: map[string]any{"conversation_id": conv.ID, "max_steps_reached": true}})
+	return nil
+}
+
+func (r *Runner) runCursorTurn(
+	ctx context.Context,
+	prov *store.LLMProvider,
+	apiKey, model string,
+	conv *store.AgentConversation,
+	actorUsername, sysPrompt string,
+	emit func(SSEEvent),
+) error {
+	history, err := r.loadMessagesForLLM(conv.ID, sysPrompt)
+	if err != nil {
+		emit(SSEEvent{Event: "error", Data: map[string]any{"message": err.Error()}})
+		return err
+	}
+
+	subCtx, subCancel := context.WithCancel(ctx)
+	defer subCancel()
+
+	var emitMu sync.Mutex
+	var pendingText strings.Builder
+	var approvalTriggered bool
+	var sawAnyToolCall bool
+	var toolExecMu sync.Mutex
+
+	onDelta := func(chunk string) {
+		if chunk == "" {
+			return
+		}
+		emitMu.Lock()
+		defer emitMu.Unlock()
+		if approvalTriggered {
+			return
+		}
+		pendingText.WriteString(chunk)
+		emit(SSEEvent{Event: "delta", Data: map[string]any{"text": chunk}})
+	}
+
+	onToolCall := func(_ context.Context, name string, argsJSON string) (string, bool) {
+		toolExecMu.Lock()
+		defer toolExecMu.Unlock()
+
+		emitMu.Lock()
+		if approvalTriggered {
+			emitMu.Unlock()
+			return `{"status":"awaiting_operator_approval","message":"Waiting for operator approval in Homeport UI."}`, true
+		}
+		tc := ToolCall{
+			ID:        fmt.Sprintf("mcp_call_%s", uuid.NewString()[:8]),
+			Name:      name,
+			Arguments: argsJSON,
+		}
+		flushed := strings.TrimSpace(pendingText.String())
+		pendingText.Reset()
+		sawAnyToolCall = true
+
+		tcBytes, _ := json.Marshal([]ToolCall{tc})
+		_ = r.st.AppendAgentMessage(store.AgentMessage{
+			ID:             uuid.NewString(),
+			ConversationID: conv.ID,
+			Role:           "assistant",
+			Content:        flushed,
+			ToolCallsJSON:  string(tcBytes),
+			CreatedAt:      time.Now().Unix(),
+		})
+		emit(SSEEvent{Event: "tool_call", Data: map[string]any{
+			"call_id": tc.ID, "tool": tc.Name, "arguments": tc.Arguments,
+		}})
+		emitMu.Unlock()
+
+		needsApproval, approvalObj, toolOutput := r.executeOrGateTool(ctx, conv, actorUsername, tc)
+
+		emitMu.Lock()
+		defer emitMu.Unlock()
+		if needsApproval && approvalObj != nil {
+			approvalTriggered = true
+			emit(SSEEvent{Event: "approval_required", Data: approvalObj})
+			subCancel()
+			return `{"status":"awaiting_operator_approval","message":"Command requires operator approval in Homeport UI."}`, true
+		}
+
+		_ = r.st.AppendAgentMessage(store.AgentMessage{
+			ID:             uuid.NewString(),
+			ConversationID: conv.ID,
+			Role:           "tool",
+			Content:        toolOutput,
+			ToolCallID:     tc.ID,
+			CreatedAt:      time.Now().Unix(),
+		})
+		emit(SSEEvent{Event: "tool_result", Data: map[string]any{
+			"call_id": tc.ID, "tool": tc.Name, "output": toolOutput,
+		}})
+
+		isErr := false
+		var outMap map[string]any
+		if err := json.Unmarshal([]byte(toolOutput), &outMap); err == nil {
+			if errStr, ok := outMap["error"].(string); ok && errStr != "" {
+				isErr = true
+			}
+		}
+		return toolOutput, isErr
+	}
+
+	_, err = streamCursorWithMCP(subCtx, prov.BaseURL, apiKey, model, history, r.toolSpecs(), onToolCall, onDelta)
+
+	emitMu.Lock()
+	defer emitMu.Unlock()
+	if approvalTriggered {
+		return nil
+	}
+	if err != nil {
+		emit(SSEEvent{Event: "error", Data: map[string]any{"message": err.Error()}})
+		return err
+	}
+	finalText := strings.TrimSpace(pendingText.String())
+	if finalText != "" || !sawAnyToolCall {
+		_ = r.st.AppendAgentMessage(store.AgentMessage{
+			ID:             uuid.NewString(),
+			ConversationID: conv.ID,
+			Role:           "assistant",
+			Content:        finalText,
+			CreatedAt:      time.Now().Unix(),
+		})
+	}
+	emit(SSEEvent{Event: "done", Data: map[string]any{"conversation_id": conv.ID}})
 	return nil
 }
 

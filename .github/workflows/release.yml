@@ -10,6 +10,11 @@ on:
         description: 'Release tag name (e.g. v1.0.0). Defaults to v1.0.<run_number> when empty.'
         required: false
         default: ''
+      release_notes:
+        description: 'Custom release notes (Markdown, optional). Leave empty to auto-generate.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -388,5 +393,6 @@ jobs:
         with:
           tag_name: ${{ needs.prepare.outputs.tag_name }}
           name: Homeport ${{ needs.prepare.outputs.tag_name }}
-          generate_release_notes: true
+          body: ${{ inputs.release_notes }}
+          generate_release_notes: ${{ !inputs.release_notes }}
           files: release-assets/*

@@ -126,17 +126,11 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
   }
 
   void _openAgentSheet(TerminalSessionEntry tab) {
-    showModalBottomSheet(
+    showCompanionAgentSheet(
       context: context,
-      isScrollControlled: true,
-      builder: (_) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.85,
-        child: CompanionAgentPanel(
-          serverId: tab.serverId,
-          terminalSessionId: tab.sessionId,
-          onInsertCommand: (cmd) => ref.read(terminalSessionsProvider.notifier).sendRaw(cmd),
-        ),
-      ),
+      serverId: tab.serverId,
+      terminalSessionId: tab.sessionId,
+      onInsertCommand: (cmd) => ref.read(terminalSessionsProvider.notifier).sendRaw(cmd),
     );
   }
 
