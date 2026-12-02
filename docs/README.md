@@ -41,7 +41,7 @@ docs/
 
 - **色彩**：纸面 `#F3EEE4`、墨 `#14110C`、夜海 `#0B111E`、灯 `#F2A33C`。琥珀只作品牌与状态灯，红 / 绿严格用于告警语义（与 `design/logo/README.md` 的品牌规则一致）。
 - **字体**：Bodoni Moda（拉丁展示）、Noto Serif CJK SC（中文标题，按页面用字做了本地子集）、Inter（正文拉丁）、JetBrains Mono（技术标签）。正文中文回落到系统字体（PingFang SC / HarmonyOS Sans / Microsoft YaHei / Noto Sans CJK），保证多端观感自然。
-- **排版**：8pt 间距体系、`rem` 字号阶、正文 ≥ 14px；展示字号使用 `clamp()` 流体缩放。
+- **排版**：8pt 间距体系、`rem` 字号阶、正文 ≥ 14px；展示字号使用 `clamp()` 流体缩放，并同时受视口高度约束（`min(vw, vh)`），因此在 1920×1080 @125% 缩放的笔电视口（约 1536×730 CSS px）上首屏仍能完整看到标题、CTA 与港门图版。
 - **主题**：默认日间，`localStorage` 记忆用户的夜间选择；两套主题都由语义令牌推导，并非简单反色。
 - **动效**：只动 `transform` / `opacity`，100–1100ms，`prefers-reduced-motion` 下全部降级为静态；滚动揭示、逐行点亮、数据描线、灯点呼吸均为渐进增强。
 - **无障碍**：语义化 landmark、跳转链接、键盘可达、可见焦点环、`details/summary` 问答、`tablist` 双模切换、`aria-hidden` 装饰性界面示意、对比度按 WCAG AA 设计。

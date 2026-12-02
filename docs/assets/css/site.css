@@ -421,7 +421,7 @@
 
 /* ---------- Hero ---------- */
 .hero {
-  padding-top: calc(var(--header-h) + clamp(2.5rem, 6vw, 6rem));
+  padding-top: calc(var(--header-h) + clamp(1.25rem, 5.5vh, 5rem));
   padding-bottom: 0;
   position: relative;
 }
@@ -429,7 +429,7 @@
 .hero__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-  gap: clamp(2rem, 5vw, 6rem);
+  gap: clamp(1.5rem, 4.4vw, 5rem);
   align-items: center;
 }
 
@@ -445,7 +445,7 @@
   justify-content: space-between;
   gap: var(--sp-4);
   width: 100%;
-  padding-bottom: var(--sp-5);
+  padding-bottom: var(--sp-4);
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
@@ -454,7 +454,7 @@
 }
 
 .hero__title {
-  margin-top: clamp(1.75rem, 3.4vw, 3rem);
+  margin-top: clamp(1.25rem, 3.2vh, 2.75rem);
   font-family: var(--font-serif-cn);
   font-weight: 600;
   font-size: var(--fs-hero);
@@ -487,7 +487,7 @@
 
 .hero__lede {
   max-width: 25em;
-  margin-top: clamp(1.5rem, 2.6vw, 2.25rem);
+  margin-top: clamp(1.15rem, 2.6vh, 2.25rem);
   font-size: var(--fs-lead);
   line-height: 1.92;
   letter-spacing: 0.02em;
@@ -498,7 +498,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-3);
-  margin-top: var(--sp-6);
+  margin-top: clamp(1.25rem, 3vh, 2rem);
 }
 
 .hero__platforms {
@@ -507,8 +507,8 @@
   align-items: center;
   gap: 0;
   width: 100%;
-  margin-top: clamp(2.5rem, 4vw, 3.5rem);
-  padding-top: var(--sp-4);
+  margin-top: clamp(1.5rem, 3.6vh, 3rem);
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--line-soft);
 }
 
@@ -539,7 +539,9 @@
 /* 港门图版 */
 .gate {
   position: relative;
-  margin: 0;
+  margin: 0 0 0 auto;
+  width: 100%;
+  max-width: min(100%, calc((100svh - 10rem) * 0.79));
 }
 
 .gate__plate {
@@ -549,7 +551,6 @@
   background: var(--night-bg);
   box-shadow: var(--shadow-plate);
   aspect-ratio: 600 / 760;
-  max-height: 84vh;
 }
 
 .gate__art {
@@ -661,8 +662,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  margin-top: clamp(3rem, 5vw, 4.5rem);
-  padding-block: var(--sp-4) var(--sp-6);
+  margin-top: clamp(1.5rem, 3.8vh, 3.5rem);
+  padding-block: var(--sp-3) var(--sp-5);
   border-top: 1px solid var(--line-soft);
   font-family: var(--font-mono);
   font-size: 0.66rem;
@@ -839,7 +840,7 @@
 }
 
 .section-head {
-  margin-bottom: clamp(3rem, 6vw, 6rem);
+  margin-bottom: clamp(2.5rem, min(6vw, 9vh), 6rem);
 }
 
 .section-head .kicker {

@@ -52,10 +52,10 @@
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Consolas', 'Noto Sans Mono CJK SC', ui-monospace, monospace;
 
   /* 字号（rem，流体） */
-  --fs-hero: clamp(3.1rem, 8.6vw, 8rem);
-  --fs-display: clamp(2.6rem, 5.6vw, 5.4rem);
-  --fs-h2: clamp(2.2rem, 4.4vw, 4.4rem);
-  --fs-h3: clamp(1.5rem, 2.3vw, 2.15rem);
+  --fs-hero: clamp(3.1rem, min(8.4vw, 10.5vh), 8rem);
+  --fs-display: clamp(2.6rem, min(5.4vw, 8vh), 5.4rem);
+  --fs-h2: clamp(2.2rem, min(4.2vw, 7.2vh), 4.4rem);
+  --fs-h3: clamp(1.5rem, min(2.3vw, 3.4vh), 2.15rem);
   --fs-lead: clamp(1.0625rem, 1.35vw, 1.3125rem);
   --fs-body: 1.0625rem;
   --fs-sm: 0.9375rem;
@@ -87,7 +87,7 @@
   --wrap: 1440px;
   --gutter: clamp(1.25rem, 4.2vw, 4rem);
   --header-h: 4.75rem;
-  --section-y: clamp(5.5rem, 11vw, 11rem);
+  --section-y: clamp(4.5rem, min(10.5vw, 16vh), 11rem);
 
   /* 圆角（编辑风格：卡片近乎直角） */
   --r-xs: 2px;
