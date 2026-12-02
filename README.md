@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/imlinhanchao/svr/releases"><img src="https://img.shields.io/github/v/release/imlinhanchao/svr?style=flat-square&amp;logo=github&amp;label=Release&amp;color=F2A33C" alt="GitHub Release" /></a>
-  <a href="https://github.com/imlinhanchao/svr/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/imlinhanchao/svr/release.yml?style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=Build" alt="Release Build" /></a>
+  <a href="https://github.com/imlinhanchao/homeport/releases"><img src="https://img.shields.io/github/v/release/imlinhanchao/homeport?style=flat-square&amp;logo=github&amp;label=Release&amp;color=F2A33C" alt="GitHub Release" /></a>
+  <a href="https://github.com/imlinhanchao/homeport/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/imlinhanchao/homeport/release.yml?style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=Build" alt="Release Build" /></a>
   <img src="https://img.shields.io/badge/Go-1.27+-00ADD8?style=flat-square&amp;logo=go&amp;logoColor=white" alt="Go 1.27+" />
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&amp;logo=vuedotjs&amp;logoColor=white" alt="Vue 3.5" />
   <img src="https://img.shields.io/badge/Flutter-3.38-02569B?style=flat-square&amp;logo=flutter&amp;logoColor=white" alt="Flutter 3.38" />

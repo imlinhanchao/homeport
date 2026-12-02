@@ -64,13 +64,13 @@ keytool -genkeypair \
 
 ### 3.3 通过 GitHub CLI 一键写入 Secrets（可选）
 
-若本机已登录 `gh` CLI（针对仓库 `imlinhanchao/svr`）：
+若本机已登录 `gh` CLI（针对仓库 `imlinhanchao/homeport`）：
 
 ```bash
-base64 -w 0 svr-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R imlinhanchao/svr
-gh secret set ANDROID_KEYSTORE_PASSWORD -R imlinhanchao/svr --body "你的Keystore密码"
-gh secret set ANDROID_KEY_ALIAS -R imlinhanchao/svr --body "svr"
-gh secret set ANDROID_KEY_PASSWORD -R imlinhanchao/svr --body "你的Key密码"
+base64 -w 0 svr-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R imlinhanchao/homeport
+gh secret set ANDROID_KEYSTORE_PASSWORD -R imlinhanchao/homeport --body "你的Keystore密码"
+gh secret set ANDROID_KEY_ALIAS -R imlinhanchao/homeport --body "svr"
+gh secret set ANDROID_KEY_PASSWORD -R imlinhanchao/homeport --body "你的Key密码"
 ```
 
 ---

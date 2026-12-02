@@ -185,7 +185,7 @@ func TestReleaseConfigAndLatestProxy(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &setupData)
 	token, _ := setupData["access_token"].(string)
 
-	// Default config should return imlinhanchao/svr
+	// Default config should return imlinhanchao/homeport
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/releases/config", nil))
 	if rec.Code != 200 {
@@ -193,8 +193,8 @@ func TestReleaseConfigAndLatestProxy(t *testing.T) {
 	}
 	var cfg map[string]string
 	_ = json.Unmarshal(rec.Body.Bytes(), &cfg)
-	if cfg["github_repo"] != "imlinhanchao/svr" {
-		t.Fatalf("expected default repo imlinhanchao/svr, got %q", cfg["github_repo"])
+	if cfg["github_repo"] != "imlinhanchao/homeport" {
+		t.Fatalf("expected default repo imlinhanchao/homeport, got %q", cfg["github_repo"])
 	}
 
 	// Update config with full GitHub URL -> normalized owner/repo

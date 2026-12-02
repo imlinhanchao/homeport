@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	defaultGitHubReleaseRepo = "imlinhanchao/svr"
+	defaultGitHubReleaseRepo = "imlinhanchao/homeport"
 	settingKeyGitHubRepo     = "github_release_repo"
 	releaseCacheTTL          = 60 * time.Second
 )

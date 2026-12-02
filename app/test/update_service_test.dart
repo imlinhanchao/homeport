@@ -32,37 +32,37 @@ void main() {
       const ReleaseAssetInfo(
         name: 'SHA256SUMS.txt',
         size: 1024,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/SHA256SUMS.txt',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/SHA256SUMS.txt',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-server-v1.1.0-linux-amd64.tar.gz',
         size: 12000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-server-v1.1.0-linux-amd64.tar.gz',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-server-v1.1.0-linux-amd64.tar.gz',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-android-v1.1.0.apk',
         size: 35000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-android-v1.1.0.apk',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-android-v1.1.0.apk',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-harmonyos-unsigned-v1.1.0.hap',
         size: 32000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-harmonyos-unsigned-v1.1.0.hap',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-harmonyos-unsigned-v1.1.0.hap',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-linux-x64-v1.1.0.tar.gz',
         size: 28000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-linux-x64-v1.1.0.tar.gz',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-linux-x64-v1.1.0.tar.gz',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-macos-v1.1.0.zip',
         size: 31000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-macos-v1.1.0.zip',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-macos-v1.1.0.zip',
       ),
       const ReleaseAssetInfo(
         name: 'homeport-windows-x64-v1.1.0.zip',
         size: 29000000,
-        browserDownloadUrl: 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-windows-x64-v1.1.0.zip',
+        browserDownloadUrl: 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-windows-x64-v1.1.0.zip',
       ),
     ];
 
@@ -81,7 +81,7 @@ void main() {
   });
 
   group('Update Download URL Resolution', () {
-    const rawAsset = 'https://github.com/imlinhanchao/svr/releases/download/v1.1.0/homeport-android-v1.1.0.apk';
+    const rawAsset = 'https://github.com/imlinhanchao/homeport/releases/download/v1.1.0/homeport-android-v1.1.0.apk';
 
     test('Auto mode resolves CN to ghfast and global to direct GitHub', () {
       expect(
@@ -127,13 +127,13 @@ void main() {
               'tag_name': 'v1.2.0',
               'name': 'Homeport v1.2.0',
               'body': '### 新特性\n- 自动更新支持',
-              'html_url': 'https://github.com/imlinhanchao/svr/releases/tag/v1.2.0',
+              'html_url': 'https://github.com/imlinhanchao/homeport/releases/tag/v1.2.0',
               'assets': [
                 {
                   'name': 'homeport-android-v1.2.0.apk',
                   'size': 36700160,
                   'browser_download_url':
-                      'https://github.com/imlinhanchao/svr/releases/download/v1.2.0/homeport-android-v1.2.0.apk',
+                      'https://github.com/imlinhanchao/homeport/releases/download/v1.2.0/homeport-android-v1.2.0.apk',
                 },
               ],
             }),
@@ -209,13 +209,13 @@ void main() {
               'tag_name': 'v1.5.0',
               'name': 'Homeport v1.5.0',
               'body': '### 更新内容\n- **应用内自动更新**上线\n- 修复若干体验问题',
-              'html_url': 'https://github.com/imlinhanchao/svr/releases/tag/v1.5.0',
+              'html_url': 'https://github.com/imlinhanchao/homeport/releases/tag/v1.5.0',
               'assets': [
                 {
                   'name': 'homeport-android-v1.5.0.apk',
                   'size': 31457280,
                   'browser_download_url':
-                      'https://github.com/imlinhanchao/svr/releases/download/v1.5.0/homeport-android-v1.5.0.apk',
+                      'https://github.com/imlinhanchao/homeport/releases/download/v1.5.0/homeport-android-v1.5.0.apk',
                 },
               ],
             }),

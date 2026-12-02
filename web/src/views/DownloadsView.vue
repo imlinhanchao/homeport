@@ -233,7 +233,7 @@ git push origin v1.0.0</pre>
     <n-modal v-model:show="showRepoModal" preset="card" title="配置 GitHub Release 仓库" style="max-width: 460px">
       <n-form @submit.prevent="saveRepoConfig" class="space-y-3">
         <n-form-item label="GitHub 仓库 (owner/repo 或完整 URL)">
-          <n-input v-model:value="repoInput" placeholder="imlinhanchao/svr" class="mono" />
+          <n-input v-model:value="repoInput" placeholder="imlinhanchao/homeport" class="mono" />
         </n-form-item>
         <div class="text-sm" style="color: var(--text-secondary)">
           页面将直接请求 GitHub API <span class="mono">/repos/{owner}/{repo}/releases/latest</span> 获取最新版本与下载地址。
@@ -289,7 +289,7 @@ const router = useRouter()
 const message = useMessage()
 
 const isEmbedded = computed(() => Boolean(store.user))
-const githubRepo = ref('imlinhanchao/svr')
+const githubRepo = ref('imlinhanchao/homeport')
 const githubReleasesUrl = computed(() => `https://github.com/${githubRepo.value}/releases`)
 
 const loading = ref(false)

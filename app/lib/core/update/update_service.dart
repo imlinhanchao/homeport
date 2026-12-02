@@ -17,7 +17,7 @@ class UpdateService {
   final http.Client _client;
   final UpdatePlatformBridge _bridge;
 
-  static const String defaultRepo = 'imlinhanchao/svr';
+  static const String defaultRepo = 'imlinhanchao/homeport';
 
   UpdatePlatformBridge get bridge => _bridge;
 
