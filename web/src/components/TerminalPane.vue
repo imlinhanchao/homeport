@@ -41,10 +41,34 @@
       </div>
     </div>
 
-    <!-- Mobile / Tablet Virtual Key Bar -->
+    <!-- XTerm Mount (zero padding on mount container so FitAddon computes exact row height without clipping bottom row) -->
+    <div class="flex-1 min-h-0 px-2 sm:px-2.5 py-1.5 flex flex-col overflow-hidden" style="background: var(--bg-terminal)">
+      <div ref="termContainer" class="flex-1 min-h-0 w-full h-full overflow-hidden"></div>
+    </div>
+
+    <!-- Prominent Disconnected Reconnect Banner -->
     <div
-      class="lg:hidden px-2 py-1 border-b flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
-      style="background: var(--bg-elevated); border-color: var(--border-subtle)"
+      v-if="!connected"
+      class="mx-2.5 my-2 px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 shrink-0"
+      style="background: var(--crit-soft); border-color: rgba(239, 68, 68, 0.45)"
+    >
+      <div class="flex items-center gap-2.5 min-w-0">
+        <Unplug class="w-4 h-4 shrink-0" style="color: var(--crit)" />
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-semibold text-white">连接已断开</div>
+          <div class="text-[11px] truncate" style="color: rgba(255,255,255,0.72)">点击右侧按钮立即重新建立 SSH 会话</div>
+        </div>
+      </div>
+      <n-button size="small" type="primary" @click="reconnect" class="shrink-0">
+        <template #icon><RefreshCw class="w-3.5 h-3.5" /></template>
+        重新连接
+      </n-button>
+    </div>
+
+    <!-- Mobile / Tablet Virtual Key Bar (bottom thumb zone) -->
+    <div
+      class="lg:hidden px-2 py-1.5 border-t flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
+      style="background: var(--bg-terminal); border-color: rgba(255, 255, 255, 0.08)"
     >
       <n-button
         v-for="vk in virtualKeys"
@@ -57,18 +81,13 @@
         {{ vk.label }}
       </n-button>
     </div>
-
-    <!-- XTerm Mount (zero padding on mount container so FitAddon computes exact row height without clipping bottom row) -->
-    <div class="flex-1 min-h-0 px-2 sm:px-2.5 py-1.5 flex flex-col overflow-hidden" style="background: var(--bg-terminal)">
-      <div ref="termContainer" class="flex-1 min-h-0 w-full h-full overflow-hidden"></div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NButton, NDropdown } from 'naive-ui'
-import { RefreshCw } from 'lucide-vue-next'
+import { RefreshCw, Unplug } from 'lucide-vue-next'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { apiFetch, getAccessToken } from '@/api/client'
@@ -232,10 +251,10 @@ onMounted(async () => {
     rescaleOverlappingGlyphs: true,
     fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono CJK SC', monospace",
     theme: {
-      background: '#060f18',
+      background: '#07090d',
       foreground: '#e6edf3',
       cursor: '#f2a33c',
-      selectionBackground: 'rgba(56,189,248,0.24)'
+      selectionBackground: 'rgba(242,163,60,0.22)'
     }
   })
   fitAddon = new FitAddon()

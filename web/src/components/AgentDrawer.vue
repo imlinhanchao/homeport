@@ -59,22 +59,21 @@
       </div>
 
       <div v-for="(item, idx) in items" :key="idx" class="space-y-1.5">
-        <div v-if="item.kind === 'user'" class="ml-6 p-3 rounded-xl text-sm" style="background: var(--accent-soft); color: var(--text-primary)">
+        <div v-if="item.kind === 'user'" class="ml-6 p-3 rounded-2xl text-sm" style="background: var(--brand-soft); color: var(--text-primary)">
           {{ item.text }}
         </div>
 
-        <div
-          v-else-if="item.kind === 'assistant'"
-          class="p-3 rounded-xl space-y-2.5 border text-sm"
-          style="background: var(--bg-elevated); border-color: var(--border-subtle)"
-        >
-          <div class="whitespace-pre-wrap leading-relaxed">{{ item.text }}</div>
-          <div v-for="(cmd, cidx) in extractBashBlocks(item.text)" :key="cidx" class="ops-code-block space-y-2">
-            <pre class="overflow-x-auto whitespace-pre-wrap">{{ cmd }}</pre>
-            <div class="flex justify-end">
-              <n-button size="tiny" type="primary" @click="emit('insert-command', cmd)">填入终端</n-button>
-            </div>
+        <div v-else-if="item.kind === 'assistant'" class="space-y-1.5 text-sm">
+          <div class="flex items-center gap-1.5 text-xs font-semibold" style="color: var(--text-muted)">
+            <Sparkles class="w-3.5 h-3.5" style="color: var(--brand)" />
+            <span>Homeport AI</span>
           </div>
+          <MarkdownRenderer
+            :content="item.text"
+            show-insert
+            insert-label="填入终端"
+            @insert-code="(cmd) => emit('insert-command', cmd)"
+          />
         </div>
 
         <details
@@ -140,6 +139,7 @@ import { NButton, NInput, NSelect } from 'naive-ui'
 import { Bot, Plus, Send, Sparkles, TriangleAlert, Wrench, X } from 'lucide-vue-next'
 import { apiFetch, postSSE } from '@/api/client'
 import { detectServerOS, useAppStore } from '@/stores/app'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 const props = defineProps<{
   serverId: string
@@ -189,17 +189,6 @@ function scrollToBottom() {
   nextTick(() => {
     if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight
   })
-}
-
-function extractBashBlocks(text: string): string[] {
-  const regex = /```(?:bash|sh|shell|zsh|powershell|pwsh|ps1|cmd|bat)?\r?\n([\s\S]*?)```/gi
-  const out: string[] = []
-  let m: RegExpExecArray | null
-  while ((m = regex.exec(text)) !== null) {
-    const code = m[1].trim()
-    if (code) out.push(code)
-  }
-  return out
 }
 
 async function ensureConversation() {

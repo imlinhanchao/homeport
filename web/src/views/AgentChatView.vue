@@ -80,73 +80,66 @@
 
     <!-- Main Chat Area -->
     <div class="flex-1 flex flex-col min-w-0 min-h-0">
-      <div class="p-2.5 sm:p-3.5 border-b flex flex-wrap items-center gap-2" style="border-color: var(--border-subtle)">
-        <n-button class="lg:hidden shrink-0" size="small" secondary @click="showHistoryDrawer = true" aria-label="打开对话历史">
-          <template #icon><History class="w-4 h-4" /></template>
-          历史
+      <!-- Clean Top Header -->
+      <div class="px-3.5 py-2.5 border-b flex items-center justify-between gap-2" style="border-color: var(--border-subtle)">
+        <div class="flex items-center gap-2 min-w-0">
+          <n-button class="lg:hidden shrink-0" size="small" quaternary @click="showHistoryDrawer = true" aria-label="打开对话历史">
+            <template #icon><History class="w-4 h-4" /></template>
+          </n-button>
+          <Sparkles class="w-4 h-4 shrink-0" style="color: var(--brand)" />
+          <span class="text-sm font-semibold truncate">AI 运维助手</span>
+        </div>
+        <n-button size="small" quaternary @click="createNew" title="新建对话">
+          <template #icon><Plus class="w-4 h-4" /></template>
+          <span class="hidden sm:inline">新对话</span>
         </n-button>
-        <n-select
-          v-model:value="targetServerId"
-          clearable
-          size="small"
-          placeholder="全局多机模式 (可选定目标服务器)"
-          class="flex-1 min-w-[160px] sm:flex-none sm:w-[240px]"
-          :options="store.servers.map((s) => ({ label: `${s.name} (${s.is_local ? '本机直管' : s.host})`, value: s.id }))"
-        />
-        <n-select
-          v-model:value="safetyMode"
-          size="small"
-          class="flex-1 min-w-[140px] sm:flex-none sm:w-[190px]"
-          :options="[
-            { label: '智能分级 (只读放行)', value: 'smart' },
-            { label: '严格步步确认', value: 'strict' },
-            { label: '全自动 (+黑名单)', value: 'auto' }
-          ]"
-        />
-        <n-select
-          v-model:value="providerId"
-          size="small"
-          placeholder="默认模型"
-          class="flex-1 min-w-[140px] sm:flex-none sm:w-[220px]"
-          :options="providers.map((p) => ({ label: `${p.name} (${p.default_model})`, value: p.id }))"
-        />
       </div>
 
-      <div ref="chatScroll" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4 text-sm">
-        <div v-if="items.length === 0" class="py-12 text-center space-y-4 max-w-2xl mx-auto">
-          <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center" style="background: var(--accent-soft); color: var(--accent)">
-            <Bot class="w-6 h-6" />
+      <div ref="chatScroll" class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5 text-sm">
+        <div v-if="items.length === 0" class="py-10 text-center space-y-4 max-w-xl mx-auto">
+          <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center" style="background: var(--brand-soft); color: var(--brand)">
+            <Sparkles class="w-6 h-6" />
           </div>
           <div>
-            <div class="text-base font-semibold">Homeport AI Ops Agent</div>
+            <div class="text-base font-bold">Homeport AI Ops Agent</div>
             <div class="text-sm mt-1" style="color: var(--text-secondary)">
-              支持跨 Linux / macOS / Windows 主机查询实时指标、读取日志、生成并安全执行运维命令。
+              跨 Linux / macOS / Windows 主机查询实时指标、定位日志并安全执行运维命令。
             </div>
           </div>
-          <div class="flex flex-wrap gap-2 justify-center pt-1">
+          <div class="space-y-2 text-left pt-2">
             <button
               v-for="q in starterPrompts"
               :key="q"
               type="button"
               @click="sendQuick(q)"
-              class="px-3 py-2 rounded-lg border text-sm cursor-pointer"
-              style="border-color: var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary)"
+              class="w-full px-4 py-3 rounded-xl flex items-center justify-between gap-3 text-sm cursor-pointer hover:opacity-90"
+              style="background: var(--bg-elevated); color: var(--text-primary)"
             >
-              {{ q }}
+              <span>{{ q }}</span>
+              <ArrowUpRight class="w-4 h-4 shrink-0" style="color: var(--brand)" />
             </button>
           </div>
         </div>
 
         <div v-for="(item, idx) in items" :key="idx" class="max-w-3xl mx-auto w-full">
-          <div v-if="item.kind === 'user'" class="ml-auto max-w-[82%] p-3.5 rounded-xl text-sm" style="background: var(--accent-soft); color: var(--text-primary)">
-            {{ item.text }}
-          </div>
           <div
-            v-else-if="item.kind === 'assistant'"
-            class="p-4 rounded-xl border whitespace-pre-wrap leading-relaxed text-sm"
-            style="background: var(--bg-elevated); border-color: var(--border-subtle)"
+            v-if="item.kind === 'user'"
+            class="ml-auto max-w-[82%] px-4 py-2.5 rounded-2xl text-sm"
+            style="background: var(--brand-soft); color: var(--text-primary)"
           >
             {{ item.text }}
+          </div>
+          <div v-else-if="item.kind === 'assistant'" class="space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xs font-semibold" style="color: var(--text-muted)">
+              <Sparkles class="w-3.5 h-3.5" style="color: var(--brand)" />
+              <span>Homeport AI</span>
+            </div>
+            <MarkdownRenderer
+              :content="item.text"
+              :show-insert="Boolean(targetServerId)"
+              insert-label="打开终端"
+              @insert-code="(code) => openTargetTerminal(code)"
+            />
           </div>
           <details
             v-else-if="item.kind === 'tool'"
@@ -185,18 +178,49 @@
         </div>
       </div>
 
-      <div class="p-4 border-t" style="border-color: var(--border-subtle)">
-        <div class="max-w-3xl mx-auto flex gap-2">
+      <!-- Bottom Context Strip + Input Bar -->
+      <div class="p-3 sm:p-4 border-t space-y-2.5" style="border-color: var(--border-subtle)">
+        <div class="max-w-3xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <n-select
+            v-model:value="targetServerId"
+            clearable
+            size="small"
+            placeholder="主机: 全局多机"
+            class="shrink-0"
+            style="width: 170px"
+            :options="store.servers.map((s) => ({ label: s.name, value: s.id }))"
+          />
+          <n-select
+            v-model:value="safetyMode"
+            size="small"
+            class="shrink-0"
+            style="width: 145px"
+            :options="[
+              { label: '策略: 智能分级', value: 'smart' },
+              { label: '策略: 严格确认', value: 'strict' },
+              { label: '策略: 全自动', value: 'auto' }
+            ]"
+          />
+          <n-select
+            v-if="providers.length > 0"
+            v-model:value="providerId"
+            size="small"
+            placeholder="默认模型"
+            class="shrink-0"
+            style="width: 170px"
+            :options="providers.map((p) => ({ label: p.name, value: p.id }))"
+          />
+        </div>
+        <div class="max-w-3xl mx-auto flex items-end gap-2">
           <n-input
             v-model:value="inputText"
             type="textarea"
             :autosize="{ minRows: 1, maxRows: 5 }"
-            placeholder="例如：对比所有在线服务器的内存和磁盘负载，找出占用最高的进程..."
+            placeholder="输入全集群或单机运维指令..."
             @keydown.enter.exact.prevent="send"
           />
-          <n-button type="primary" :loading="streaming" @click="send">
+          <n-button type="primary" circle :loading="streaming" @click="send" aria-label="发送">
             <template #icon><Send class="w-4 h-4" /></template>
-            发送
           </n-button>
         </div>
       </div>
@@ -206,10 +230,12 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { NButton, NDrawer, NDrawerContent, NInput, NSelect } from 'naive-ui'
-import { Bot, History, Plus, Send, TriangleAlert, Wrench, X } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { NButton, NDrawer, NDrawerContent, NInput, NSelect, useMessage } from 'naive-ui'
+import { ArrowUpRight, History, Plus, Send, Sparkles, TriangleAlert, Wrench, X } from 'lucide-vue-next'
 import { apiFetch, postSSE } from '@/api/client'
 import { useAppStore } from '@/stores/app'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 defineOptions({ name: 'AgentChatView' })
 
@@ -220,6 +246,15 @@ const starterPrompts = [
 ]
 
 const store = useAppStore()
+const router = useRouter()
+const message = useMessage()
+
+function openTargetTerminal(code: string) {
+  if (!targetServerId.value) return
+  navigator.clipboard?.writeText(code).catch(() => {})
+  message.success('已复制命令并前往主机终端')
+  router.push({ path: '/workspace', query: { server: targetServerId.value } })
+}
 const conversations = ref<any[]>([])
 const providers = ref<any[]>([])
 const activeConvId = ref('')

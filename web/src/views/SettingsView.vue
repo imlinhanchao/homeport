@@ -8,6 +8,31 @@
       <span class="ops-badge ops-badge-neutral mono">{{ store.user?.username }} · {{ store.user?.role }}</span>
     </div>
 
+    <!-- Appearance / 3-state Theme Preference -->
+    <div class="surface-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="text-sm font-semibold">外观主题</div>
+        <div class="text-xs mt-0.5" style="color: var(--text-muted)">支持跟随系统自动切换深浅色，与桌面及移动端保持一致</div>
+      </div>
+      <div class="inline-flex items-center p-1 rounded-xl gap-1" style="background: var(--bg-elevated)">
+        <button
+          v-for="opt in themeOptions"
+          :key="opt.value"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+          :style="
+            store.themePreference === opt.value
+              ? 'background: var(--brand-soft); color: var(--brand)'
+              : 'color: var(--text-secondary)'
+          "
+          @click="store.setThemePreference(opt.value)"
+        >
+          <component :is="opt.icon" class="w-3.5 h-3.5" />
+          <span>{{ opt.label }}</span>
+        </button>
+      </div>
+    </div>
+
     <div class="surface-card p-4">
       <n-tabs type="line" animated>
         <!-- Tab 1: LLM Providers -->
@@ -39,9 +64,9 @@
               <n-button type="primary" size="small" @click="openMCPModal()">生成 MCP Token</n-button>
             </div>
 
-            <div v-if="createdTokenBundle" class="surface-elevated p-4 space-y-3" style="border-color: var(--accent-border)">
+            <div v-if="createdTokenBundle" class="surface-elevated p-4 space-y-3" style="border: 1px solid var(--brand-border)">
               <div class="flex items-center justify-between">
-                <span class="text-sm font-semibold" style="color: var(--accent)">新 MCP Token 已生成 (明文仅展示一次，请立即保存)</span>
+                <span class="text-sm font-semibold" style="color: var(--brand)">新 MCP Token 已生成 (明文仅展示一次，请立即保存)</span>
                 <n-button size="small" @click="createdTokenBundle = null">收起</n-button>
               </div>
               <div class="ops-code-block break-all">
@@ -301,13 +326,19 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { NButton, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSwitch, NTabs, NTabPane, useMessage } from 'naive-ui'
-import { Plus } from 'lucide-vue-next'
+import { Monitor, Moon, Plus, Sun } from 'lucide-vue-next'
 import { apiFetch } from '@/api/client'
-import { useAppStore } from '@/stores/app'
+import { type ThemePreference, useAppStore } from '@/stores/app'
 
 const store = useAppStore()
 const message = useMessage()
 const originUrl = location.origin
+
+const themeOptions: { value: ThemePreference; label: string; icon: any }[] = [
+  { value: 'system', label: '跟随系统', icon: Monitor },
+  { value: 'dark', label: '深色', icon: Moon },
+  { value: 'light', label: '浅色', icon: Sun }
+]
 
 const providers = ref<any[]>([])
 const mcpTokens = ref<any[]>([])

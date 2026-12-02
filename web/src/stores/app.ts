@@ -91,18 +91,37 @@ export interface AlertEventItem {
   resolved_at: number
 }
 
+export type ThemePreference = 'system' | 'dark' | 'light'
+
+function resolveDarkMode(pref: ThemePreference): boolean {
+  if (pref === 'system' && typeof window !== 'undefined' && window.matchMedia) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+  }
+  return pref !== 'light'
+}
+
+function readStoredThemePref(): ThemePreference {
+  const raw = localStorage.getItem('sm_theme')
+  if (raw === 'system' || raw === 'light' || raw === 'dark') return raw
+  return 'dark'
+}
+
 export const useAppStore = defineStore('app', {
-  state: () => ({
-    darkMode: (localStorage.getItem('sm_theme') || 'dark') !== 'light',
-    initialized: true,
-    user: null as UserInfo | null,
-    servers: [] as ServerItem[],
-    groups: [] as Array<{ id: string; name: string; description: string; sort_order: number }>,
-    alerts: [] as AlertEventItem[],
-    wsConnected: false,
-    ws: null as WebSocket | null,
-    wsReconnectTimer: null as number | null
-  }),
+  state: () => {
+    const pref = readStoredThemePref()
+    return {
+      themePreference: pref as ThemePreference,
+      darkMode: resolveDarkMode(pref),
+      initialized: true,
+      user: null as UserInfo | null,
+      servers: [] as ServerItem[],
+      groups: [] as Array<{ id: string; name: string; description: string; sort_order: number }>,
+      alerts: [] as AlertEventItem[],
+      wsConnected: false,
+      ws: null as WebSocket | null,
+      wsReconnectTimer: null as number | null
+    }
+  },
   getters: {
     activeAlerts: (state) => state.alerts.filter((a) => a.status === 'firing'),
     unreadAlertCount: (state) => state.alerts.filter((a) => a.status === 'firing' && !a.acked).length,
@@ -111,18 +130,21 @@ export const useAppStore = defineStore('app', {
   },
   actions: {
     applyTheme() {
+      this.darkMode = resolveDarkMode(this.themePreference)
       const root = document.documentElement
       if (this.darkMode) {
         root.classList.remove('light')
-        localStorage.setItem('sm_theme', 'dark')
       } else {
         root.classList.add('light')
-        localStorage.setItem('sm_theme', 'light')
       }
+      localStorage.setItem('sm_theme', this.themePreference)
+    },
+    setThemePreference(pref: ThemePreference) {
+      this.themePreference = pref
+      this.applyTheme()
     },
     toggleTheme() {
-      this.darkMode = !this.darkMode
-      this.applyTheme()
+      this.setThemePreference(this.darkMode ? 'light' : 'dark')
     },
     async checkSetupStatus(): Promise<boolean> {
       const res = await apiFetch<{ initialized: boolean }>('/api/v1/setup/status')

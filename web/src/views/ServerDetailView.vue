@@ -203,20 +203,20 @@ function drawCharts() {
   const labels = lastLabels.value
   const dark = store.darkMode
   renderChart(cpuChartRef.value, labels, [
-    { name: 'CPU %', data: d.cpu, color: dark ? '#38bdf8' : '#0284c7' },
-    { name: 'Load1', data: d.load, color: dark ? '#f59e0b' : '#d97706' }
+    { name: 'CPU %', data: d.cpu, color: dark ? '#f2a33c' : '#d98218' },
+    { name: 'Load1', data: d.load, color: dark ? '#38bdf8' : '#0284c7' }
   ])
   renderChart(memChartRef.value, labels, [
-    { name: 'Mem %', data: d.mem, color: dark ? '#10b981' : '#059669' },
-    { name: 'Disk %', data: d.disk, color: dark ? '#818cf8' : '#4f46e5' }
+    { name: 'Mem %', data: d.mem, color: dark ? '#22c55e' : '#16a34a' },
+    { name: 'Disk %', data: d.disk, color: dark ? '#38bdf8' : '#0284c7' }
   ])
   renderChart(netChartRef.value, labels, [
     { name: 'Rx KB/s', data: d.rx, color: dark ? '#38bdf8' : '#0284c7' },
-    { name: 'Tx KB/s', data: d.tx, color: dark ? '#c084fc' : '#9333ea' }
+    { name: 'Tx KB/s', data: d.tx, color: dark ? '#f2a33c' : '#d98218' }
   ])
   renderChart(ioChartRef.value, labels, [
-    { name: 'Read KB/s', data: d.dr, color: dark ? '#10b981' : '#059669' },
-    { name: 'Write KB/s', data: d.dw, color: dark ? '#f43f5e' : '#dc2626' }
+    { name: 'Read KB/s', data: d.dr, color: dark ? '#22c55e' : '#16a34a' },
+    { name: 'Write KB/s', data: d.dw, color: dark ? '#f59e0b' : '#d97706' }
   ])
 }
 
@@ -228,17 +228,17 @@ function renderChart(el: HTMLElement | undefined, labels: string[], seriesList: 
     charts.push(inst)
   }
   const dark = store.darkMode
-  const legendColor = dark ? '#cbd5e1' : '#334155'
-  const axisLabelColor = dark ? '#8b9bb4' : '#526075'
-  const splitLineColor = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)'
+  const legendColor = dark ? '#a7b3c4' : '#475569'
+  const axisLabelColor = dark ? '#6e7c91' : '#7b8798'
+  const splitLineColor = dark ? 'rgba(167,179,196,0.12)' : 'rgba(15,20,27,0.07)'
 
   inst.setOption({
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: dark ? '#162033' : '#ffffff',
-      borderColor: dark ? '#344766' : '#dce3ee',
-      textStyle: { color: dark ? '#f1f5f9' : '#0f172a', fontSize: 13 }
+      backgroundColor: dark ? '#1a212c' : '#ffffff',
+      borderColor: dark ? '#232c3a' : '#e3e7ee',
+      textStyle: { color: dark ? '#f3f5f8' : '#0f141b', fontSize: 13 }
     },
     legend: { top: 0, textStyle: { color: legendColor, fontSize: 12 } },
     grid: { left: 46, right: 16, top: 34, bottom: 26 },
