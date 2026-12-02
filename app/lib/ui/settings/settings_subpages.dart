@@ -30,10 +30,10 @@ class _LlmProvidersScreenState extends ConsumerState<LlmProvidersScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final p = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/llm-providers') as List;
+      final p = await ref.read(appProvider.notifier).ops.listLlmProviders();
       if (mounted) {
         setState(() {
-          _providers = p.cast<Map<String, dynamic>>();
+          _providers = p;
           _loading = false;
         });
       }
@@ -78,7 +78,9 @@ class _LlmProvidersScreenState extends ConsumerState<LlmProvidersScreen> {
                       OpsEmptyState(
                         icon: Icons.memory_rounded,
                         title: '尚未配置 AI 模型渠道',
-                        subtitle: '支持 OpenAI 兼容、Claude、Gemini、OpenCode 与 Cursor CLI。',
+                        subtitle: app.useRemoteServer
+                            ? '支持 OpenAI 兼容、Claude、Gemini、OpenCode 与 Cursor CLI。'
+                            : '支持 OpenAI 兼容、Anthropic Claude 与 Google Gemini（API Key 本地加密存储）。',
                         action: app.isAdmin
                             ? FilledButton.icon(
                                 onPressed: () async {
@@ -119,8 +121,8 @@ class _LlmProvidersScreenState extends ConsumerState<LlmProvidersScreen> {
                                           onPressed: () async {
                                             final res = await ref
                                                 .read(appProvider.notifier)
-                                                .api
-                                                .request('POST', '/api/v1/llm-providers/${p['id']}/test') as Map;
+                                                .ops
+                                                .testLlmProvider(p['id'] as String);
                                             if (context.mounted) {
                                               ScaffoldMessenger.of(context).showSnackBar(
                                                 SnackBar(content: Text(res['ok'] == true ? '连通成功: ${res['reply']}' : '失败: ${res['error']}')),
@@ -131,7 +133,7 @@ class _LlmProvidersScreenState extends ConsumerState<LlmProvidersScreen> {
                                         IconButton(
                                           icon: Icon(Icons.delete_outline_rounded, size: 19, color: c.crit),
                                           onPressed: () async {
-                                            await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/llm-providers/${p['id']}');
+                                            await ref.read(appProvider.notifier).ops.deleteLlmProvider(p['id'] as String);
                                             await _load();
                                           },
                                         ),
@@ -219,7 +221,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     final isCli = _type == 'opencode' || _type == 'cursor';
     setState(() => _saving = true);
     try {
-      await ref.read(appProvider.notifier).api.request('POST', '/api/v1/llm-providers', body: {
+      await ref.read(appProvider.notifier).ops.createLlmProvider({
         'name': _nameCtrl.text.trim(),
         'provider_type': _type,
         'base_url': _urlCtrl.text.trim(),
@@ -238,6 +240,14 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
   @override
   Widget build(BuildContext context) {
     final c = OpsColors.of(context);
+    final isRemote = ref.watch(appProvider).useRemoteServer;
+    final availableTypes = isRemote
+        ? _typeLabels
+        : {
+            'openai_compatible': 'OpenAI 兼容',
+            'anthropic': 'Anthropic Claude',
+            'gemini': 'Google Gemini',
+          };
     final isCli = _type == 'opencode' || _type == 'cursor';
 
     return MobileFormScaffold(
@@ -251,7 +261,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
           const SizedBox(height: 12),
           MobilePickerField(
             label: '协议类型',
-            valueText: _typeLabels[_type] ?? _type,
+            valueText: availableTypes[_type] ?? _typeLabels[_type] ?? _type,
             icon: Icons.hub_outlined,
             onTap: () async {
               final next = await showMobilePickerSheet<String>(
@@ -259,7 +269,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 title: '选择协议类型',
                 currentValue: _type,
                 options: [
-                  for (final e in _typeLabels.entries) MobilePickerOption(value: e.key, label: e.value),
+                  for (final e in availableTypes.entries) MobilePickerOption(value: e.key, label: e.value),
                 ],
               );
               if (next == null) return;
@@ -272,6 +282,12 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                   _modelCtrl.text = 'default';
                 } else if (next == 'openai_compatible' && _urlCtrl.text.isEmpty) {
                   _urlCtrl.text = 'https://api.openai.com/v1';
+                } else if (next == 'anthropic' && _urlCtrl.text == 'https://api.openai.com/v1') {
+                  _urlCtrl.text = 'https://api.anthropic.com';
+                  _modelCtrl.text = 'claude-sonnet-4-20250514';
+                } else if (next == 'gemini' && _urlCtrl.text == 'https://api.openai.com/v1') {
+                  _urlCtrl.text = 'https://generativelanguage.googleapis.com/v1beta';
+                  _modelCtrl.text = 'gemini-2.5-flash';
                 }
               });
               if (next == 'opencode' || next == 'cursor') {

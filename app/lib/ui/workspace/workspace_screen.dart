@@ -15,8 +15,9 @@ import 'terminal_session_screen.dart';
 
 class WorkspaceScreen extends ConsumerStatefulWidget {
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenAlerts;
 
-  const WorkspaceScreen({super.key, this.onOpenSettings});
+  const WorkspaceScreen({super.key, this.onOpenSettings, this.onOpenAlerts});
 
   @override
   ConsumerState<WorkspaceScreen> createState() => _WorkspaceScreenState();
@@ -54,10 +55,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     if (!ref.read(appProvider).canOperate) return;
     setState(() => _loadingDetached = true);
     try {
-      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/terminal/sessions') as List;
+      final list = await ref.read(appProvider.notifier).ops.listDetachedTerminalSessions();
       if (mounted) {
         setState(() {
-          _detached = list.cast<Map<String, dynamic>>();
+          _detached = list;
           _loadingDetached = false;
         });
       }
@@ -170,6 +171,17 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                 onTap: widget.onOpenSettings!,
               ),
             ),
+          ] else if (app.isStandalone && widget.onOpenAlerts != null) ...[
+            IconButton(
+              tooltip: '告警中心',
+              onPressed: widget.onOpenAlerts,
+              icon: Badge(
+                isLabelVisible: app.activeAlerts.isNotEmpty,
+                label: Text('${app.activeAlerts.length}'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
+            const SizedBox(width: 6),
           ] else
             const SizedBox(width: 8),
         ],

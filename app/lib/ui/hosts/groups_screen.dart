@@ -35,7 +35,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               onPressed: () async {
                 final name = ctrl.text.trim();
                 if (name.isEmpty) return;
-                await ref.read(appProvider.notifier).api.request('POST', '/api/v1/server-groups', body: {'name': name});
+                await ref.read(appProvider.notifier).ops.createGroup(name);
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
               child: const Text('创建分组'),
@@ -83,8 +83,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       ),
     );
     if (ok != true) return;
-    await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/server-groups/${g['id']}');
-    await ref.read(appProvider.notifier).refreshAll();
+    await ref.read(appProvider.notifier).ops.deleteGroup(g['id'] as String);
   }
 
   @override

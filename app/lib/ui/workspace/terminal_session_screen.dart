@@ -142,11 +142,11 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
 
   Future<void> _showSnippets(TerminalSessionEntry tab) async {
     try {
-      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/snippets') as List;
+      final list = await ref.read(appProvider.notifier).ops.listSnippets();
       final srv = ref.read(appProvider).servers.where((s) => s.id == tab.serverId).firstOrNull;
       final os = detectServerOS(srv);
       final filtered = list.where((sn) {
-        final cat = (sn is Map ? sn['category'] as String? : '') ?? '';
+        final cat = sn['category'] as String? ?? '';
         if (os == 'windows') return cat == 'windows';
         if (os == 'darwin') return cat == 'macos';
         return cat != 'windows' && cat != 'macos';

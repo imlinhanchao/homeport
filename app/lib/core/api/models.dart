@@ -41,6 +41,14 @@ class DiskMount {
         usedBytes: (j['used_bytes'] as num?)?.toInt() ?? 0,
         usedPct: (j['used_pct'] as num?)?.toDouble() ?? 0,
       );
+
+  Map<String, dynamic> toJson() => {
+        'mount': mount,
+        'filesystem': filesystem,
+        'total_bytes': totalBytes,
+        'used_bytes': usedBytes,
+        'used_pct': usedPct,
+      };
 }
 
 class MetricsSample {
@@ -100,6 +108,25 @@ class MetricsSample {
             .map((e) => DiskMount.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'server_id': serverId,
+        'ts': ts,
+        'load1': load1,
+        'load5': load5,
+        'load15': load15,
+        'cpu_pct': cpuPct,
+        'mem_used': memUsed,
+        'mem_total': memTotal,
+        'mem_pct': memPct,
+        'disk_used': diskUsed,
+        'disk_total': diskTotal,
+        'disk_pct': diskPct,
+        'net_rx_bps': netRxBps,
+        'net_tx_bps': netTxBps,
+        'uptime_sec': uptimeSec,
+        'disks': disks.map((d) => d.toJson()).toList(),
+      };
 }
 
 class ServerItem {
@@ -139,22 +166,39 @@ class ServerItem {
     this.latestMetrics,
   });
 
-  ServerItem copyWith({String? status, MetricsSample? latestMetrics}) => ServerItem(
+  ServerItem copyWith({
+    String? name,
+    String? groupId,
+    String? host,
+    int? port,
+    String? credentialId,
+    String? jumpServerId,
+    bool? isLocal,
+    String? osType,
+    int? pollIntervalSec,
+    String? status,
+    String? osInfo,
+    String? kernelInfo,
+    String? cpuModel,
+    int? cpuCores,
+    MetricsSample? latestMetrics,
+  }) =>
+      ServerItem(
         id: id,
-        name: name,
-        groupId: groupId,
-        host: host,
-        port: port,
-        credentialId: credentialId,
-        jumpServerId: jumpServerId,
-        isLocal: isLocal,
-        osType: osType,
-        pollIntervalSec: pollIntervalSec,
+        name: name ?? this.name,
+        groupId: groupId ?? this.groupId,
+        host: host ?? this.host,
+        port: port ?? this.port,
+        credentialId: credentialId ?? this.credentialId,
+        jumpServerId: jumpServerId ?? this.jumpServerId,
+        isLocal: isLocal ?? this.isLocal,
+        osType: osType ?? this.osType,
+        pollIntervalSec: pollIntervalSec ?? this.pollIntervalSec,
         status: status ?? this.status,
-        osInfo: osInfo,
-        kernelInfo: kernelInfo,
-        cpuModel: cpuModel,
-        cpuCores: cpuCores,
+        osInfo: osInfo ?? this.osInfo,
+        kernelInfo: kernelInfo ?? this.kernelInfo,
+        cpuModel: cpuModel ?? this.cpuModel,
+        cpuCores: cpuCores ?? this.cpuCores,
         latestMetrics: latestMetrics ?? this.latestMetrics,
       );
 
@@ -203,6 +247,7 @@ String serverEndpointLabel(ServerItem s) {
 
 class AlertEventItem {
   final String id;
+  final String ruleId;
   final String ruleName;
   final String serverId;
   final String serverName;
@@ -215,6 +260,7 @@ class AlertEventItem {
 
   AlertEventItem({
     required this.id,
+    this.ruleId = '',
     required this.ruleName,
     required this.serverId,
     required this.serverName,
@@ -226,8 +272,29 @@ class AlertEventItem {
     required this.firedAt,
   });
 
+  AlertEventItem copyWith({
+    String? status,
+    String? message,
+    bool? acked,
+    int? firedAt,
+  }) =>
+      AlertEventItem(
+        id: id,
+        ruleId: ruleId,
+        ruleName: ruleName,
+        serverId: serverId,
+        serverName: serverName,
+        severity: severity,
+        metric: metric,
+        status: status ?? this.status,
+        message: message ?? this.message,
+        acked: acked ?? this.acked,
+        firedAt: firedAt ?? this.firedAt,
+      );
+
   factory AlertEventItem.fromJson(Map<String, dynamic> j) => AlertEventItem(
         id: j['id'] as String? ?? '',
+        ruleId: j['rule_id'] as String? ?? '',
         ruleName: j['rule_name'] as String? ?? '',
         serverId: j['server_id'] as String? ?? '',
         serverName: j['server_name'] as String? ?? '',
@@ -238,6 +305,20 @@ class AlertEventItem {
         acked: j['acked'] as bool? ?? false,
         firedAt: (j['fired_at'] as num?)?.toInt() ?? 0,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'rule_id': ruleId,
+        'rule_name': ruleName,
+        'server_id': serverId,
+        'server_name': serverName,
+        'severity': severity,
+        'metric': metric,
+        'status': status,
+        'message': message,
+        'acked': acked,
+        'fired_at': firedAt,
+      };
 }
 
 String formatBytes(int bytes) {

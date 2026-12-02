@@ -163,6 +163,7 @@ func (a *App) Router() http.Handler {
 				r.Post("/servers", a.handleCreateServer)
 				r.Put("/servers/{id}", a.handleUpdateServer)
 				r.Delete("/servers/{id}", a.handleDeleteServer)
+				r.Post("/sync", a.handleSync)
 
 				r.Post("/notification-channels", a.handleCreateNotificationChannel)
 				r.Put("/notification-channels/{id}", a.handleUpdateNotificationChannel)

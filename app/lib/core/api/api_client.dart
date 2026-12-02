@@ -152,6 +152,24 @@ class ApiClient {
     return jsonDecode(res.body);
   }
 
+  Future<List<int>> downloadBytes(String path) async {
+    final headers = <String, String>{};
+    if (accessToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $accessToken';
+    }
+    final res = await _client.get(buildUri(path), headers: headers);
+    if (res.statusCode == 401 && refreshToken.isNotEmpty) {
+      final ok = await _tryRefresh();
+      if (ok) {
+        return downloadBytes(path);
+      }
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw ApiException('Download failed (${res.statusCode})', res.statusCode);
+    }
+    return res.bodyBytes;
+  }
+
   Stream<SseEvent> postSSE(String path, Map<String, dynamic> body) async* {
     final req = http.Request('POST', buildUri(path));
     req.headers['Content-Type'] = 'application/json';

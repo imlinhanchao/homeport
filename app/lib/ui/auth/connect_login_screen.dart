@@ -110,6 +110,9 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
           res['refresh_token'] as String,
           res['user'] as Map<String, dynamic>,
         );
+        if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        }
         return;
       }
 
@@ -126,6 +129,9 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
         res['refresh_token'] as String,
         res['user'] as Map<String, dynamic>,
       );
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -139,7 +145,14 @@ class _ConnectLoginScreenState extends ConsumerState<ConnectLoginScreen> {
     final savedUrls = app.config.savedServerUrls;
     final c = OpsColors.of(context);
 
+    final canPop = Navigator.of(context).canPop();
+
     return Scaffold(
+      appBar: canPop
+          ? AppBar(
+              title: const Text('连接远端母港 Server'),
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

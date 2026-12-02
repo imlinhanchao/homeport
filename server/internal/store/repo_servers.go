@@ -4,15 +4,30 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 )
+
+func nextSyncTS(prev int64) int64 {
+	now := time.Now().Unix()
+	if now <= prev {
+		return prev + 1
+	}
+	return now
+}
 
 // CreateCredential inserts a new credential record.
 func (s *Store) CreateCredential(c Credential) error {
+	if c.UpdatedAt == 0 {
+		c.UpdatedAt = c.CreatedAt
+	}
 	_, err := s.DB.Exec(
 		`INSERT INTO credentials(id, name, auth_type, username, secret_enc, description, created_at, updated_at)
 		 VALUES(?,?,?,?,?,?,?,?)`,
 		c.ID, c.Name, c.AuthType, c.Username, c.SecretEnc, c.Description, c.CreatedAt, c.UpdatedAt,
 	)
+	if err == nil {
+		_ = s.DeleteTombstone("credential", c.ID)
+	}
 	return err
 }
 
@@ -59,24 +74,51 @@ func (s *Store) UpdateCredential(c Credential) error {
 	return err
 }
 
-// DeleteCredential deletes a credential by ID.
+// DeleteCredential deletes a credential by ID and records a sync tombstone.
 func (s *Store) DeleteCredential(id string) error {
-	_, err := s.DB.Exec(`DELETE FROM credentials WHERE id=?`, id)
-	return err
+	res, err := s.DB.Exec(`DELETE FROM credentials WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	if rows, _ := res.RowsAffected(); rows > 0 {
+		_ = s.UpsertTombstone("credential", id, nextSyncTS(0))
+	}
+	return nil
 }
 
 // CreateServerGroup creates a server group.
 func (s *Store) CreateServerGroup(g ServerGroup) error {
+	if g.UpdatedAt == 0 {
+		g.UpdatedAt = g.CreatedAt
+	}
 	_, err := s.DB.Exec(
-		`INSERT INTO server_groups(id, name, description, sort_order, created_at) VALUES(?,?,?,?,?)`,
-		g.ID, g.Name, g.Description, g.SortOrder, g.CreatedAt,
+		`INSERT INTO server_groups(id, name, description, sort_order, created_at, updated_at) VALUES(?,?,?,?,?,?)`,
+		g.ID, g.Name, g.Description, g.SortOrder, g.CreatedAt, g.UpdatedAt,
 	)
+	if err == nil {
+		_ = s.DeleteTombstone("group", g.ID)
+	}
 	return err
+}
+
+// GetServerGroup fetches a group by ID.
+func (s *Store) GetServerGroup(id string) (*ServerGroup, error) {
+	var g ServerGroup
+	err := s.DB.QueryRow(
+		`SELECT id, name, description, sort_order, created_at, updated_at FROM server_groups WHERE id=?`, id,
+	).Scan(&g.ID, &g.Name, &g.Description, &g.SortOrder, &g.CreatedAt, &g.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &g, nil
 }
 
 // ListServerGroups returns all server groups.
 func (s *Store) ListServerGroups() ([]ServerGroup, error) {
-	rows, err := s.DB.Query(`SELECT id, name, description, sort_order, created_at FROM server_groups ORDER BY sort_order ASC, created_at ASC`)
+	rows, err := s.DB.Query(`SELECT id, name, description, sort_order, created_at, updated_at FROM server_groups ORDER BY sort_order ASC, created_at ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +126,7 @@ func (s *Store) ListServerGroups() ([]ServerGroup, error) {
 	out := make([]ServerGroup, 0)
 	for rows.Next() {
 		var g ServerGroup
-		if err := rows.Scan(&g.ID, &g.Name, &g.Description, &g.SortOrder, &g.CreatedAt); err != nil {
+		if err := rows.Scan(&g.ID, &g.Name, &g.Description, &g.SortOrder, &g.CreatedAt, &g.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, g)
@@ -94,14 +136,26 @@ func (s *Store) ListServerGroups() ([]ServerGroup, error) {
 
 // UpdateServerGroup updates group metadata.
 func (s *Store) UpdateServerGroup(g ServerGroup) error {
-	_, err := s.DB.Exec(`UPDATE server_groups SET name=?, description=?, sort_order=? WHERE id=?`, g.Name, g.Description, g.SortOrder, g.ID)
+	if g.UpdatedAt == 0 {
+		g.UpdatedAt = nextSyncTS(0)
+	}
+	_, err := s.DB.Exec(
+		`UPDATE server_groups SET name=?, description=?, sort_order=?, updated_at=? WHERE id=?`,
+		g.Name, g.Description, g.SortOrder, g.UpdatedAt, g.ID,
+	)
 	return err
 }
 
-// DeleteServerGroup deletes a group by ID.
+// DeleteServerGroup deletes a group by ID and records a sync tombstone.
 func (s *Store) DeleteServerGroup(id string) error {
-	_, err := s.DB.Exec(`DELETE FROM server_groups WHERE id=?`, id)
-	return err
+	res, err := s.DB.Exec(`DELETE FROM server_groups WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	if rows, _ := res.RowsAffected(); rows > 0 {
+		_ = s.UpsertTombstone("group", id, nextSyncTS(0))
+	}
+	return nil
 }
 
 func nullableString(s string) sql.NullString {
@@ -113,6 +167,9 @@ func nullableString(s string) sql.NullString {
 
 // CreateServer inserts a managed server.
 func (s *Store) CreateServer(srv Server) error {
+	if srv.UpdatedAt == 0 {
+		srv.UpdatedAt = srv.CreatedAt
+	}
 	tagsBytes, _ := json.Marshal(srv.Tags)
 	if len(srv.Tags) == 0 {
 		tagsBytes = []byte("[]")
@@ -129,6 +186,9 @@ func (s *Store) CreateServer(srv Server) error {
 		isLocalInt, osType, string(tagsBytes), srv.PollIntervalSec, srv.Status, srv.LastSeenAt, srv.OSInfo, srv.KernelInfo, srv.CPUModel, srv.CPUCores,
 		srv.ProbeTokenHash, srv.Notes, srv.CreatedAt, srv.UpdatedAt,
 	)
+	if err == nil {
+		_ = s.DeleteTombstone("server", srv.ID)
+	}
 	return err
 }
 
@@ -239,13 +299,14 @@ func (s *Store) UpdateServerStatus(id, status string, lastSeen int64, osInfo, ke
 	return err
 }
 
-// DeleteServer removes a server and its metrics/alert states.
+// DeleteServer removes a server and its metrics/alert states and records a sync tombstone.
 func (s *Store) DeleteServer(id string) error {
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	var deleted bool
 	for _, q := range []string{
 		`DELETE FROM metrics_raw WHERE server_id=?`,
 		`DELETE FROM metrics_5m WHERE server_id=?`,
@@ -253,9 +314,21 @@ func (s *Store) DeleteServer(id string) error {
 		`DELETE FROM alert_states WHERE server_id=?`,
 		`DELETE FROM servers WHERE id=?`,
 	} {
-		if _, err := tx.Exec(q, id); err != nil {
+		res, err := tx.Exec(q, id)
+		if err != nil {
 			return err
 		}
+		if q == `DELETE FROM servers WHERE id=?` {
+			if rows, _ := res.RowsAffected(); rows > 0 {
+				deleted = true
+			}
+		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if deleted {
+		_ = s.UpsertTombstone("server", id, nextSyncTS(0))
+	}
+	return nil
 }

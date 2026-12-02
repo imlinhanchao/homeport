@@ -28,10 +28,10 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
     }
     setState(() => _loading = true);
     try {
-      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/credentials') as List;
+      final list = await ref.read(appProvider.notifier).ops.listCredentials();
       if (mounted) {
         setState(() {
-          _credentials = list.cast<Map<String, dynamic>>();
+          _credentials = list;
           _loading = false;
         });
       }
@@ -95,7 +95,7 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
     );
     if (confirmed != true) return;
     try {
-      await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/credentials/${cr['id']}');
+      await ref.read(appProvider.notifier).ops.deleteCredential(cr['id'] as String);
       await _load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('删除失败: $e')));
@@ -146,7 +146,9 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                     children: [
                       MobileGroupedSection(
                         header: '已保存凭证 (${_credentials.length})',
-                        footer: '所有密码与 PEM 私钥均在服务端加密落盘，客户端不回显明文。',
+                        footer: app.useRemoteServer
+                            ? '所有密码与 PEM 私钥均采用 AES-256-GCM 加密落盘，客户端不回显明文。'
+                            : '所有密码与 PEM 私钥均采用本地 AES-256-GCM 加密存储，不回显明文。',
                         children: [
                           for (final cr in _credentials)
                             MobileGroupedRow(
@@ -186,6 +188,7 @@ class _CredentialFormScreenState extends ConsumerState<CredentialFormScreen> {
   late final TextEditingController _userCtrl;
   final _passCtrl = TextEditingController();
   final _keyCtrl = TextEditingController();
+  final _passphraseCtrl = TextEditingController();
   final _sudoCtrl = TextEditingController();
   late String _authType;
   bool _saving = false;
@@ -205,6 +208,7 @@ class _CredentialFormScreenState extends ConsumerState<CredentialFormScreen> {
     _userCtrl.dispose();
     _passCtrl.dispose();
     _keyCtrl.dispose();
+    _passphraseCtrl.dispose();
     _sudoCtrl.dispose();
     super.dispose();
   }
@@ -226,13 +230,14 @@ class _CredentialFormScreenState extends ConsumerState<CredentialFormScreen> {
       };
       if (widget.existing == null || _passCtrl.text.isNotEmpty) payload['password'] = _passCtrl.text;
       if (widget.existing == null || _keyCtrl.text.isNotEmpty) payload['private_key'] = _keyCtrl.text;
+      if (widget.existing == null || _passphraseCtrl.text.isNotEmpty) payload['passphrase'] = _passphraseCtrl.text;
       if (widget.existing == null || _sudoCtrl.text.isNotEmpty) payload['sudo_password'] = _sudoCtrl.text;
 
-      final api = ref.read(appProvider.notifier).api;
+      final ops = ref.read(appProvider.notifier).ops;
       if (widget.existing == null) {
-        await api.request('POST', '/api/v1/credentials', body: payload);
+        await ops.createCredential(payload);
       } else {
-        await api.request('PUT', '/api/v1/credentials/${widget.existing!['id']}', body: payload);
+        await ops.updateCredential(widget.existing!['id'] as String, payload);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -288,7 +293,7 @@ class _CredentialFormScreenState extends ConsumerState<CredentialFormScreen> {
                 labelText: isEdit ? 'SSH 密码 (留空不修改)' : 'SSH 密码',
               ),
             )
-          else
+          else ...[
             TextField(
               controller: _keyCtrl,
               maxLines: 7,
@@ -299,6 +304,15 @@ class _CredentialFormScreenState extends ConsumerState<CredentialFormScreen> {
                 alignLabelWithHint: true,
               ),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passphraseCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: isEdit ? '私钥口令 Passphrase (留空不修改)' : '私钥口令 Passphrase (可选)',
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _sudoCtrl,

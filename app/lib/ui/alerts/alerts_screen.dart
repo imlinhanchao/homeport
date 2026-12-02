@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../auth/connect_login_screen.dart';
 import '../shared/ops_widgets.dart';
 
 class AlertsScreen extends ConsumerStatefulWidget {
@@ -26,20 +27,29 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   }
 
   Future<void> _load() async {
-    final api = ref.read(appProvider.notifier).api;
+    final ops = ref.read(appProvider.notifier).ops;
     try {
-      final r = await api.request('GET', '/api/v1/alert-rules') as List;
-      List ch = [];
+      final r = await ops.listAlertRules();
+      List<Map<String, dynamic>> ch = [];
       if (ref.read(appProvider).canOperate) {
-        ch = await api.request('GET', '/api/v1/notification-channels') as List;
+        ch = await ops.listNotificationChannels();
       }
       if (mounted) {
         setState(() {
-          _rules = r.cast<Map<String, dynamic>>();
-          _channels = ch.cast<Map<String, dynamic>>();
+          _rules = r;
+          _channels = ch;
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _checkAllLocal() async {
+    await ref.read(appProvider.notifier).runStartupAlertCheck();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已完成全部主机告警检查')),
+      );
+    }
   }
 
   Future<void> _openRuleForm({Map<String, dynamic>? existing}) async {
@@ -68,7 +78,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       'severity': r['severity'],
       'channel_ids': r['channel_ids'] ?? const [],
     };
-    await ref.read(appProvider.notifier).api.request('PUT', '/api/v1/alert-rules/${r['id']}', body: body);
+    await ref.read(appProvider.notifier).ops.updateAlertRule(r['id'] as String, body);
     await _load();
   }
 
@@ -175,11 +185,16 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         titleSpacing: 16,
         title: const Text('告警'),
         actions: [
+          if (!app.useRemoteServer)
+            IconButton(
+              tooltip: '立即检测全部主机',
+              onPressed: _checkAllLocal,
+              icon: const Icon(Icons.radar_rounded),
+            ),
           if (_section == 'events' && hasUnacked)
             TextButton(
               onPressed: () async {
-                await ref.read(appProvider.notifier).api.request('POST', '/api/v1/alerts/ack-all');
-                await ref.read(appProvider.notifier).refreshAll();
+                await ref.read(appProvider.notifier).ops.ackAllAlerts();
               },
               child: const Text('全部确认'),
             )
@@ -189,7 +204,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
               onPressed: () => _openRuleForm(),
               icon: const Icon(Icons.add_rounded),
             )
-          else if (_section == 'channels' && app.isAdmin)
+          else if (_section == 'channels' && app.isAdmin && app.useRemoteServer)
             IconButton(
               tooltip: '添加渠道',
               onPressed: _showAddChannelSheet,
@@ -280,8 +295,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                         trailing: (!a.acked && app.canOperate)
                             ? TextButton(
                                 onPressed: () async {
-                                  await ref.read(appProvider.notifier).api.request('POST', '/api/v1/alerts/${a.id}/ack');
-                                  await ref.read(appProvider.notifier).refreshAll();
+                                  await ref.read(appProvider.notifier).ops.ackAlert(a.id);
                                 },
                                 child: const Text('确认'),
                               )
@@ -323,7 +337,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                                   title: '删除告警规则',
                                   message: '确认删除规则「${r['name']}」？',
                                   onDelete: () async {
-                                    await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/alert-rules/${r['id']}');
+                                    await ref.read(appProvider.notifier).ops.deleteAlertRule(r['id'] as String);
                                     await _load();
                                   },
                                 )
@@ -342,7 +356,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                                       title: '删除告警规则',
                                       message: '确认删除规则「${r['name']}」？',
                                       onDelete: () async {
-                                        await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/alert-rules/${r['id']}');
+                                        await ref.read(appProvider.notifier).ops.deleteAlertRule(r['id'] as String);
                                         await _load();
                                       },
                                     ),
@@ -353,6 +367,21 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                       ),
                   ],
                 ),
+            ] else if (!app.useRemoteServer) ...[
+              OpsEmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: 'Webhook 通知需要连接母港 Server',
+                subtitle: '单机模式会在打开 App 时自动检查主机阈值；如需 24 小时后台监控与企业微信/飞书/Slack 推送，请连接远端 Server。',
+                action: app.isStandalone
+                    ? FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const ConnectLoginScreen()),
+                        ),
+                        icon: const Icon(Icons.link_rounded),
+                        label: const Text('连接母港 Server'),
+                      )
+                    : null,
+              ),
             ] else ...[
               if (_channels.isEmpty)
                 OpsEmptyState(
@@ -495,11 +524,11 @@ class _AlertRuleFormScreenState extends ConsumerState<AlertRuleFormScreen> {
         'severity': _sev,
         'channel_ids': widget.existing?['channel_ids'] ?? widget.channels.map((ch) => ch['id']).toList(),
       };
-      final api = ref.read(appProvider.notifier).api;
+      final ops = ref.read(appProvider.notifier).ops;
       if (widget.existing == null) {
-        await api.request('POST', '/api/v1/alert-rules', body: body);
+        await ops.createAlertRule(body);
       } else {
-        await api.request('PUT', '/api/v1/alert-rules/${widget.existing!['id']}', body: body);
+        await ops.updateAlertRule(widget.existing!['id'] as String, body);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {

@@ -91,15 +91,16 @@ class AppLocalConfig {
 /// Pure-Dart cross-platform config persistence (supports HarmonyOS NEXT, Linux, macOS, Windows, Android, iOS).
 class LocalConfigStore {
   static File? _cachedFile;
+  static Directory? _cachedDir;
 
-  static Future<File> _resolveFile() async {
-    if (_cachedFile != null) return _cachedFile!;
+  static Future<Directory> resolveStorageDir() async {
+    if (_cachedDir != null) return _cachedDir!;
 
     // 1. HarmonyOS NEXT Stage sandbox files directory
     final ohosDir = Directory('/data/storage/el2/base/files');
     if (await ohosDir.exists()) {
-      _cachedFile = File('${ohosDir.path}/server_master_config.json');
-      return _cachedFile!;
+      _cachedDir = ohosDir;
+      return _cachedDir!;
     }
 
     // 2. Desktop XDG / HOME / APPDATA
@@ -108,20 +109,45 @@ class LocalConfigStore {
     if (Platform.isWindows && appData != null && appData.isNotEmpty) {
       final dir = Directory('$appData\\server_master');
       await dir.create(recursive: true);
-      _cachedFile = File('${dir.path}\\config.json');
-      return _cachedFile!;
+      _cachedDir = dir;
+      return _cachedDir!;
     }
     if (home != null && home.isNotEmpty) {
       final dir = Directory('$home/.config/server_master');
       await dir.create(recursive: true);
-      _cachedFile = File('${dir.path}/config.json');
-      return _cachedFile!;
+      _cachedDir = dir;
+      return _cachedDir!;
     }
 
-    // 3. Fallback system temp
+    // 3. Android / iOS app sandbox fallback when HOME is unset
+    try {
+      final appFiles = Directory('${Directory.systemTemp.parent.path}/files');
+      if (await appFiles.exists()) {
+        final dir = Directory('${appFiles.path}/server_master');
+        await dir.create(recursive: true);
+        _cachedDir = dir;
+        return _cachedDir!;
+      }
+    } catch (_) {
+      // Ignore inaccessible parent directory and fall back to systemTemp
+    }
+
+    // 4. Fallback system temp
     final tmpDir = Directory('${Directory.systemTemp.path}/server_master');
     await tmpDir.create(recursive: true);
-    _cachedFile = File('${tmpDir.path}/config.json');
+    _cachedDir = tmpDir;
+    return _cachedDir!;
+  }
+
+  static Future<File> _resolveFile() async {
+    if (_cachedFile != null) return _cachedFile!;
+    final dir = await resolveStorageDir();
+    final sep = Platform.isWindows ? '\\' : '/';
+    if (dir.path == '/data/storage/el2/base/files') {
+      _cachedFile = File('${dir.path}${sep}server_master_config.json');
+    } else {
+      _cachedFile = File('${dir.path}${sep}config.json');
+    }
     return _cachedFile!;
   }
 

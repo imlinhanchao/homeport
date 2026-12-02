@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../auth/connect_login_screen.dart';
 import '../hosts/server_form_screen.dart';
 import '../shared/ops_widgets.dart';
 import '../workspace/agent_sheet.dart';
@@ -42,14 +43,10 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final api = ref.read(appProvider.notifier).api;
-      final detail = await api.request('GET', '/api/v1/servers/${widget.server.id}') as Map<String, dynamic>;
-      if (detail['latest_metrics'] != null) {
-        _latest = MetricsSample.fromJson(detail['latest_metrics'] as Map<String, dynamic>);
-      }
-      final hist = await api.request('GET', '/api/v1/servers/${widget.server.id}/metrics/history?range=$_range') as Map<String, dynamic>;
-      _resolution = hist['resolution'] as String? ?? 'raw';
-      _points = ((hist['points'] as List?) ?? []).cast<Map<String, dynamic>>();
+      final res = await ref.read(appProvider.notifier).ops.getServerDetailAndHistory(widget.server.id, _range);
+      if (res.latest != null) _latest = res.latest;
+      _resolution = res.resolution;
+      _points = res.points;
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
@@ -57,9 +54,9 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
   Future<void> _collectNow() async {
     setState(() => _collecting = true);
     try {
-      await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers/${widget.server.id}/collect');
+      final sample = await ref.read(appProvider.notifier).ops.collectNow(widget.server.id);
+      if (sample != null) _latest = sample;
       await _load();
-      await ref.read(appProvider.notifier).refreshAll();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('即时采样完成')));
       }
@@ -74,8 +71,7 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
 
   Future<void> _testSsh() async {
     try {
-      final res = await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers/${widget.server.id}/test')
-          as Map<String, dynamic>;
+      final res = await ref.read(appProvider.notifier).ops.testServer(widget.server.id);
       if (!mounted) return;
       final ok = res['ok'] == true;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -120,8 +116,7 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
       ),
     );
     if (ok != true) return;
-    await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/servers/${live.id}');
-    await ref.read(appProvider.notifier).refreshAll();
+    await ref.read(appProvider.notifier).ops.deleteServer(live.id);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -302,40 +297,69 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Time range segment bar
-            MobileSegmentBar<String>(
-              items: const [
-                (value: '1h', label: '1 小时'),
-                (value: '24h', label: '24 小时'),
-                (value: '7d', label: '7 天'),
-                (value: '30d', label: '30 天'),
-              ],
-              selected: _range,
-              onChanged: (v) {
-                setState(() => _range = v);
-                _load();
-              },
-            ),
-            const SizedBox(height: 12),
+            if (app.useRemoteServer) ...[
+              // Time range segment bar
+              MobileSegmentBar<String>(
+                items: const [
+                  (value: '1h', label: '1 小时'),
+                  (value: '24h', label: '24 小时'),
+                  (value: '7d', label: '7 天'),
+                  (value: '30d', label: '30 天'),
+                ],
+                selected: _range,
+                onChanged: (v) {
+                  setState(() => _range = v);
+                  _load();
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
 
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()))
             else ...[
-              _chartCard(context, 'CPU 使用率 (%)', _spots('cpu_pct', 'cpu_avg'), c.brand, maxY: 100),
-              const SizedBox(height: 12),
-              _chartCard(context, '内存使用率 (%)', _spots('mem_pct', 'mem_avg'), c.ok, maxY: 100),
-              const SizedBox(height: 12),
-              _chartCard(context, 'Load 1 系统负载', _spots('load1', 'load1_avg'), c.warn),
-              const SizedBox(height: 12),
-              _multiChartCard(
-                context,
-                '网络带宽速率 (KB/s)',
-                [
-                  _ChartLine('Rx 下载', _spots('net_rx_bps', 'net_rx_avg', divisor: 1024), c.info),
-                  _ChartLine('Tx 上传', _spots('net_tx_bps', 'net_tx_avg', divisor: 1024), c.brand),
-                ],
-              ),
-              const SizedBox(height: 14),
+              if (app.useRemoteServer) ...[
+                _chartCard(context, 'CPU 使用率 (%)', _spots('cpu_pct', 'cpu_avg'), c.brand, maxY: 100),
+                const SizedBox(height: 12),
+                _chartCard(context, '内存使用率 (%)', _spots('mem_pct', 'mem_avg'), c.ok, maxY: 100),
+                const SizedBox(height: 12),
+                _chartCard(context, 'Load 1 系统负载', _spots('load1', 'load1_avg'), c.warn),
+                const SizedBox(height: 12),
+                _multiChartCard(
+                  context,
+                  '网络带宽速率 (KB/s)',
+                  [
+                    _ChartLine('Rx 下载', _spots('net_rx_bps', 'net_rx_avg', divisor: 1024), c.info),
+                    _ChartLine('Tx 上传', _spots('net_tx_bps', 'net_tx_avg', divisor: 1024), c.brand),
+                  ],
+                ),
+                const SizedBox(height: 14),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.timeline_rounded, size: 20, color: c.brand),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '当前为单机实时模式，连接远端母港 Server 可开启 24 小时持续采集与 30 天趋势曲线。',
+                          style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                        ),
+                      ),
+                      if (app.isStandalone)
+                        TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const ConnectLoginScreen()),
+                          ),
+                          child: const Text('去连接'),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               if (sample != null && sample.disks.isNotEmpty)
                 MobileGroupedSection(
                   header: '磁盘挂载点使用详情',

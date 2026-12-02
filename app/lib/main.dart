@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/app_theme.dart';
-import 'ui/auth/connect_login_screen.dart';
+import 'ui/auth/master_password_screen.dart';
 import 'ui/shell/adaptive_shell.dart';
 
 void main() {
@@ -30,7 +30,9 @@ class ServerMasterApp extends ConsumerWidget {
       themeMode: themeMode,
       home: app.loadingConfig
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-          : (app.isAuthenticated ? const AdaptiveShell() : const ConnectLoginScreen()),
+          : (app.vaultLocked
+              ? const MasterPasswordUnlockScreen()
+              : const AdaptiveShell()),
     );
   }
 }

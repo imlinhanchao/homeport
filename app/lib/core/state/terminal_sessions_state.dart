@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:xterm/xterm.dart';
@@ -12,9 +13,12 @@ class TerminalSessionEntry {
   final String label;
   final Terminal terminal;
   WebSocketChannel? ws;
+  SSHSession? sshSession;
   String? sessionId;
   bool connected;
+  bool isDirectSsh;
   StreamSubscription? sub;
+  StreamSubscription? sshErrSub;
   StreamController<List<int>>? utf8In;
 
   TerminalSessionEntry({
@@ -23,6 +27,7 @@ class TerminalSessionEntry {
     required this.label,
     this.sessionId,
     this.connected = false,
+    this.isDirectSsh = false,
   }) : terminal = Terminal(maxLines: 10000);
 }
 
@@ -114,11 +119,46 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     _connectEntry(entry);
   }
 
-  void _connectEntry(TerminalSessionEntry tab) {
+  void _disposeEntryStreams(TerminalSessionEntry tab) {
     tab.sub?.cancel();
+    tab.sub = null;
+    tab.sshErrSub?.cancel();
+    tab.sshErrSub = null;
     tab.utf8In?.close();
+    tab.utf8In = null;
     tab.ws?.sink.close();
+    tab.ws = null;
+    tab.sshSession?.close();
+    tab.sshSession = null;
+  }
 
+  void _connectEntry(TerminalSessionEntry tab) {
+    _disposeEntryStreams(tab);
+
+    final app = _ref.read(appProvider);
+    if (app.useRemoteServer) {
+      _connectRemoteWs(tab);
+    } else {
+      unawaited(_connectDirectSsh(tab));
+    }
+  }
+
+  String _applyModifierKeys(String data) {
+    var out = data;
+    if (state.ctrlActive && out.length == 1) {
+      final code = out.toUpperCase().codeUnitAt(0);
+      if (code >= 64 && code <= 95) {
+        out = String.fromCharCode(code - 64);
+      }
+      state = state.copyWith(ctrlActive: false);
+    } else if (state.altActive && out.isNotEmpty) {
+      out = '\x1b$out';
+      state = state.copyWith(altActive: false);
+    }
+    return out;
+  }
+
+  void _connectRemoteWs(TerminalSessionEntry tab) {
     final api = _ref.read(appProvider.notifier).api;
     final cols = tab.terminal.viewWidth > 0 ? tab.terminal.viewWidth : 80;
     final rows = tab.terminal.viewHeight > 0 ? tab.terminal.viewHeight : 24;
@@ -127,6 +167,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
 
     final channel = WebSocketChannel.connect(wsUri);
     tab.ws = channel;
+    tab.isDirectSsh = false;
     tab.connected = true;
     state = state.copyWith();
 
@@ -137,17 +178,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     });
 
     tab.terminal.onOutput = (data) {
-      var out = data;
-      if (state.ctrlActive && out.length == 1) {
-        final code = out.toUpperCase().codeUnitAt(0);
-        if (code >= 64 && code <= 95) {
-          out = String.fromCharCode(code - 64);
-        }
-        state = state.copyWith(ctrlActive: false);
-      } else if (state.altActive && out.isNotEmpty) {
-        out = '\x1b$out';
-        state = state.copyWith(altActive: false);
-      }
+      final out = _applyModifierKeys(data);
       channel.sink.add(Uint8List.fromList(utf8.encode(out)));
     };
 
@@ -155,8 +186,10 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
       channel.sink.add(jsonEncode({'type': 'resize', 'cols': w, 'rows': h}));
     };
 
+    var receivedFrame = false;
     tab.sub = channel.stream.listen(
       (msg) {
+        receivedFrame = true;
         if (msg is List<int>) {
           utf8Controller.add(msg);
         } else if (msg is String) {
@@ -185,10 +218,75 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
         if (mounted) state = state.copyWith();
       },
       onError: (_) {
+        if (!receivedFrame) {
+          final ctrl = _ref.read(appProvider.notifier);
+          if (ctrl.vault.getServer(tab.serverId) != null) {
+            ctrl.markServerUnreachable();
+            _disposeEntryStreams(tab);
+            unawaited(_connectDirectSsh(tab));
+            return;
+          }
+        }
         tab.connected = false;
         if (mounted) state = state.copyWith();
       },
     );
+  }
+
+  Future<void> _connectDirectSsh(TerminalSessionEntry tab) async {
+    final pool = _ref.read(appProvider.notifier).sshPool;
+    final cols = tab.terminal.viewWidth > 0 ? tab.terminal.viewWidth : 80;
+    final rows = tab.terminal.viewHeight > 0 ? tab.terminal.viewHeight : 24;
+
+    tab.isDirectSsh = true;
+    tab.connected = true;
+    tab.terminal.write('\x1b[36m[Homeport] 正在建立直连 SSH 会话...\x1b[0m\r\n');
+    if (mounted) state = state.copyWith();
+
+    try {
+      final session = await pool.openShell(tab.serverId, cols: cols, rows: rows);
+      if (!mounted || !state.sessions.any((s) => s.key == tab.key)) {
+        session.close();
+        return;
+      }
+
+      tab.sshSession = session;
+      tab.connected = true;
+      state = state.copyWith();
+
+      final utf8Controller = StreamController<List<int>>();
+      tab.utf8In = utf8Controller;
+      utf8Controller.stream.transform(const Utf8Decoder(allowMalformed: true)).listen((decoded) {
+        tab.terminal.write(decoded);
+      });
+
+      tab.terminal.onOutput = (data) {
+        final out = _applyModifierKeys(data);
+        session.write(Uint8List.fromList(utf8.encode(out)));
+      };
+
+      tab.terminal.onResize = (w, h, pw, ph) {
+        session.resizeTerminal(w, h, pw, ph);
+      };
+
+      tab.sub = session.stdout.listen(utf8Controller.add);
+      tab.sshErrSub = session.stderr.listen(utf8Controller.add);
+
+      unawaited(session.done.then((_) {
+        tab.connected = false;
+        final code = session.exitCode;
+        tab.terminal.write('\r\n\x1b[33m[SSH Closed${code != null ? ' ($code)' : ''}]\x1b[0m\r\n');
+        if (mounted) state = state.copyWith();
+      }).catchError((Object e) {
+        tab.connected = false;
+        tab.terminal.write('\r\n\x1b[31m[SSH Error] $e\x1b[0m\r\n');
+        if (mounted) state = state.copyWith();
+      }));
+    } catch (e) {
+      tab.connected = false;
+      tab.terminal.write('\r\n\x1b[31m[SSH Error] $e\x1b[0m\r\n');
+      if (mounted) state = state.copyWith();
+    }
   }
 
   void setActive(String key) {
@@ -200,9 +298,7 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     final idx = state.sessions.indexWhere((s) => s.key == key);
     if (idx < 0) return;
     final tab = state.sessions[idx];
-    tab.sub?.cancel();
-    tab.utf8In?.close();
-    tab.ws?.sink.close();
+    _disposeEntryStreams(tab);
     final remaining = List<TerminalSessionEntry>.from(state.sessions)..removeAt(idx);
     var nextKey = state.activeKey;
     if (nextKey == key) {
@@ -213,11 +309,25 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
 
   void closeAll() {
     for (final tab in state.sessions) {
-      tab.sub?.cancel();
-      tab.utf8In?.close();
-      tab.ws?.sink.close();
+      _disposeEntryStreams(tab);
     }
     state = const TerminalSessionsState();
+  }
+
+  void closeRemoteSessions() {
+    final remaining = <TerminalSessionEntry>[];
+    for (final tab in state.sessions) {
+      if (!tab.isDirectSsh) {
+        _disposeEntryStreams(tab);
+      } else {
+        remaining.add(tab);
+      }
+    }
+    var nextKey = state.activeKey;
+    if (!remaining.any((s) => s.key == nextKey)) {
+      nextKey = remaining.isNotEmpty ? remaining.last.key : '';
+    }
+    state = state.copyWith(sessions: remaining, activeKey: nextKey);
   }
 
   void toggleCtrl() {
@@ -230,16 +340,19 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
 
   void sendRaw(String raw) {
     final tab = state.activeSession;
-    if (tab == null || tab.ws == null) return;
-    tab.ws!.sink.add(Uint8List.fromList(utf8.encode(raw)));
+    if (tab == null) return;
+    final bytes = Uint8List.fromList(utf8.encode(raw));
+    if (tab.ws != null) {
+      tab.ws!.sink.add(bytes);
+    } else if (tab.sshSession != null) {
+      tab.sshSession!.write(bytes);
+    }
   }
 
   @override
   void dispose() {
     for (final tab in state.sessions) {
-      tab.sub?.cancel();
-      tab.utf8In?.close();
-      tab.ws?.sink.close();
+      _disposeEntryStreams(tab);
     }
     super.dispose();
   }
@@ -250,7 +363,7 @@ final terminalSessionsProvider =
   final ctrl = TerminalSessionsController(ref);
   ref.listen<bool>(appProvider.select((s) => s.isAuthenticated), (prev, next) {
     if (prev == true && !next) {
-      ctrl.closeAll();
+      ctrl.closeRemoteSessions();
     }
   });
   return ctrl;

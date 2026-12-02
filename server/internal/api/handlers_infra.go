@@ -139,7 +139,11 @@ func (a *App) handleUpdateCredential(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Description = req.Description
 	c.SecretEnc = enc
-	c.UpdatedAt = time.Now().Unix()
+	now := time.Now().Unix()
+	if now <= c.UpdatedAt {
+		now = c.UpdatedAt + 1
+	}
+	c.UpdatedAt = now
 	if err := a.St.UpdateCredential(*c); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -177,12 +181,14 @@ func (a *App) handleCreateServerGroup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "name is required")
 		return
 	}
+	now := time.Now().Unix()
 	g := store.ServerGroup{
 		ID:          uuid.NewString(),
 		Name:        strings.TrimSpace(req.Name),
 		Description: req.Description,
 		SortOrder:   req.SortOrder,
-		CreatedAt:   time.Now().Unix(),
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 	if err := a.St.CreateServerGroup(g); err != nil {
 		writeErr(w, http.StatusConflict, err.Error())
@@ -193,6 +199,7 @@ func (a *App) handleCreateServerGroup(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleUpdateServerGroup(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
+	existing, _ := a.St.GetServerGroup(id)
 	var req struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
@@ -202,7 +209,22 @@ func (a *App) handleUpdateServerGroup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	g := store.ServerGroup{ID: id, Name: strings.TrimSpace(req.Name), Description: req.Description, SortOrder: req.SortOrder}
+	now := time.Now().Unix()
+	if existing != nil && now <= existing.UpdatedAt {
+		now = existing.UpdatedAt + 1
+	}
+	var createdAt int64 = now
+	if existing != nil && existing.CreatedAt > 0 {
+		createdAt = existing.CreatedAt
+	}
+	g := store.ServerGroup{
+		ID:          id,
+		Name:        strings.TrimSpace(req.Name),
+		Description: req.Description,
+		SortOrder:   req.SortOrder,
+		CreatedAt:   createdAt,
+		UpdatedAt:   now,
+	}
 	if err := a.St.UpdateServerGroup(g); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -391,7 +413,11 @@ func (a *App) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		srv.PollIntervalSec = req.PollIntervalSec
 	}
 	srv.Notes = req.Notes
-	srv.UpdatedAt = time.Now().Unix()
+	now := time.Now().Unix()
+	if now <= srv.UpdatedAt {
+		now = srv.UpdatedAt + 1
+	}
+	srv.UpdatedAt = now
 
 	if err := a.St.UpdateServer(*srv); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())

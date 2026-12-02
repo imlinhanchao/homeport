@@ -63,20 +63,31 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
     }
   }
 
-  static const List<_NavItemMeta> _mobileItems = [
+  static const List<_NavItemMeta> _remoteMobileItems = [
     _NavItemMeta(label: '主机', fullTitle: '主机与监控', icon: Icons.dns_outlined, selectedIcon: Icons.dns_rounded),
     _NavItemMeta(label: '终端', fullTitle: 'SSH 终端', icon: Icons.terminal_outlined, selectedIcon: Icons.terminal_rounded),
     _NavItemMeta(label: '助手', fullTitle: 'AI 运维助手', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded),
     _NavItemMeta(label: '告警', fullTitle: '告警中心', icon: Icons.notifications_outlined, selectedIcon: Icons.notifications_rounded),
   ];
 
+  static const List<_NavItemMeta> _standaloneMobileItems = [
+    _NavItemMeta(label: '主机', fullTitle: '主机与监控', icon: Icons.dns_outlined, selectedIcon: Icons.dns_rounded),
+    _NavItemMeta(label: '终端', fullTitle: 'SSH 终端', icon: Icons.terminal_outlined, selectedIcon: Icons.terminal_rounded),
+    _NavItemMeta(label: '助手', fullTitle: 'AI 运维助手', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded),
+    _NavItemMeta(label: '设置', fullTitle: '设置与系统', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
+  ];
+
   static const List<_NavItemMeta> _wideItems = [
-    ..._mobileItems,
+    ..._remoteMobileItems,
     _NavItemMeta(label: '设置', fullTitle: '设置与系统', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
   ];
 
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+  }
+
+  void _openAlertsPage() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AlertsScreen()));
   }
 
   void _openWorkspace(String serverId, {bool openAgent = false, bool openSftp = false}) {
@@ -110,36 +121,56 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
     final activeTerminalCount = ref.watch(terminalSessionsProvider.select((s) => s.sessions.length));
     final c = OpsColors.of(context);
 
+    ref.listen<String>(appProvider.select((s) => s.syncNotice), (prev, next) {
+      if (next.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(next)));
+        ref.read(appProvider.notifier).clearSyncNotice();
+      }
+    });
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= 1040;
         final tablet = constraints.maxWidth >= 680 && !desktop;
         final mobile = !desktop && !tablet;
+        final standalone = appState.isStandalone;
+        final mobileItems = standalone ? _standaloneMobileItems : _remoteMobileItems;
 
-        final effectiveIndex = mobile && _selectedIndex >= _mobileItems.length ? 0 : _selectedIndex;
+        final effectiveIndex = mobile && _selectedIndex >= mobileItems.length ? 0 : _selectedIndex;
 
         final pages = <Widget>[
           DashboardScreen(
             onOpenWorkspace: _openWorkspace,
-            onOpenAlerts: () => _selectTab(3),
-            onOpenSettings: mobile ? _openSettings : null,
+            onOpenAlerts: (mobile && standalone) ? _openAlertsPage : () => _selectTab(3),
+            onOpenSettings: (mobile && !standalone) ? _openSettings : null,
           ),
-          WorkspaceScreen(onOpenSettings: mobile ? _openSettings : null),
+          WorkspaceScreen(
+            onOpenSettings: (mobile && !standalone) ? _openSettings : null,
+            onOpenAlerts: (mobile && standalone) ? _openAlertsPage : null,
+          ),
           AgentChatScreen(
-            onOpenSettings: mobile ? _openSettings : null,
+            onOpenSettings: (mobile && !standalone) ? _openSettings : null,
+            onOpenAlerts: (mobile && standalone) ? _openAlertsPage : null,
             onOpenTerminal: (sid) => _openWorkspace(sid),
           ),
-          AlertsScreen(onOpenSettings: mobile ? _openSettings : null),
+          if (mobile && standalone)
+            SettingsScreen(
+              onOpenAlerts: _openAlertsPage,
+              activeAlertsCount: activeAlertsCount,
+            )
+          else
+            AlertsScreen(onOpenSettings: mobile ? _openSettings : null),
           if (!mobile) const SettingsScreen(),
         ];
 
         final content = IndexedStack(index: effectiveIndex, children: pages);
 
         if (mobile) {
+          final showRemoteOfflineBanner = appState.isServerAuthenticated && !appState.wsConnected;
           return Scaffold(
             body: Column(
               children: [
-                if (!appState.wsConnected)
+                if (showRemoteOfflineBanner)
                   Container(
                     width: double.infinity,
                     color: c.warnSoft,
@@ -152,9 +183,12 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
                           children: [
                             OpsStatusDot(color: c.warn, size: 7),
                             const SizedBox(width: 7),
-                            Text(
-                              '实时通道重连中，正在自动恢复...',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.warn),
+                            Flexible(
+                              child: Text(
+                                '远端母港不可达，已自动切换本地直连模式',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.warn),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ],
                         ),
@@ -162,7 +196,7 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
                     ),
                   ),
                 Expanded(
-                  child: !appState.wsConnected
+                  child: showRemoteOfflineBanner
                       ? MediaQuery.removePadding(context: context, removeTop: true, child: content)
                       : content,
                 ),
@@ -172,11 +206,21 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
               selectedIndex: effectiveIndex,
               onDestinationSelected: _selectTab,
               destinations: [
-                for (var i = 0; i < _mobileItems.length; i++)
+                for (var i = 0; i < mobileItems.length; i++)
                   NavigationDestination(
-                    icon: _navIcon(_mobileItems[i].icon, i, activeTerminalCount, activeAlertsCount),
-                    selectedIcon: _navIcon(_mobileItems[i].selectedIcon, i, activeTerminalCount, activeAlertsCount),
-                    label: _mobileItems[i].label,
+                    icon: _navIcon(
+                      mobileItems[i].icon,
+                      i,
+                      activeTerminalCount,
+                      standalone ? 0 : activeAlertsCount,
+                    ),
+                    selectedIcon: _navIcon(
+                      mobileItems[i].selectedIcon,
+                      i,
+                      activeTerminalCount,
+                      standalone ? 0 : activeAlertsCount,
+                    ),
+                    label: mobileItems[i].label,
                   ),
               ],
             ),
@@ -191,6 +235,7 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
                   selectedIndex: effectiveIndex,
                   activeAlertsCount: activeAlertsCount,
                   activeTerminalCount: activeTerminalCount,
+                  isStandalone: standalone,
                   wsConnected: appState.wsConnected,
                   username: appState.user?.username ?? '',
                   role: appState.user?.role ?? '',
@@ -234,6 +279,7 @@ class _DesktopSidebar extends StatelessWidget {
   final int selectedIndex;
   final int activeAlertsCount;
   final int activeTerminalCount;
+  final bool isStandalone;
   final bool wsConnected;
   final String username;
   final String role;
@@ -243,6 +289,7 @@ class _DesktopSidebar extends StatelessWidget {
     required this.selectedIndex,
     required this.activeAlertsCount,
     required this.activeTerminalCount,
+    required this.isStandalone,
     required this.wsConnected,
     required this.username,
     required this.role,
@@ -275,9 +322,15 @@ class _DesktopSidebar extends StatelessWidget {
                       Text('Homeport', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
                       Row(
                         children: [
-                          OpsStatusDot(color: wsConnected ? c.ok : c.warn, size: 6),
+                          OpsStatusDot(
+                            color: isStandalone ? c.ok : (wsConnected ? c.ok : c.warn),
+                            size: 6,
+                          ),
                           const SizedBox(width: 5),
-                          Text(wsConnected ? '实时同步' : '重连中', style: TextStyle(fontSize: 11, color: c.textMuted)),
+                          Text(
+                            isStandalone ? '单机直连' : (wsConnected ? '实时同步' : '本地降级'),
+                            style: TextStyle(fontSize: 11, color: c.textMuted),
+                          ),
                         ],
                       ),
                     ],
@@ -307,11 +360,15 @@ class _DesktopSidebar extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                Icon(Icons.account_circle_outlined, size: 20, color: c.textSecondary),
+                Icon(
+                  isStandalone ? Icons.laptop_mac_rounded : Icons.account_circle_outlined,
+                  size: 20,
+                  color: c.textSecondary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '$username ($role)',
+                    isStandalone ? '本地工作区 (单机模式)' : '$username ($role)',
                     style: TextStyle(fontSize: 13, color: c.textSecondary),
                     overflow: TextOverflow.ellipsis,
                   ),

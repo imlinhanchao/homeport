@@ -32,7 +32,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Future<void> _testServer(String id) async {
     try {
-      final res = await ref.read(appProvider.notifier).api.request('POST', '/api/v1/servers/$id/test') as Map<String, dynamic>;
+      final res = await ref.read(appProvider.notifier).ops.testServer(id);
       if (!mounted) return;
       final ok = res['ok'] == true;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -78,8 +78,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     );
     if (confirmed != true) return;
-    await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/servers/${s.id}');
-    await ref.read(appProvider.notifier).refreshAll();
+    await ref.read(appProvider.notifier).ops.deleteServer(s.id);
   }
 
   void _showManageSheet() {
@@ -265,12 +264,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const Text('主机'),
             const SizedBox(width: 8),
             OpsStatusDot(
-              color: app.wsConnected ? c.ok : c.warn,
+              color: app.isStandalone ? c.ok : (app.wsConnected ? c.ok : c.warn),
               size: 8,
             ),
-            if (!app.wsConnected) ...[
+            if (app.isStandalone) ...[
               const SizedBox(width: 5),
-              Text('重连中', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.warn)),
+              Text('单机', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textMuted)),
+            ] else if (!app.wsConnected) ...[
+              const SizedBox(width: 5),
+              Text('本地降级', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.warn)),
             ],
           ],
         ),
@@ -290,6 +292,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 onTap: widget.onOpenSettings!,
               ),
             ),
+          ] else if (app.isStandalone && widget.onOpenAlerts != null) ...[
+            IconButton(
+              tooltip: '告警中心',
+              onPressed: widget.onOpenAlerts,
+              icon: Badge(
+                isLabelVisible: app.activeAlerts.isNotEmpty,
+                label: Text('${app.activeAlerts.length}'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
+            const SizedBox(width: 6),
           ] else
             const SizedBox(width: 8),
         ],

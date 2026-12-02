@@ -3,17 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../settings/settings_subpages.dart';
 import '../shared/lightweight_markdown.dart';
 import '../shared/ops_widgets.dart';
 import '../workspace/agent_sheet.dart';
 
 class AgentChatScreen extends ConsumerStatefulWidget {
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenAlerts;
   final void Function(String serverId)? onOpenTerminal;
 
   const AgentChatScreen({
     super.key,
     this.onOpenSettings,
+    this.onOpenAlerts,
     this.onOpenTerminal,
   });
 
@@ -57,16 +60,15 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
   }
 
   Future<void> _loadMeta() async {
-    final api = ref.read(appProvider.notifier).api;
+    final ops = ref.read(appProvider.notifier).ops;
     try {
-      final convs = await api.request('GET', '/api/v1/agent/conversations') as List;
-      final provs = await api.request('GET', '/api/v1/llm-providers') as List;
-      final castProvs = provs.cast<Map<String, dynamic>>();
-      final def = castProvs.where((p) => p['is_default'] == true).firstOrNull ?? castProvs.firstOrNull;
+      final convs = await ops.listConversations();
+      final provs = await ops.listLlmProviders();
+      final def = provs.where((p) => p['is_default'] == true).firstOrNull ?? provs.firstOrNull;
       if (!mounted) return;
       setState(() {
-        _conversations = convs.cast<Map<String, dynamic>>();
-        _providers = castProvs;
+        _conversations = convs;
+        _providers = provs;
         if (_providerId.isEmpty && def != null) {
           _providerId = def['id'] as String? ?? '';
         }
@@ -84,7 +86,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
 
   Future<void> _selectConv(String id) async {
     try {
-      final data = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/agent/conversations/$id') as Map<String, dynamic>;
+      final data = await ref.read(appProvider.notifier).ops.getConversation(id);
       final conv = data['conversation'] as Map<String, dynamic>? ?? {};
       final msgs = (data['messages'] as List?) ?? [];
       final approvals = (data['pending_approvals'] as List?) ?? [];
@@ -178,7 +180,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
                         trailing: IconButton(
                           icon: Icon(Icons.delete_outline_rounded, size: 18, color: c.crit),
                           onPressed: () async {
-                            await ref.read(appProvider.notifier).api.request('DELETE', '/api/v1/agent/conversations/${conv['id']}');
+                            await ref.read(appProvider.notifier).ops.deleteConversation(conv['id'] as String);
                             if (_convId == conv['id']) {
                               _newSession();
                             }
@@ -253,12 +255,12 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
 
   Future<String> _ensureConv() async {
     if (_convId.isNotEmpty) return _convId;
-    final c = await ref.read(appProvider.notifier).api.request('POST', '/api/v1/agent/conversations', body: {
+    final c = await ref.read(appProvider.notifier).ops.createConversation({
       'title': 'Global Ops',
       'server_id': _selectedServerId,
       'provider_id': _providerId,
       'safety_mode': _safetyMode,
-    }) as Map<String, dynamic>;
+    });
     _convId = c['id'] as String;
     await _loadMeta();
     return _convId;
@@ -310,7 +312,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
     _scrollBottom();
     try {
       final cid = await _ensureConv();
-      await for (final ev in ref.read(appProvider.notifier).api.postSSE('/api/v1/agent/conversations/$cid/chat', {
+      await for (final ev in ref.read(appProvider.notifier).ops.chatSSE(cid, {
         'message': txt,
         'server_id': _selectedServerId,
         'provider_id': _providerId,
@@ -335,7 +337,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
     });
     try {
       final id = item.approval!['id'] as String;
-      await for (final ev in ref.read(appProvider.notifier).api.postSSE('/api/v1/agent/approvals/$id', {
+      await for (final ev in ref.read(appProvider.notifier).ops.resolveApprovalSSE(id, {
         'action': action,
         'modified_command': item.cmdCtrl?.text ?? '',
       })) {
@@ -390,6 +392,17 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
                 onTap: widget.onOpenSettings!,
               ),
             ),
+          ] else if (app.isStandalone && widget.onOpenAlerts != null) ...[
+            IconButton(
+              tooltip: '告警中心',
+              onPressed: widget.onOpenAlerts,
+              icon: Badge(
+                isLabelVisible: app.activeAlerts.isNotEmpty,
+                label: Text('${app.activeAlerts.length}'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
+            const SizedBox(width: 6),
           ] else
             const SizedBox(width: 6),
         ],
@@ -421,6 +434,32 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 22),
+                      if (_providers.isEmpty) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: c.warnSoft, borderRadius: BorderRadius.circular(14)),
+                          child: Row(
+                            children: [
+                              Icon(Icons.memory_rounded, color: c.warn, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text('尚未配置 AI 模型渠道，添加后即可在单机模式直连诊断。',
+                                    style: TextStyle(fontSize: 13, color: c.warn)),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute(builder: (_) => const LlmProvidersScreen()),
+                                  );
+                                  await _loadMeta();
+                                },
+                                child: const Text('去配置'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       for (final q in _starterPrompts) ...[
                         Material(
                           color: c.bgSurface,

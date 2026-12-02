@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import '../settings/settings_subpages.dart';
 import '../shared/lightweight_markdown.dart';
 import '../shared/ops_widgets.dart';
 
@@ -82,12 +83,11 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
 
   Future<void> _loadProviders() async {
     try {
-      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/llm-providers') as List;
-      final cast = list.cast<Map<String, dynamic>>();
+      final list = await ref.read(appProvider.notifier).ops.listLlmProviders();
       if (!mounted) return;
-      final def = cast.where((p) => p['is_default'] == true).firstOrNull ?? cast.firstOrNull;
+      final def = list.where((p) => p['is_default'] == true).firstOrNull ?? list.firstOrNull;
       setState(() {
-        _providers = cast;
+        _providers = list;
         if (_selectedProviderId.isEmpty && def != null) {
           _selectedProviderId = def['id'] as String? ?? '';
         }
@@ -127,12 +127,12 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
 
   Future<String> _ensureConv() async {
     if (_conversationId.isNotEmpty) return _conversationId;
-    final conv = await ref.read(appProvider.notifier).api.request('POST', '/api/v1/agent/conversations', body: {
+    final conv = await ref.read(appProvider.notifier).ops.createConversation({
       'title': 'App Assistant',
       'server_id': widget.serverId,
       'provider_id': _selectedProviderId,
       'safety_mode': _safetyMode,
-    }) as Map<String, dynamic>;
+    });
     _conversationId = conv['id'] as String;
     return _conversationId;
   }
@@ -187,7 +187,7 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
     _scrollBottom();
     try {
       final cid = await _ensureConv();
-      await for (final ev in ref.read(appProvider.notifier).api.postSSE('/api/v1/agent/conversations/$cid/chat', {
+      await for (final ev in ref.read(appProvider.notifier).ops.chatSSE(cid, {
         'message': txt,
         'server_id': widget.serverId,
         'provider_id': _selectedProviderId,
@@ -212,7 +212,7 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
     });
     try {
       final id = item.approval!['id'] as String;
-      await for (final ev in ref.read(appProvider.notifier).api.postSSE('/api/v1/agent/approvals/$id', {
+      await for (final ev in ref.read(appProvider.notifier).ops.resolveApprovalSSE(id, {
         'action': action,
         'modified_command': item.cmdCtrl?.text ?? '',
       })) {
@@ -310,6 +310,29 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
+                    if (_providers.isEmpty) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: c.warnSoft, borderRadius: BorderRadius.circular(12)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text('请先配置 AI 模型渠道', style: TextStyle(fontSize: 13, color: c.warn)),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => const LlmProvidersScreen()),
+                                );
+                                await _loadProviders();
+                              },
+                              child: const Text('去配置'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     for (final q in _starterPromptsForServer()) ...[
                       Material(
                         color: c.bgElevated,

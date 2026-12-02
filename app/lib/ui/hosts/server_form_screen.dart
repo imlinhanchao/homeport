@@ -61,13 +61,13 @@ class _ServerFormScreenState extends ConsumerState<ServerFormScreen> {
 
   Future<void> _loadCreds() async {
     try {
-      final list = await ref.read(appProvider.notifier).api.request('GET', '/api/v1/credentials') as List;
-      final cast = list.cast<Map<String, dynamic>>();
+      final list = await ref.read(appProvider.notifier).ops.listCredentials();
+      final remote = ref.read(appProvider).useRemoteServer;
       if (!mounted) return;
       setState(() {
-        _credentials = cast;
+        _credentials = list;
         _loadingCreds = false;
-        if (widget.existing == null && _credentials.isEmpty) {
+        if (widget.existing == null && _credentials.isEmpty && remote) {
           _isLocal = true;
           if (_nameCtrl.text.trim().isEmpty) {
             _nameCtrl.text = '本机服务器';
@@ -95,17 +95,13 @@ class _ServerFormScreenState extends ConsumerState<ServerFormScreen> {
       _testMsg = _isLocal ? '正在检测本机通道...' : '正在测试 SSH 连接...';
     });
     try {
-      final res = await ref.read(appProvider.notifier).api.request(
-        'POST',
-        '/api/v1/servers/test-connection',
-        body: {
-          'is_local': _isLocal,
-          'host': _hostCtrl.text.trim(),
-          'port': int.tryParse(_portCtrl.text) ?? 22,
-          'credential_id': _credId,
-          'jump_server_id': _jumpId,
-        },
-      ) as Map<String, dynamic>;
+      final res = await ref.read(appProvider.notifier).ops.testDraftServer({
+        'is_local': _isLocal,
+        'host': _hostCtrl.text.trim(),
+        'port': int.tryParse(_portCtrl.text) ?? 22,
+        'credential_id': _credId,
+        'jump_server_id': _jumpId,
+      });
       if (!mounted) return;
       setState(() {
         _testing = false;
@@ -140,13 +136,12 @@ class _ServerFormScreenState extends ConsumerState<ServerFormScreen> {
         'os_type': _osType,
         'poll_interval_sec': int.tryParse(_intervalCtrl.text) ?? 15,
       };
-      final api = ref.read(appProvider.notifier).api;
+      final ops = ref.read(appProvider.notifier).ops;
       if (widget.existing == null) {
-        await api.request('POST', '/api/v1/servers', body: body);
+        await ops.createServer(body);
       } else {
-        await api.request('PUT', '/api/v1/servers/${widget.existing!.id}', body: body);
+        await ops.updateServer(widget.existing!.id, body);
       }
-      await ref.read(appProvider.notifier).refreshAll();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('保存失败: $e')));
@@ -180,27 +175,29 @@ class _ServerFormScreenState extends ConsumerState<ServerFormScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          MobileSegmentBar<bool>(
-            items: const [
-              (value: false, label: '远程 SSH 主机'),
-              (value: true, label: '本机直管 (宿主机)'),
-            ],
-            selected: _isLocal,
-            onChanged: (next) {
-              if (!next && _credentials.isEmpty && !_loadingCreds) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('暂无 SSH 凭证，请先在下方创建凭证')),
-                );
-              }
-              setState(() {
-                _isLocal = next;
-                if (_isLocal && _nameCtrl.text.trim().isEmpty) {
-                  _nameCtrl.text = '本机服务器';
+          if (app.useRemoteServer || _isLocal) ...[
+            MobileSegmentBar<bool>(
+              items: const [
+                (value: false, label: '远程 SSH 主机'),
+                (value: true, label: '本机直管 (宿主机)'),
+              ],
+              selected: _isLocal,
+              onChanged: (next) {
+                if (!next && _credentials.isEmpty && !_loadingCreds) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('暂无 SSH 凭证，请先在下方创建凭证')),
+                  );
                 }
-              });
-            },
-          ),
-          const SizedBox(height: 16),
+                setState(() {
+                  _isLocal = next;
+                  if (_isLocal && _nameCtrl.text.trim().isEmpty) {
+                    _nameCtrl.text = '本机服务器';
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
           TextField(
             controller: _nameCtrl,
             decoration: const InputDecoration(labelText: '显示名称', hintText: '例如：东京生产 Node-01'),

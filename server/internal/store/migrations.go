@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS server_groups (
 	name TEXT UNIQUE NOT NULL,
 	description TEXT NOT NULL DEFAULT '',
 	sort_order INTEGER NOT NULL DEFAULT 0,
-	created_at INTEGER NOT NULL
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS servers (
@@ -290,6 +291,13 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_logs_ts ON audit_logs(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_server ON audit_logs(server_id, ts DESC);
+
+CREATE TABLE IF NOT EXISTS sync_tombstones (
+	entity_type TEXT NOT NULL,
+	entity_id TEXT NOT NULL,
+	deleted_at INTEGER NOT NULL,
+	PRIMARY KEY (entity_type, entity_id)
+);
 `
 
 // Migrate runs idempotent schema creation and default seed data.
@@ -304,6 +312,9 @@ func (s *Store) Migrate() error {
 		return err
 	}
 	if err := s.migrateLLMProvidersConstraint(); err != nil {
+		return err
+	}
+	if err := s.migrateSyncSupport(); err != nil {
 		return err
 	}
 	return s.seedDefaultSnippets()
@@ -599,4 +610,16 @@ func (s *Store) seedDefaultSnippets() error {
 		}
 	}
 	return nil
+}
+
+func (s *Store) migrateSyncSupport() error {
+	var ddl string
+	err := s.DB.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='server_groups'`).Scan(&ddl)
+	if err == nil && !containsSubstring(ddl, "updated_at") {
+		if _, err := s.DB.Exec(`ALTER TABLE server_groups ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	_, err = s.DB.Exec(`UPDATE server_groups SET updated_at = created_at WHERE updated_at = 0`)
+	return err
 }

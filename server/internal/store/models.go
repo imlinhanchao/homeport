@@ -60,6 +60,14 @@ type ServerGroup struct {
 	Description string `json:"description"`
 	SortOrder   int    `json:"sort_order"`
 	CreatedAt   int64  `json:"created_at"`
+	UpdatedAt   int64  `json:"updated_at"`
+}
+
+// SyncTombstone records a deleted entity timestamp for LWW two-way sync.
+type SyncTombstone struct {
+	EntityType string `json:"entity_type"`
+	EntityID   string `json:"entity_id"`
+	DeletedAt  int64  `json:"deleted_at"`
 }
 
 // Server represents a managed host (Linux, macOS, or Windows OpenSSH).
