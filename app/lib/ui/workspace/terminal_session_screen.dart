@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'agent_sheet.dart';
 import 'interactive_terminal_view.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
+import 'terminal_quick_ai_bar.dart';
 
 class TerminalDisconnectedBanner extends StatelessWidget {
   final VoidCallback onReconnect;
@@ -90,12 +92,22 @@ class TerminalSessionScreen extends ConsumerStatefulWidget {
 
 class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
   bool _showAgentSide = false;
+  bool _quickAiOpen = false;
+  String _quickAiInitial = '';
+  bool _quickAiAuto = false;
+  int _quickAiSeq = 0;
+  String? _wideAgentPrompt;
+  int _wideAgentSeq = 0;
+  TerminalSessionsController? _sessionsCtrl;
 
   @override
   void initState() {
     super.initState();
     ScreenWakelock.acquire();
     _showAgentSide = widget.openAgentOnStart;
+    final ctrl = ref.read(terminalSessionsProvider.notifier);
+    ctrl.onQuickAiIntercept = _handleQuickAiIntercept;
+    _sessionsCtrl = ctrl;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final active = ref.read(terminalSessionsProvider).activeSession;
@@ -110,8 +122,69 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
 
   @override
   void dispose() {
+    final ctrl = _sessionsCtrl;
+    if (ctrl != null && identical(ctrl.onQuickAiIntercept, _handleQuickAiIntercept)) {
+      ctrl.onQuickAiIntercept = null;
+    }
     ScreenWakelock.release();
     super.dispose();
+  }
+
+  void _handleQuickAiIntercept(String sessionKey, String initialText, bool autoTriggered) {
+    if (!mounted) return;
+    final active = ref.read(terminalSessionsProvider).activeSession;
+    if (active == null || active.key != sessionKey) return;
+    setState(() {
+      _quickAiOpen = true;
+      _quickAiInitial = initialText;
+      _quickAiAuto = autoTriggered;
+      _quickAiSeq++;
+    });
+  }
+
+  void _toggleQuickAi() {
+    setState(() {
+      if (_quickAiOpen) {
+        _quickAiOpen = false;
+        _quickAiInitial = '';
+        _quickAiAuto = false;
+      } else {
+        _quickAiOpen = true;
+        _quickAiInitial = '';
+        _quickAiAuto = false;
+        _quickAiSeq++;
+      }
+    });
+  }
+
+  void _closeQuickAi() {
+    if (!_quickAiOpen) return;
+    setState(() {
+      _quickAiOpen = false;
+      _quickAiInitial = '';
+      _quickAiAuto = false;
+    });
+  }
+
+  void _insertCommandSafely(String cmd, String tabKey) {
+    if (!cmd.trim().contains('\n')) {
+      ref.read(terminalSessionsProvider.notifier).fillCommand(cmd, tabKey);
+    } else {
+      ref.read(terminalSessionsProvider.notifier).sendRaw(cmd);
+    }
+  }
+
+  void _escalateQuickAi(TerminalSessionEntry tab, bool wide, String prompt) {
+    _closeQuickAi();
+    if (wide) {
+      setState(() {
+        _showAgentSide = true;
+        _wideAgentPrompt = prompt;
+        _wideAgentSeq++;
+      });
+    } else {
+      _openAgentSheet(tab, initialPrompt: prompt);
+    }
   }
 
   void _openSftpSheet(String serverId) {
@@ -125,12 +198,13 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
     );
   }
 
-  void _openAgentSheet(TerminalSessionEntry tab) {
+  void _openAgentSheet(TerminalSessionEntry tab, {String? initialPrompt}) {
     showCompanionAgentSheet(
       context: context,
       serverId: tab.serverId,
       terminalSessionId: tab.sessionId,
-      onInsertCommand: (cmd) => ref.read(terminalSessionsProvider.notifier).sendRaw(cmd),
+      initialPrompt: initialPrompt,
+      onInsertCommand: (cmd) => _insertCommandSafely(cmd, tab.key),
     );
   }
 
@@ -273,10 +347,19 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: c.terminalBg,
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
+    final isMac = defaultTargetPlatform == TargetPlatform.macOS;
+    final quickAiShortcut = isMac
+        ? const SingleActivator(LogicalKeyboardKey.keyI, meta: true)
+        : const SingleActivator(LogicalKeyboardKey.keyI, alt: true);
+
+    return CallbackShortcuts(
+      bindings: {
+        quickAiShortcut: _toggleQuickAi,
+      },
+      child: Scaffold(
+        backgroundColor: c.terminalBg,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
         child: Column(
           children: [
             // Minimal 44px dark immersive toolbar
@@ -356,6 +439,10 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                         ref.read(terminalSessionsProvider.notifier).selectAll(tab.key);
                       } else if (action == 'reconnect') {
                         ref.read(terminalSessionsProvider.notifier).reconnect(tab.key);
+                      } else if (action == 'quick_ai') {
+                        _toggleQuickAi();
+                      } else if (action == 'toggle_auto_ai') {
+                        ref.read(terminalSessionsProvider.notifier).toggleAutoQuickAi();
                       } else if (action == 'close') {
                         ref.read(terminalSessionsProvider.notifier).closeTab(tab.key);
                         if (ref.read(terminalSessionsProvider).sessions.isEmpty && mounted) {
@@ -364,6 +451,25 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                       }
                     },
                     itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'quick_ai',
+                        child: Text(_quickAiOpen ? '关闭终端 AI' : '终端单命令 AI'),
+                      ),
+                      PopupMenuItem(
+                        value: 'toggle_auto_ai',
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('空行中文直输 AI'),
+                            Icon(
+                              tState.autoQuickAi ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                              size: 16,
+                              color: tState.autoQuickAi ? c.brand : c.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuDivider(),
                       const PopupMenuItem(value: 'paste', child: Text('粘贴剪贴板')),
                       const PopupMenuItem(value: 'select_all', child: Text('全选终端内容')),
                       const PopupMenuItem(value: 'snippets', child: Text('快捷命令片段')),
@@ -383,12 +489,47 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                     child: Column(
                       children: [
                         Expanded(
-                          child: InteractiveTerminalView(
-                            entry: tab,
-                            autofocus: true,
-                            onCopy: () => ref.read(terminalSessionsProvider.notifier).copySelection(tab.key),
-                            onPaste: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
-                            onSelectAll: () => ref.read(terminalSessionsProvider.notifier).selectAll(tab.key),
+                          child: Stack(
+                            children: [
+                              InteractiveTerminalView(
+                                entry: tab,
+                                autofocus: true,
+                                onCopy: () => ref.read(terminalSessionsProvider.notifier).copySelection(tab.key),
+                                onPaste: () => ref.read(terminalSessionsProvider.notifier).pasteFromClipboard(tab.key),
+                                onSelectAll: () => ref.read(terminalSessionsProvider.notifier).selectAll(tab.key),
+                              ),
+                              if (_quickAiOpen)
+                                Positioned(
+                                  left: 8,
+                                  right: 8,
+                                  bottom: 8,
+                                  child: Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 680),
+                                      child: TerminalQuickAiBar(
+                                        key: ValueKey('quick-ai-${tab.key}-$_quickAiSeq'),
+                                        serverId: tab.serverId,
+                                        terminalSessionId: tab.sessionId ?? '',
+                                        cwd: tab.currentCwd,
+                                        recentOutput: (tab.sessionId ?? '').isEmpty ? tab.recentOutputTail() : '',
+                                        initialText: _quickAiInitial,
+                                        autoTriggered: _quickAiAuto,
+                                        connected: tab.connected,
+                                        onClose: _closeQuickAi,
+                                        onFillCommand: (cmd) {
+                                          ref.read(terminalSessionsProvider.notifier).fillCommand(cmd, tab.key);
+                                          _closeQuickAi();
+                                        },
+                                        onSendRaw: (raw) {
+                                          ref.read(terminalSessionsProvider.notifier).sendRawBypassAuto(raw, tab.key);
+                                          _closeQuickAi();
+                                        },
+                                        onEscalate: (prompt) => _escalateQuickAi(tab, wide, prompt),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         if (!tab.connected)
@@ -401,8 +542,10 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                             ctrlActive: tState.ctrlActive,
                             altActive: tState.altActive,
                             hasSelection: tab.controller.selection != null,
+                            quickAiActive: _quickAiOpen,
                             onToggleCtrl: () => ref.read(terminalSessionsProvider.notifier).toggleCtrl(),
                             onToggleAlt: () => ref.read(terminalSessionsProvider.notifier).toggleAlt(),
+                            onToggleQuickAi: _toggleQuickAi,
                             onSendRaw: (raw) => ref.read(terminalSessionsProvider.notifier).sendRaw(raw),
                             onShowSnippets: () => _showSnippets(tab),
                             onCopy: () async {
@@ -428,9 +571,11 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                       child: Material(
                         color: c.bgCanvas,
                         child: CompanionAgentPanel(
+                          key: ValueKey('wide-agent-${tab.key}-$_wideAgentSeq'),
                           serverId: tab.serverId,
                           terminalSessionId: tab.sessionId,
-                          onInsertCommand: (cmd) => ref.read(terminalSessionsProvider.notifier).sendRaw(cmd),
+                          initialPrompt: _wideAgentPrompt,
+                          onInsertCommand: (cmd) => _insertCommandSafely(cmd, tab.key),
                         ),
                       ),
                     ),
@@ -440,6 +585,7 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

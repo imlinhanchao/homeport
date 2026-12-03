@@ -21,6 +21,7 @@ typedef LocalApprovalStreamFn = Stream<SseEvent> Function(
   Map<String, dynamic> body,
 );
 typedef LocalLlmTestFn = Future<Map<String, dynamic>> Function(String providerId);
+typedef LocalQuickAiFn = Future<Map<String, dynamic>> Function(Map<String, dynamic> body);
 
 class OpsGateway {
   final ApiClient Function() getApi;
@@ -36,6 +37,9 @@ class OpsGateway {
   LocalChatStreamFn? localAgentChat;
   LocalApprovalStreamFn? localAgentApproval;
   LocalLlmTestFn? localLlmTest;
+  LocalQuickAiFn? localQuickCommand;
+  LocalQuickAiFn? localQuickExecute;
+  LocalQuickAiFn? localQuickExplain;
 
   OpsGateway({
     required this.getApi,
@@ -842,5 +846,53 @@ class OpsGateway {
     } else {
       yield SseEvent('error', {'message': '本地 AI Agent 尚未初始化'});
     }
+  }
+
+  Future<Map<String, dynamic>> suggestQuickCommand(Map<String, dynamic> body) async {
+    return _withFallback(
+      remote: () async => await getApi().request(
+        'POST',
+        '/api/v1/ai/quick-command',
+        body: body,
+      ) as Map<String, dynamic>,
+      local: () async {
+        if (localQuickCommand == null) {
+          throw StateError('本地终端 AI 服务未初始化');
+        }
+        return localQuickCommand!(body);
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> executeQuickCommand(Map<String, dynamic> body) async {
+    return _withFallback(
+      remote: () async => await getApi().request(
+        'POST',
+        '/api/v1/ai/quick-execute',
+        body: body,
+      ) as Map<String, dynamic>,
+      local: () async {
+        if (localQuickExecute == null) {
+          throw StateError('本地终端 AI 服务未初始化');
+        }
+        return localQuickExecute!(body);
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> explainQuickOutput(Map<String, dynamic> body) async {
+    return _withFallback(
+      remote: () async => await getApi().request(
+        'POST',
+        '/api/v1/ai/quick-explain',
+        body: body,
+      ) as Map<String, dynamic>,
+      local: () async {
+        if (localQuickExplain == null) {
+          throw StateError('本地终端 AI 服务未初始化');
+        }
+        return localQuickExplain!(body);
+      },
+    );
   }
 }

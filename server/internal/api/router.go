@@ -139,6 +139,9 @@ func (a *App) Router() http.Handler {
 				r.Delete("/agent/conversations/{id}", a.handleDeleteConversation)
 				r.Post("/agent/conversations/{id}/chat", a.handleAgentChat)
 				r.Post("/agent/approvals/{approvalId}", a.handleAgentApproval)
+				r.Post("/ai/quick-command", a.handleQuickCommand)
+				r.Post("/ai/quick-execute", a.handleQuickExecute)
+				r.Post("/ai/quick-explain", a.handleQuickExplain)
 
 				r.Get("/audit-logs", a.handleListAuditLogs)
 			})

@@ -21,6 +21,11 @@ class TerminalSessionEntry {
   StreamSubscription? sub;
   StreamSubscription? sshErrSub;
   StreamController<List<int>>? utf8In;
+  String currentCwd = '';
+  bool lineEmpty = true;
+  bool suppressAutoOnLine = false;
+  bool oscPromptSupported = false;
+  bool oscAtPrompt = false;
 
   TerminalSessionEntry({
     required this.key,
@@ -31,6 +36,23 @@ class TerminalSessionEntry {
     this.isDirectSsh = false,
   })  : terminal = Terminal(maxLines: 10000),
         controller = TerminalController();
+
+  String recentOutputTail({int maxLines = 25}) {
+    try {
+      final h = terminal.buffer.height;
+      final w = terminal.viewWidth > 0 ? terminal.viewWidth : 80;
+      if (h <= 0) return '';
+      final start = h > maxLines ? h - maxLines : 0;
+      final out = <String>[];
+      for (var i = start; i < h; i++) {
+        final line = terminal.buffer.lines[i].getText(0, w).trimRight();
+        if (line.isNotEmpty) out.add(line);
+      }
+      return out.join('\n');
+    } catch (_) {
+      return '';
+    }
+  }
 }
 
 class TerminalSessionsState {
@@ -38,6 +60,7 @@ class TerminalSessionsState {
   final String activeKey;
   final bool ctrlActive;
   final bool altActive;
+  final bool autoQuickAi;
   final int revision;
 
   const TerminalSessionsState({
@@ -45,6 +68,7 @@ class TerminalSessionsState {
     this.activeKey = '',
     this.ctrlActive = false,
     this.altActive = false,
+    this.autoQuickAi = true,
     this.revision = 0,
   });
 
@@ -60,6 +84,7 @@ class TerminalSessionsState {
     String? activeKey,
     bool? ctrlActive,
     bool? altActive,
+    bool? autoQuickAi,
     int? revision,
   }) {
     return TerminalSessionsState(
@@ -67,6 +92,7 @@ class TerminalSessionsState {
       activeKey: activeKey ?? this.activeKey,
       ctrlActive: ctrlActive ?? this.ctrlActive,
       altActive: altActive ?? this.altActive,
+      autoQuickAi: autoQuickAi ?? this.autoQuickAi,
       revision: revision ?? (this.revision + 1),
     );
   }
@@ -75,6 +101,8 @@ class TerminalSessionsState {
 class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
   final Ref _ref;
   int _seq = 0;
+
+  void Function(String sessionKey, String initialText, bool autoTriggered)? onQuickAiIntercept;
 
   TerminalSessionsController(this._ref) : super(const TerminalSessionsState());
 
@@ -160,6 +188,99 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     return out;
   }
 
+  static bool _hasControlChars(String text) {
+    for (final r in text.runes) {
+      if (r < 0x20 || r == 0x7F) return true;
+    }
+    return false;
+  }
+
+  static bool _startsWithCjk(String text) {
+    final trimmed = text.trimLeft();
+    if (trimmed.isEmpty) return false;
+    final first = trimmed.runes.first;
+    return first >= 0x4E00 && first <= 0x9FFF;
+  }
+
+  static String _decodeOsc7Path(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('file://')) {
+      try {
+        final uri = Uri.parse(trimmed);
+        return Uri.decodeComponent(uri.path);
+      } catch (_) {
+        return '';
+      }
+    }
+    return trimmed.startsWith('/') ? trimmed : '';
+  }
+
+  void _trackSentInput(TerminalSessionEntry tab, String text) {
+    if (text.isEmpty) return;
+    if (text.endsWith('\r') || text.endsWith('\n') || text == '\x03') {
+      tab.lineEmpty = true;
+      tab.suppressAutoOnLine = false;
+    } else if (text == '\x15') {
+      tab.lineEmpty = true;
+    } else {
+      tab.lineEmpty = false;
+    }
+  }
+
+  void _attachTerminalHooks(
+    TerminalSessionEntry tab,
+    void Function(List<int> bytes) writeTransport,
+  ) {
+    tab.currentCwd = '';
+    tab.lineEmpty = true;
+    tab.suppressAutoOnLine = false;
+    tab.oscPromptSupported = false;
+    tab.oscAtPrompt = false;
+
+    tab.terminal.onPrivateOSC = (code, args) {
+      final payload = args.join(';');
+      if (code == '7') {
+        final path = _decodeOsc7Path(payload);
+        if (path.isNotEmpty && path != tab.currentCwd) {
+          tab.currentCwd = path;
+          if (mounted) state = state.copyWith();
+        }
+      } else if (code == '133') {
+        final marker = args.isNotEmpty ? args.first : '';
+        if (marker == 'A' || marker == 'B') {
+          tab.oscPromptSupported = true;
+          tab.oscAtPrompt = true;
+          tab.lineEmpty = true;
+          tab.suppressAutoOnLine = false;
+        } else if (marker == 'C' || marker == 'D') {
+          tab.oscAtPrompt = false;
+        }
+      }
+    };
+
+    tab.terminal.onOutput = (data) {
+      final canIntercept = state.autoQuickAi &&
+          onQuickAiIntercept != null &&
+          tab.connected &&
+          !tab.terminal.isUsingAltBuffer &&
+          !tab.suppressAutoOnLine &&
+          tab.lineEmpty &&
+          (!tab.oscPromptSupported || tab.oscAtPrompt);
+      if (canIntercept &&
+          data.isNotEmpty &&
+          !_hasControlChars(data) &&
+          (_startsWithCjk(data) || data.startsWith('？'))) {
+        final initial = data.startsWith('？') ? data.substring(1).trimLeft() : data;
+        onQuickAiIntercept!(tab.key, initial, true);
+        return;
+      }
+      final out = _applyModifierKeys(data);
+      _trackSentInput(tab, out);
+      writeTransport(utf8.encode(out));
+    };
+  }
+
   void _connectRemoteWs(TerminalSessionEntry tab) {
     final api = _ref.read(appProvider.notifier).api;
     final cols = tab.terminal.viewWidth > 0 ? tab.terminal.viewWidth : 80;
@@ -179,10 +300,9 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
       tab.terminal.write(decoded);
     });
 
-    tab.terminal.onOutput = (data) {
-      final out = _applyModifierKeys(data);
-      channel.sink.add(Uint8List.fromList(utf8.encode(out)));
-    };
+    _attachTerminalHooks(tab, (bytes) {
+      channel.sink.add(Uint8List.fromList(bytes));
+    });
 
     tab.terminal.onResize = (w, h, pw, ph) {
       channel.sink.add(jsonEncode({'type': 'resize', 'cols': w, 'rows': h}));
@@ -262,10 +382,9 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
         tab.terminal.write(decoded);
       });
 
-      tab.terminal.onOutput = (data) {
-        final out = _applyModifierKeys(data);
-        session.write(Uint8List.fromList(utf8.encode(out)));
-      };
+      _attachTerminalHooks(tab, (bytes) {
+        session.write(Uint8List.fromList(bytes));
+      });
 
       tab.terminal.onResize = (w, h, pw, ph) {
         session.resizeTerminal(w, h, pw, ph);
@@ -387,15 +506,44 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     state = state.copyWith(altActive: !state.altActive);
   }
 
-  void sendRaw(String raw) {
-    final tab = state.activeSession;
-    if (tab == null) return;
-    final bytes = Uint8List.fromList(utf8.encode(raw));
+  void toggleAutoQuickAi() {
+    state = state.copyWith(autoQuickAi: !state.autoQuickAi);
+  }
+
+  void _writeTransport(TerminalSessionEntry tab, String text) {
+    final bytes = Uint8List.fromList(utf8.encode(text));
     if (tab.ws != null) {
       tab.ws!.sink.add(bytes);
     } else if (tab.sshSession != null) {
       tab.sshSession!.write(bytes);
     }
+  }
+
+  void sendRaw(String raw) {
+    final tab = state.activeSession;
+    if (tab == null) return;
+    _trackSentInput(tab, raw);
+    _writeTransport(tab, raw);
+  }
+
+  void fillCommand(String cmd, [String? key]) {
+    final entry = _resolveEntry(key);
+    if (entry == null) return;
+    final clean = cmd.replaceAll(RegExp(r'[\r\n]+$'), '');
+    if (clean.isEmpty || _hasControlChars(clean)) return;
+    final payload = entry.terminal.bracketedPasteMode
+        ? '\x1b[200~$clean\x1b[201~'
+        : clean;
+    entry.lineEmpty = false;
+    _writeTransport(entry, payload);
+  }
+
+  void sendRawBypassAuto(String text, [String? key]) {
+    final entry = _resolveEntry(key);
+    if (entry == null || text.isEmpty) return;
+    entry.suppressAutoOnLine = true;
+    entry.lineEmpty = false;
+    _writeTransport(entry, text);
   }
 
   @override

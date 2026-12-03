@@ -290,6 +290,10 @@ async function resolveApproval(item: any, action: 'approve' | 'reject') {
   }
 }
 
+defineExpose({
+  sendQuick
+})
+
 onMounted(async () => {
   providers.value = await apiFetch('/api/v1/llm-providers').catch(() => [])
   const def = providers.value.find((p) => p.is_default) || providers.value[0]

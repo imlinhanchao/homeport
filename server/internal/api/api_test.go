@@ -244,3 +244,59 @@ func TestReleaseConfigAndLatestProxy(t *testing.T) {
 		t.Fatalf("expected tag_name v1.2.3, got %v", rel["tag_name"])
 	}
 }
+
+func TestQuickCommandAPIGuards(t *testing.T) {
+	router, st := newTestRouter(t)
+	defer st.Close()
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/init", bytes.NewBufferString(`{"username":"admin","password":"Password123!"}`))
+	router.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("setup init failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var authResp struct {
+		AccessToken string `json:"access_token"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &authResp)
+
+	// Create Credential & Server
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/credentials", bytes.NewBufferString(`{"name":"k1","auth_type":"password","username":"root","password":"pw"}`))
+	req.Header.Set("Authorization", "Bearer "+authResp.AccessToken)
+	router.ServeHTTP(rec, req)
+	var cred struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &cred)
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers", bytes.NewBufferString(`{"name":"quick-srv","host":"127.0.0.1","port":22,"credential_id":"`+cred.ID+`"}`))
+	req.Header.Set("Authorization", "Bearer "+authResp.AccessToken)
+	router.ServeHTTP(rec, req)
+	if rec.Code != 201 {
+		t.Fatalf("create server failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var srv struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &srv)
+
+	// 1. Empty question rejected with 400
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/ai/quick-command", bytes.NewBufferString(`{"server_id":"`+srv.ID+`","question":"   "}`))
+	req.Header.Set("Authorization", "Bearer "+authResp.AccessToken)
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty quick question, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Blocked command rejected with 400
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/ai/quick-execute", bytes.NewBufferString(`{"server_id":"`+srv.ID+`","command":"rm -rf /"}`))
+	req.Header.Set("Authorization", "Bearer "+authResp.AccessToken)
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for blocked quick command, got %d %s", rec.Code, rec.Body.String())
+	}
+}

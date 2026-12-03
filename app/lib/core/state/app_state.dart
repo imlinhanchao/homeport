@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../agent/local_agent_runner.dart';
+import '../agent/quick_command_service.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../ops/ops_gateway.dart';
@@ -98,6 +99,11 @@ class AppController extends StateNotifier<AppState> {
       metricsCollector: metricsCollector,
       sftpService: sftpService,
     );
+    quickCommandService = LocalQuickCommandService(
+      vault: vault,
+      sshPool: sshPool,
+      llmClient: agentRunner.llmClient,
+    );
     ops = OpsGateway(
       getApi: () => api,
       isRemotePreferred: () => state.useRemoteServer,
@@ -119,6 +125,9 @@ class AppController extends StateNotifier<AppState> {
     )
       ..localAgentChat = agentRunner.chat
       ..localAgentApproval = agentRunner.resolveApproval
+      ..localQuickCommand = quickCommandService.suggestQuickCommand
+      ..localQuickExecute = quickCommandService.executeQuickCommand
+      ..localQuickExplain = quickCommandService.explainQuickOutput
       ..localLlmTest = (id) async {
         final p = vault.getLlmProvider(id);
         if (p == null) return {'ok': false, 'error': '未找到模型渠道'};
@@ -135,6 +144,7 @@ class AppController extends StateNotifier<AppState> {
   late final DirectMetricsCollector metricsCollector;
   late final DirectSftpService sftpService;
   late final LocalAgentRunner agentRunner;
+  late final LocalQuickCommandService quickCommandService;
   late final OpsGateway ops;
 
   Future<String> Function(ApiClient api, LocalVaultStore vault)? syncHandler;

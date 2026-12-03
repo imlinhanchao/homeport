@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -389,6 +390,60 @@ func (a *App) handleAgentApproval(w http.ResponseWriter, r *http.Request) {
 	streamAgentSSE(w, func(emit func(agent.SSEEvent)) {
 		_ = a.AgentRunner.ResolveApproval(r.Context(), appr, claims.Username, req.Action, req.ModifiedCommand, emit)
 	})
+}
+
+func writeQuickAgentError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, agent.ErrQuickValidation), errors.Is(err, agent.ErrQuickBlocked):
+		writeErr(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, agent.ErrQuickNotFound):
+		writeErr(w, http.StatusNotFound, err.Error())
+	default:
+		writeErr(w, http.StatusInternalServerError, err.Error())
+	}
+}
+
+func (a *App) handleQuickCommand(w http.ResponseWriter, r *http.Request) {
+	var req agent.QuickCommandRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	resp, err := a.AgentRunner.SuggestQuickCommand(r.Context(), req)
+	if err != nil {
+		writeQuickAgentError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (a *App) handleQuickExecute(w http.ResponseWriter, r *http.Request) {
+	claims := auth.ClaimsFromContext(r.Context())
+	var req agent.QuickExecRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	resp, err := a.AgentRunner.ExecuteQuickCommand(r.Context(), claims.Username, req)
+	if err != nil {
+		writeQuickAgentError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (a *App) handleQuickExplain(w http.ResponseWriter, r *http.Request) {
+	var req agent.QuickExplainRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	resp, err := a.AgentRunner.ExplainQuickOutput(r.Context(), req)
+	if err != nil {
+		writeQuickAgentError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (a *App) handleListMCPTokens(w http.ResponseWriter, r *http.Request) {

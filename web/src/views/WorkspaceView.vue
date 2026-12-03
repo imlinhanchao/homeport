@@ -70,6 +70,7 @@
             :server-id="tab.serverId"
             :initial-session-id="tab.sessionId"
             @session-ready="(sid) => (tab.sessionId = sid)"
+            @escalate-to-agent="handleEscalateToAgent"
           >
             <template #mobile-actions>
               <div class="sm:hidden flex items-center gap-1.5">
@@ -117,6 +118,7 @@
         style="border-color: var(--border-subtle)"
       >
         <AgentDrawer
+          ref="desktopAgentRef"
           :server-id="activeTab.serverId"
           :terminal-session-id="activeTab.sessionId"
           closable
@@ -137,6 +139,7 @@
     <n-drawer v-if="activeTab && isCompactViewport" v-model:show="showAgent" placement="bottom" height="82dvh">
       <n-drawer-content :body-content-style="{ padding: '0', height: '100%' }">
         <AgentDrawer
+          ref="mobileAgentRef"
           :server-id="activeTab.serverId"
           :terminal-session-id="activeTab.sessionId"
           closable
@@ -180,7 +183,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton, NDrawer, NDrawerContent, NDropdown } from 'naive-ui'
 import { Bot, FolderOpen, Plus, Terminal, X } from 'lucide-vue-next'
@@ -214,6 +217,8 @@ const updateCompactViewport = () => {
 }
 const detachedSessions = ref<Array<{ session_id: string; server_id: string; server_name: string }>>([])
 const termRefs = new Map<string, any>()
+const desktopAgentRef = ref<InstanceType<typeof AgentDrawer> | null>(null)
+const mobileAgentRef = ref<InstanceType<typeof AgentDrawer> | null>(null)
 
 function setTermRef(key: string, el: any) {
   if (el) termRefs.set(key, el)
@@ -268,7 +273,18 @@ function closeTab(key: string) {
 function insertToActiveTerminal(cmd: string) {
   if (!activeTab.value) return
   const comp = termRefs.get(activeTab.value.key)
-  comp?.sendCommand(cmd)
+  if (!cmd.trim().includes('\n') && comp?.fillCommand) {
+    comp.fillCommand(cmd)
+  } else {
+    comp?.sendCommand(cmd)
+  }
+}
+
+async function handleEscalateToAgent(prompt: string) {
+  showAgent.value = true
+  await nextTick()
+  const drawer = isCompactViewport.value ? mobileAgentRef.value : desktopAgentRef.value
+  drawer?.sendQuick(prompt)
 }
 
 function onCompactInsertCommand(cmd: string) {

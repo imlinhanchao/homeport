@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col h-full min-h-0">
+  <div class="flex flex-col h-full min-h-0" @keydown="onPaneKeydown">
     <!-- Snippets & Session Controls -->
     <div
       class="px-2.5 sm:px-3.5 py-1.5 border-b flex items-center justify-between gap-2 text-xs"
@@ -31,6 +31,29 @@
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <slot name="mobile-actions" />
+        <button
+          type="button"
+          class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border cursor-pointer transition-colors"
+          :style="
+            autoIntercept
+              ? { borderColor: 'var(--accent-border)', background: 'var(--accent-soft)', color: 'var(--accent)' }
+              : { borderColor: 'var(--border-subtle)', background: 'transparent', color: 'var(--text-muted)' }
+          "
+          title="在空白提示符直接输入中文或「？」自动唤起终端单命令 AI"
+          @click="toggleAutoIntercept"
+        >
+          <span>中文直输</span>
+        </button>
+        <n-button
+          size="tiny"
+          :type="quickAiOpen ? 'primary' : 'default'"
+          :secondary="!quickAiOpen"
+          :title="`终端单命令 AI (${isMac ? '⌘I' : 'Alt+I'})`"
+          @click="toggleQuickAI"
+        >
+          <template #icon><Sparkles class="w-3 h-3" /></template>
+          <span class="hidden sm:inline">终端 AI</span>
+        </n-button>
         <n-dropdown v-if="snippetMenuOptions.length > 0" :options="snippetMenuOptions" @select="onSelectSnippet">
           <n-button size="tiny" secondary>快捷指令</n-button>
         </n-dropdown>
@@ -42,8 +65,21 @@
     </div>
 
     <!-- XTerm Mount (zero padding on mount container so FitAddon computes exact row height without clipping bottom row) -->
-    <div class="flex-1 min-h-0 px-2 sm:px-2.5 py-1.5 flex flex-col overflow-hidden" style="background: var(--bg-terminal)">
+    <div class="relative flex-1 min-h-0 px-2 sm:px-2.5 py-1.5 flex flex-col overflow-hidden" style="background: var(--bg-terminal)">
       <div ref="termContainer" class="flex-1 min-h-0 w-full h-full overflow-hidden"></div>
+      <TerminalQuickAI
+        :open="quickAiOpen"
+        :server-id="serverId"
+        :terminal-session-id="sessionId"
+        :cwd="currentCwd"
+        :initial-text="quickAiInitial"
+        :auto-triggered="quickAiAuto"
+        :connected="connected"
+        @close="closeQuickAI"
+        @fill-command="fillCommand"
+        @send-raw="sendRawFromQuickAI"
+        @escalate="handleEscalate"
+      />
     </div>
 
     <!-- Prominent Disconnected Reconnect Banner -->
@@ -71,6 +107,16 @@
       style="background: var(--bg-terminal); border-color: rgba(255, 255, 255, 0.08)"
     >
       <n-button
+        size="tiny"
+        :type="quickAiOpen ? 'primary' : 'default'"
+        :secondary="!quickAiOpen"
+        class="shrink-0"
+        @click="toggleQuickAI"
+      >
+        <template #icon><Sparkles class="w-3 h-3" /></template>
+        AI
+      </n-button>
+      <n-button
         v-for="vk in virtualKeys"
         :key="vk.label"
         size="tiny"
@@ -87,11 +133,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NButton, NDropdown } from 'naive-ui'
-import { RefreshCw, Unplug } from 'lucide-vue-next'
+import { RefreshCw, Sparkles, Unplug } from 'lucide-vue-next'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { apiFetch, getAccessToken } from '@/api/client'
 import { detectServerOS, useAppStore } from '@/stores/app'
+import TerminalQuickAI from '@/components/TerminalQuickAI.vue'
 
 const props = defineProps<{
   serverId: string
@@ -100,13 +147,107 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'session-ready', sessionId: string): void
+  (e: 'escalate-to-agent', prompt: string): void
 }>()
+
+const AUTO_INTERCEPT_KEY = 'homeport_quick_ai_auto'
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
 
 const store = useAppStore()
 const termContainer = ref<HTMLElement>()
 const connected = ref(false)
 const sessionId = ref(props.initialSessionId || '')
 const snippets = ref<Array<{ id: string; name: string; category: string; content: string }>>([])
+
+const quickAiOpen = ref(false)
+const quickAiInitial = ref('')
+const quickAiAuto = ref(false)
+const currentCwd = ref('')
+const autoIntercept = ref(
+  typeof localStorage !== 'undefined' ? localStorage.getItem(AUTO_INTERCEPT_KEY) !== 'false' : true
+)
+
+let lineEmpty = true
+let suppressAutoOnLine = false
+let oscPromptSupported = false
+let oscAtPrompt = false
+
+function toggleAutoIntercept() {
+  autoIntercept.value = !autoIntercept.value
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(AUTO_INTERCEPT_KEY, String(autoIntercept.value))
+  }
+}
+
+function isAlternateBuffer(): boolean {
+  return term?.buffer.active.type === 'alternate'
+}
+
+function atEmptyPrompt(): boolean {
+  return !isAlternateBuffer() && !suppressAutoOnLine && lineEmpty && (!oscPromptSupported || oscAtPrompt)
+}
+
+function openQuickAI(initial = '', auto = false) {
+  quickAiInitial.value = initial
+  quickAiAuto.value = auto
+  quickAiOpen.value = true
+}
+
+function closeQuickAI() {
+  quickAiOpen.value = false
+  quickAiInitial.value = ''
+  quickAiAuto.value = false
+  nextTick(() => term?.focus())
+}
+
+function toggleQuickAI() {
+  if (quickAiOpen.value) closeQuickAI()
+  else openQuickAI('', false)
+}
+
+function onPaneKeydown(ev: KeyboardEvent) {
+  if (!quickAiOpen.value) return
+  const isTrigger = isMac
+    ? ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey
+    : ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+  if (isTrigger && ev.key.toLowerCase() === 'i') {
+    ev.preventDefault()
+    closeQuickAI()
+  }
+}
+
+function trackSentInput(text: string) {
+  if (!text) return
+  if (text.endsWith('\r') || text.endsWith('\n') || text === '\x03') {
+    lineEmpty = true
+    suppressAutoOnLine = false
+  } else if (text === '\x15') {
+    lineEmpty = true
+  } else {
+    lineEmpty = false
+  }
+}
+
+function fillCommand(cmd: string) {
+  const clean = cmd.replace(/[\r\n]+$/g, '')
+  if (!clean || /[\x00-\x1f\x7f]/.test(clean)) return
+  const payload = term?.modes.bracketedPasteMode ? `\x1b[200~${clean}\x1b[201~` : clean
+  sendCommand(payload)
+  lineEmpty = false
+  closeQuickAI()
+}
+
+function sendRawFromQuickAI(text: string) {
+  suppressAutoOnLine = true
+  lineEmpty = false
+  closeQuickAI()
+  sendCommand(text)
+}
+
+function handleEscalate(prompt: string) {
+  closeQuickAI()
+  emit('escalate-to-agent', prompt)
+}
 
 const filteredSnippets = computed(() => {
   const srv = store.servers.find((s) => s.id === props.serverId)
@@ -170,6 +311,7 @@ function safeFit(focus = false) {
 
 function sendCommand(text: string) {
   if (ws && ws.readyState === WebSocket.OPEN) {
+    trackSentInput(text)
     const encoder = new TextEncoder()
     ws.send(encoder.encode(text))
     term?.focus()
@@ -178,6 +320,8 @@ function sendCommand(text: string) {
 
 defineExpose({
   sendCommand,
+  fillCommand,
+  openQuickAI,
   getSessionId: () => sessionId.value
 })
 
@@ -235,7 +379,27 @@ function connectWS() {
 }
 
 function reconnect() {
+  lineEmpty = true
+  suppressAutoOnLine = false
+  oscPromptSupported = false
+  oscAtPrompt = false
+  currentCwd.value = ''
+  quickAiOpen.value = false
   connectWS()
+}
+
+function decodeOsc7Path(data: string): string {
+  const trimmed = data.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('file://')) {
+    try {
+      const url = new URL(trimmed)
+      return decodeURIComponent(url.pathname || '')
+    } catch {
+      return ''
+    }
+  }
+  return trimmed.startsWith('/') ? trimmed : ''
 }
 
 onMounted(async () => {
@@ -268,8 +432,53 @@ onMounted(async () => {
   }
 
   const encoder = new TextEncoder()
+  term.parser.registerOscHandler(7, (data) => {
+    const nextPath = decodeOsc7Path(data)
+    if (nextPath) currentCwd.value = nextPath
+    return false
+  })
+  term.parser.registerOscHandler(133, (data) => {
+    const code = data.split(';')[0]
+    if (code === 'A' || code === 'B') {
+      oscPromptSupported = true
+      oscAtPrompt = true
+      lineEmpty = true
+      suppressAutoOnLine = false
+    } else if (code === 'C' || code === 'D') {
+      oscAtPrompt = false
+    }
+    return false
+  })
+
+  term.attachCustomKeyEventHandler((ev) => {
+    if (ev.type !== 'keydown') return true
+    const isTrigger = isMac
+      ? ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey
+      : ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+    if (isTrigger && ev.key.toLowerCase() === 'i') {
+      ev.preventDefault()
+      toggleQuickAI()
+      return false
+    }
+    return true
+  })
+
   term.onData((data) => {
+    if (quickAiOpen.value) return
+    if (
+      connected.value &&
+      autoIntercept.value &&
+      atEmptyPrompt() &&
+      data.length > 0 &&
+      !/[\x00-\x1f\x7f]/.test(data) &&
+      (/^[\u4e00-\u9fff]/.test(data) || data.startsWith('？'))
+    ) {
+      const initial = data.startsWith('？') ? data.slice(1).trimStart() : data
+      openQuickAI(initial, true)
+      return
+    }
     if (ws && ws.readyState === WebSocket.OPEN) {
+      trackSentInput(data)
       ws.send(encoder.encode(data))
     }
   })

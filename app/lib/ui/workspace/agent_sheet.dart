@@ -37,6 +37,7 @@ Future<void> showCompanionAgentSheet({
   required BuildContext context,
   required String serverId,
   String? terminalSessionId,
+  String? initialPrompt,
   void Function(String cmd)? onInsertCommand,
 }) {
   return showModalBottomSheet<void>(
@@ -62,6 +63,7 @@ Future<void> showCompanionAgentSheet({
             child: CompanionAgentPanel(
               serverId: serverId,
               terminalSessionId: terminalSessionId,
+              initialPrompt: initialPrompt,
               onInsertCommand: onInsertCommand ?? (_) {},
             ),
           ),
@@ -74,12 +76,14 @@ Future<void> showCompanionAgentSheet({
 class CompanionAgentPanel extends ConsumerStatefulWidget {
   final String serverId;
   final String? terminalSessionId;
+  final String? initialPrompt;
   final void Function(String cmd) onInsertCommand;
 
   const CompanionAgentPanel({
     super.key,
     required this.serverId,
     this.terminalSessionId,
+    this.initialPrompt,
     required this.onInsertCommand,
   });
 
@@ -107,6 +111,12 @@ class _CompanionAgentPanelState extends ConsumerState<CompanionAgentPanel> {
   void initState() {
     super.initState();
     _loadProviders();
+    final initial = widget.initialPrompt?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _send(initial);
+      });
+    }
   }
 
   @override
