@@ -62,7 +62,16 @@ func runServe(args []string) {
 		log.Fatalf("load config: %v", err)
 	}
 
-	st, err := store.Open(filepath.Join(cfg.DataDir, "homeport.db"))
+	dbPath := filepath.Join(cfg.DataDir, "homeport.db")
+	legacyDBPath := filepath.Join(cfg.DataDir, "server_master.db")
+	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
+		if _, legErr := os.Stat(legacyDBPath); legErr == nil {
+			dbPath = legacyDBPath
+		}
+	}
+	log.Printf("Using SQLite database: %s", dbPath)
+
+	st, err := store.Open(dbPath)
 	if err != nil {
 		log.Fatalf("open sqlite: %v", err)
 	}

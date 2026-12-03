@@ -492,3 +492,112 @@ print(json.dumps({"type": "result", "subtype": "success", "result": "Listing ser
 		}
 	})
 }
+
+func TestLiveCursorAgentExecuteCommand(t *testing.T) {
+	if os.Getenv("RUN_LIVE_CURSOR_TEST") != "1" {
+		t.Skip("set RUN_LIVE_CURSOR_TEST=1 to run live cursor-agent MCP test")
+	}
+
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	key := bytes.Repeat([]byte{0x42}, 32)
+	cipher, err := crypto.NewCipher(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := sshpool.NewPool(st, cipher)
+	defer pool.Close()
+	aud := audit.NewLogger(st)
+	runner := NewRunner(st, cipher, pool, nil, aud)
+
+	if err := st.CreateServer(store.Server{
+		ID:      "srv-local",
+		Name:    "LocalHost",
+		Host:    "127.0.0.1",
+		Port:    22,
+		IsLocal: true,
+		OSType:  "linux",
+		Status:  "online",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	prov := store.LLMProvider{
+		ID:           "prov-cur-live",
+		Name:         "Cursor Agent",
+		ProviderType: "cursor",
+		BaseURL:      "",
+		DefaultModel: "composer-2.5",
+		IsDefault:    true,
+	}
+	if err := st.CreateLLMProvider(prov); err != nil {
+		t.Fatal(err)
+	}
+
+	conv := store.AgentConversation{
+		ID:         "conv-live-cursor",
+		UserID:     "u-1",
+		Title:      "Live Cursor MCP",
+		ServerID:   "srv-local",
+		ProviderID: "prov-cur-live",
+		SafetyMode: "smart",
+	}
+	if err := st.CreateConversation(conv); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	var streamed strings.Builder
+	var sawExecCall, sawExecResult, sawDone bool
+	err = runner.RunChatTurn(
+		ctx,
+		&conv,
+		"admin",
+		"确认一下磁盘空间使用情况，直接调用 execute_command 执行 df -h 并简要汇报结果",
+		"",
+		func(ev SSEEvent) {
+			switch ev.Event {
+			case "delta":
+				m := ev.Data.(map[string]any)
+				streamed.WriteString(m["text"].(string))
+			case "tool_call":
+				m := ev.Data.(map[string]any)
+				t.Logf("SSE tool_call: tool=%v args=%v", m["tool"], m["arguments"])
+				if m["tool"] == "execute_command" {
+					sawExecCall = true
+				}
+			case "tool_result":
+				m := ev.Data.(map[string]any)
+				out, _ := m["output"].(string)
+				t.Logf("SSE tool_result: tool=%v output=%s", m["tool"], out)
+				if m["tool"] == "execute_command" && strings.Contains(out, `"exit_code":0`) && (strings.Contains(out, "Filesystem") || strings.Contains(out, "%")) {
+					sawExecResult = true
+				}
+			case "approval_required":
+				t.Fatalf("unexpected approval_required in smart mode for df -h: %+v", ev.Data)
+			case "error":
+				t.Fatalf("unexpected error event: %+v", ev.Data)
+			case "done":
+				sawDone = true
+			}
+		},
+	)
+	if err != nil {
+		t.Fatalf("RunChatTurn failed: %v", err)
+	}
+	text := streamed.String()
+	t.Logf("SSE streamed text:\n%s", text)
+
+	if !sawExecCall || !sawExecResult || !sawDone {
+		t.Fatalf("expected execute_command call+result and done; got call=%v result=%v done=%v", sawExecCall, sawExecResult, sawDone)
+	}
+	if strings.Contains(text, "Ask 模式") || strings.Contains(text, "未挂载") || strings.Contains(text, "未获批准") {
+		t.Fatalf("unexpected refusal text in reply: %s", text)
+	}
+}

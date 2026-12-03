@@ -58,6 +58,7 @@ var readOnlyAllowlist = map[string]bool{
 	// macOS (Darwin) diagnostics
 	"sw_vers": true, "vm_stat": true, "ioreg": true, "system_profiler": true, "scutil": true,
 	"diskutil": true, "launchctl": true, "pmset": true, "ifconfig": true, "networksetup": true,
+	"tmutil": true,
 
 	// Windows CMD & PowerShell read-only cmdlets (normalized lowercase)
 	"ver": true, "systeminfo": true, "tasklist": true, "ipconfig": true, "qprocess": true,
@@ -70,6 +71,20 @@ var readOnlyAllowlist = map[string]bool{
 	"select-object": true, "select": true, "where-object": true, "sort-object": true,
 	"measure-object": true, "format-table": true, "ft": true, "format-list": true, "fl": true,
 	"out-string": true, "convertto-json": true, "write-output": true,
+}
+
+var safeStderrRedirectRe = regexp.MustCompile(`(^|\s)(?:2>\s*/dev/null|2>&1)(\s|$|\||;|&&)`)
+
+func sanitizeSafeStderrRedirects(cmd string) string {
+	s := cmd
+	for {
+		next := safeStderrRedirectRe.ReplaceAllString(s, "${1} ${2}")
+		if next == s {
+			break
+		}
+		s = next
+	}
+	return strings.TrimSpace(s)
 }
 
 // ClassifyCommand inspects a Linux, macOS, or Windows shell command and categorizes it as readonly, write, or blocked.
@@ -92,16 +107,21 @@ func classifyCommandDepth(cmd string, depth int) SafetyResult {
 		}
 	}
 
+	sanitized := sanitizeSafeStderrRedirects(trimmed)
+	if sanitized == "" {
+		return SafetyResult{Level: RiskWrite, Reason: "empty command"}
+	}
+
 	// Reject shell metacharacters that allow hidden writes or subshell execution in readonly check.
 	// Note: Windows comparison like `>=` is not common in cmdlets (PowerShell uses -ge), whereas `>` redirects output.
-	if strings.Contains(trimmed, ">") || strings.Contains(trimmed, "$(") || strings.Contains(trimmed, "`") || strings.Contains(trimmed, "\n") {
+	if strings.Contains(sanitized, ">") || strings.Contains(sanitized, "$(") || strings.Contains(sanitized, "`") || strings.Contains(sanitized, "\n") {
 		return SafetyResult{Level: RiskWrite, Reason: "contains redirection, subshell substitution, or multiline script"}
 	}
 
 	// Reject unquoted background '&' (allow '&&')
-	for i := 0; i < len(trimmed); i++ {
-		if trimmed[i] == '&' {
-			if i+1 < len(trimmed) && trimmed[i+1] == '&' {
+	for i := 0; i < len(sanitized); i++ {
+		if sanitized[i] == '&' {
+			if i+1 < len(sanitized) && sanitized[i+1] == '&' {
 				i++
 				continue
 			}
@@ -110,14 +130,14 @@ func classifyCommandDepth(cmd string, depth int) SafetyResult {
 	}
 
 	// Unwrap single PowerShell/CMD invocation when applicable
-	if inner, encoded, ok := unwrapShellWrapper(trimmed); ok {
+	if inner, encoded, ok := unwrapShellWrapper(sanitized); ok {
 		if encoded {
 			return SafetyResult{Level: RiskWrite, Reason: "encoded shell command requires approval"}
 		}
 		return classifyCommandDepth(inner, depth+1)
 	}
 
-	segments := splitPipelineSegments(trimmed)
+	segments := splitPipelineSegments(sanitized)
 	if len(segments) == 0 {
 		return SafetyResult{Level: RiskWrite, Reason: "could not parse command segments"}
 	}
@@ -337,6 +357,17 @@ func checkDangerousArgs(bin string, args []string, rawSeg string) string {
 			}
 		}
 		return "networksetup mutation requires approval"
+	case "tmutil":
+		if len(args) == 0 {
+			return "tmutil requires subcommand"
+		}
+		sub := strings.ToLower(args[0])
+		switch sub {
+		case "listlocalsnapshots", "listlocalsnapshotdates", "listbackups", "status", "destinationinfo":
+			return ""
+		default:
+			return "tmutil subcommand '" + sub + "' requires approval"
+		}
 	}
 	return ""
 }

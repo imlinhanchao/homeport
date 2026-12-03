@@ -32,6 +32,12 @@ func TestClassifyCommand(t *testing.T) {
 		{"top -l 1 -n 0", RiskReadOnly},
 		{"diskutil apfs list", RiskReadOnly},
 		{"launchctl list | head -n 20", RiskReadOnly},
+		{"du -x -d 1 /System/Volumes/Data 2>/dev/null | sort -hr | head -20", RiskReadOnly},
+		{"df -h 2>&1", RiskReadOnly},
+		{"tmutil listlocalsnapshots / 2>/dev/null", RiskReadOnly},
+		{"tmutil thinlocalsnapshots / 10000000000 4", RiskWrite},
+		{"echo foo 2>/dev/null > /tmp/bar", RiskWrite},
+		{"ls 2>/tmp/err.log", RiskWrite},
 		{"diskutil eraseDisk APFS Untitled disk2", RiskBlocked},
 
 		// Windows OpenSSH / PowerShell commands
