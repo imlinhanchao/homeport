@@ -24,6 +24,7 @@ class TerminalMetricsBar extends ConsumerStatefulWidget {
 class _TerminalMetricsBarState extends ConsumerState<TerminalMetricsBar> {
   Timer? _pollTimer;
   bool _collecting = false;
+  bool _showSpinner = false;
 
   @override
   void initState() {
@@ -82,17 +83,23 @@ class _TerminalMetricsBarState extends ConsumerState<TerminalMetricsBar> {
     });
   }
 
-  Future<void> _collectOnce() async {
+  Future<void> _collectOnce({bool showSpinner = false}) async {
     if (_collecting || widget.serverId.isEmpty) return;
-    if (!widget.connected && !ref.read(appProvider).useRemoteServer) return;
-    setState(() => _collecting = true);
+    final state = ref.read(appProvider);
+    if (_findServer(state.servers) == null) return;
+    if (!widget.connected && !state.useRemoteServer) return;
+    _collecting = true;
+    if (showSpinner) {
+      setState(() => _showSpinner = true);
+    }
     try {
       await ref.read(appProvider.notifier).ops.collectNow(widget.serverId);
     } catch (_) {
       // Ignore transient collection errors in the status bar.
     } finally {
-      if (mounted) {
-        setState(() => _collecting = false);
+      _collecting = false;
+      if (mounted && _showSpinner) {
+        setState(() => _showSpinner = false);
       }
     }
   }
@@ -193,10 +200,10 @@ class _TerminalMetricsBarState extends ConsumerState<TerminalMetricsBar> {
           ),
           InkWell(
             key: const Key('terminal_metrics_refresh_btn'),
-            onTap: _collecting ? null : _collectOnce,
+            onTap: _collecting ? null : () => _collectOnce(showSpinner: true),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: _collecting
+              child: _showSpinner
                   ? const SizedBox(
                       width: 12,
                       height: 12,
