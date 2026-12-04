@@ -166,7 +166,7 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
         final content = IndexedStack(index: effectiveIndex, children: pages);
 
         if (mobile) {
-          final showRemoteOfflineBanner = appState.isServerAuthenticated && !appState.wsConnected;
+          final showRemoteOfflineBanner = appState.isRemoteOffline;
           return Scaffold(
             body: Column(
               children: [
@@ -236,7 +236,7 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
                   activeAlertsCount: activeAlertsCount,
                   activeTerminalCount: activeTerminalCount,
                   isStandalone: standalone,
-                  wsConnected: appState.wsConnected,
+                  isRemoteOffline: appState.isRemoteOffline,
                   username: appState.user?.username ?? '',
                   role: appState.user?.role ?? '',
                   onSelect: _selectTab,
@@ -280,7 +280,7 @@ class _DesktopSidebar extends StatelessWidget {
   final int activeAlertsCount;
   final int activeTerminalCount;
   final bool isStandalone;
-  final bool wsConnected;
+  final bool isRemoteOffline;
   final String username;
   final String role;
   final ValueChanged<int> onSelect;
@@ -290,7 +290,7 @@ class _DesktopSidebar extends StatelessWidget {
     required this.activeAlertsCount,
     required this.activeTerminalCount,
     required this.isStandalone,
-    required this.wsConnected,
+    required this.isRemoteOffline,
     required this.username,
     required this.role,
     required this.onSelect,
@@ -323,12 +323,12 @@ class _DesktopSidebar extends StatelessWidget {
                       Row(
                         children: [
                           OpsStatusDot(
-                            color: isStandalone ? c.ok : (wsConnected ? c.ok : c.warn),
+                            color: isStandalone ? c.ok : (isRemoteOffline ? c.warn : c.ok),
                             size: 6,
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            isStandalone ? '单机直连' : (wsConnected ? '实时同步' : '本地降级'),
+                            isStandalone ? '单机直连' : (isRemoteOffline ? '本地降级' : '实时同步'),
                             style: TextStyle(fontSize: 11, color: c.textMuted),
                           ),
                         ],

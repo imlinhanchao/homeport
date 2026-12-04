@@ -264,13 +264,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const Text('主机'),
             const SizedBox(width: 8),
             OpsStatusDot(
-              color: app.isStandalone ? c.ok : (app.wsConnected ? c.ok : c.warn),
+              color: app.isStandalone ? c.ok : (app.isRemoteOffline ? c.warn : c.ok),
               size: 8,
             ),
             if (app.isStandalone) ...[
               const SizedBox(width: 5),
               Text('单机', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textMuted)),
-            ] else if (!app.wsConnected) ...[
+            ] else if (app.isRemoteOffline) ...[
               const SizedBox(width: 5),
               Text('本地降级', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.warn)),
             ],

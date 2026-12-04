@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:xterm/xterm.dart';
+import '../api/api_client.dart';
 import 'app_state.dart';
 
 class TerminalSessionEntry {
@@ -18,6 +19,12 @@ class TerminalSessionEntry {
   String? sessionId;
   bool connected;
   bool isDirectSsh;
+  Timer? pingTimer;
+  Timer? reconnectTimer;
+  int wsSeq = 0;
+  int autoReconnectAttempts = 0;
+  bool remoteExited = false;
+  bool reconnecting = false;
   StreamSubscription? sub;
   StreamSubscription? sshErrSub;
   StreamController<List<int>>? utf8In;
@@ -100,11 +107,29 @@ class TerminalSessionsState {
 
 class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
   final Ref _ref;
+  final WebSocketChannel Function(Uri uri) _wsChannelFactory;
+  final Duration _pingInterval;
+  final Duration _reconnectDelay;
+  final Duration _wsReadyTimeout;
+  final int _maxAutoReconnectAttempts;
   int _seq = 0;
+  bool _isBackgrounded = false;
 
   void Function(String sessionKey, String initialText, bool autoTriggered)? onQuickAiIntercept;
 
-  TerminalSessionsController(this._ref) : super(const TerminalSessionsState());
+  TerminalSessionsController(
+    this._ref, {
+    WebSocketChannel Function(Uri uri)? wsChannelFactory,
+    Duration pingInterval = const Duration(seconds: 25),
+    Duration reconnectDelay = const Duration(seconds: 2),
+    Duration wsReadyTimeout = const Duration(seconds: 8),
+    int maxAutoReconnectAttempts = 3,
+  })  : _wsChannelFactory = wsChannelFactory ?? WebSocketChannel.connect,
+        _pingInterval = pingInterval,
+        _reconnectDelay = reconnectDelay,
+        _wsReadyTimeout = wsReadyTimeout,
+        _maxAutoReconnectAttempts = maxAutoReconnectAttempts,
+        super(const TerminalSessionsState());
 
   String focusOrOpen(String serverId, {String? resumeSessionId}) {
     if (resumeSessionId != null && resumeSessionId.isNotEmpty) {
@@ -150,26 +175,69 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
   }
 
   void _disposeEntryStreams(TerminalSessionEntry tab) {
+    tab.wsSeq++;
+    tab.pingTimer?.cancel();
+    tab.pingTimer = null;
+    tab.reconnectTimer?.cancel();
+    tab.reconnectTimer = null;
     tab.sub?.cancel();
     tab.sub = null;
     tab.sshErrSub?.cancel();
     tab.sshErrSub = null;
-    tab.utf8In?.close();
+    unawaited(tab.utf8In?.close().catchError((_) {}));
     tab.utf8In = null;
-    tab.ws?.sink.close();
+    final ws = tab.ws;
     tab.ws = null;
+    if (ws != null) {
+      unawaited(ws.sink.close().catchError((_) {}));
+    }
     tab.sshSession?.close();
     tab.sshSession = null;
   }
 
   void _connectEntry(TerminalSessionEntry tab) {
     _disposeEntryStreams(tab);
+    tab.autoReconnectAttempts = 0;
+    tab.remoteExited = false;
+    tab.reconnecting = false;
 
     final app = _ref.read(appProvider);
     if (app.useRemoteServer) {
-      _connectRemoteWs(tab);
+      unawaited(_connectRemoteWs(tab));
     } else {
       unawaited(_connectDirectSsh(tab));
+    }
+  }
+
+  void onAppPaused() {
+    if (_isBackgrounded) return;
+    _isBackgrounded = true;
+    for (final tab in state.sessions) {
+      if (!tab.isDirectSsh) {
+        tab.pingTimer?.cancel();
+        tab.pingTimer = null;
+        tab.reconnectTimer?.cancel();
+        tab.reconnectTimer = null;
+      }
+    }
+  }
+
+  void onAppResumed() {
+    _isBackgrounded = false;
+    final app = _ref.read(appProvider);
+    if (!app.isServerAuthenticated) return;
+    for (final tab in state.sessions) {
+      if (tab.isDirectSsh || tab.remoteExited) continue;
+      if (tab.ws == null || !tab.connected || tab.reconnecting) {
+        tab.autoReconnectAttempts = 0;
+        _disposeEntryStreams(tab);
+        unawaited(_connectRemoteWs(tab, isAutoReconnect: true));
+      } else {
+        try {
+          tab.ws!.sink.add(jsonEncode({'type': 'ping'}));
+        } catch (_) {}
+        _startPingTimer(tab, tab.wsSeq, tab.ws!);
+      }
     }
   }
 
@@ -281,17 +349,83 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
     };
   }
 
-  void _connectRemoteWs(TerminalSessionEntry tab) {
-    final api = _ref.read(appProvider.notifier).api;
+  void _startPingTimer(TerminalSessionEntry tab, int seq, WebSocketChannel channel) {
+    tab.pingTimer?.cancel();
+    tab.pingTimer = Timer.periodic(_pingInterval, (_) {
+      if (!mounted || _isBackgrounded || tab.wsSeq != seq || tab.ws != channel) return;
+      try {
+        channel.sink.add(jsonEncode({'type': 'ping'}));
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _connectRemoteWs(TerminalSessionEntry tab, {bool isAutoReconnect = false}) async {
+    if (!mounted || !state.sessions.any((s) => s.key == tab.key)) return;
+    final seq = tab.wsSeq;
+    final ctrl = _ref.read(appProvider.notifier);
+    final api = ctrl.api;
+
+    if (!isAutoReconnect) {
+      tab.isDirectSsh = false;
+      tab.connected = true;
+      tab.remoteExited = false;
+      tab.reconnecting = false;
+      state = state.copyWith();
+    }
+
+    if (api.isAccessTokenExpiringSoon() && api.refreshToken.isNotEmpty) {
+      final refreshRes = await api.refreshAccessTokenWithStatus();
+      if (!mounted || tab.wsSeq != seq || !state.sessions.any((s) => s.key == tab.key)) return;
+      if (refreshRes == RefreshResult.rejected) {
+        tab.connected = false;
+        tab.reconnecting = false;
+        state = state.copyWith();
+        return;
+      }
+    }
+
     final cols = tab.terminal.viewWidth > 0 ? tab.terminal.viewWidth : 80;
     final rows = tab.terminal.viewHeight > 0 ? tab.terminal.viewHeight : 24;
     final sidParam = tab.sessionId != null ? '&session_id=${Uri.encodeQueryComponent(tab.sessionId!)}' : '';
     final wsUri = api.buildWsUri('/api/v1/ws/terminal/${tab.serverId}?cols=$cols&rows=$rows$sidParam');
 
-    final channel = WebSocketChannel.connect(wsUri);
+    final WebSocketChannel channel;
+    try {
+      channel = _wsChannelFactory(wsUri);
+    } catch (_) {
+      _handleRemoteWsClosed(tab, seq, receivedFrame: false, hadError: true);
+      return;
+    }
+
     tab.ws = channel;
     tab.isDirectSsh = false;
+
+    try {
+      await channel.ready.timeout(_wsReadyTimeout);
+    } catch (_) {
+      unawaited(channel.ready.catchError((_) {}));
+      unawaited(channel.sink.close().catchError((_) {}));
+      if (!mounted || tab.wsSeq != seq || !state.sessions.any((s) => s.key == tab.key)) return;
+      if (tab.ws == channel) tab.ws = null;
+      if (!isAutoReconnect && tab.sessionId == null && ctrl.vault.getServer(tab.serverId) != null) {
+        ctrl.markServerUnreachable();
+        _disposeEntryStreams(tab);
+        unawaited(_connectDirectSsh(tab));
+        return;
+      }
+      _handleRemoteWsClosed(tab, seq, receivedFrame: false, hadError: true);
+      return;
+    }
+
+    if (!mounted || _isBackgrounded || tab.wsSeq != seq || !state.sessions.any((s) => s.key == tab.key)) {
+      unawaited(channel.sink.close().catchError((_) {}));
+      if (tab.ws == channel) tab.ws = null;
+      return;
+    }
+
     tab.connected = true;
+    tab.reconnecting = false;
+    tab.autoReconnectAttempts = 0;
     state = state.copyWith();
 
     final utf8Controller = StreamController<List<int>>();
@@ -308,16 +442,21 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
       channel.sink.add(jsonEncode({'type': 'resize', 'cols': w, 'rows': h}));
     };
 
+    _startPingTimer(tab, seq, channel);
+
     var receivedFrame = false;
     tab.sub = channel.stream.listen(
       (msg) {
+        if (!mounted || tab.wsSeq != seq || tab.ws != channel) return;
         receivedFrame = true;
         if (msg is List<int>) {
           utf8Controller.add(msg);
         } else if (msg is String) {
           try {
             final j = jsonDecode(msg) as Map<String, dynamic>;
-            if (j['type'] == 'session') {
+            if (j['type'] == 'pong') {
+              return;
+            } else if (j['type'] == 'session') {
               tab.sessionId = j['session_id'] as String?;
               if (j['resumed'] == true) {
                 tab.terminal.write('\r\n\x1b[36m[Homeport] 已恢复断线驻留会话\x1b[0m\r\n');
@@ -326,8 +465,12 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
             } else if (j['type'] == 'error') {
               tab.terminal.write('\r\n\x1b[31m[SSH Error] ${j['message']}\x1b[0m\r\n');
             } else if (j['type'] == 'exit') {
+              tab.remoteExited = true;
               tab.terminal.write('\r\n\x1b[33m[Exited ${j['code']}]\x1b[0m\r\n');
               tab.connected = false;
+              tab.reconnecting = false;
+              tab.pingTimer?.cancel();
+              tab.pingTimer = null;
               state = state.copyWith();
             }
           } catch (_) {
@@ -335,24 +478,63 @@ class TerminalSessionsController extends StateNotifier<TerminalSessionsState> {
           }
         }
       },
-      onDone: () {
-        tab.connected = false;
-        if (mounted) state = state.copyWith();
-      },
-      onError: (_) {
-        if (!receivedFrame) {
-          final ctrl = _ref.read(appProvider.notifier);
-          if (ctrl.vault.getServer(tab.serverId) != null) {
-            ctrl.markServerUnreachable();
-            _disposeEntryStreams(tab);
-            unawaited(_connectDirectSsh(tab));
-            return;
-          }
-        }
-        tab.connected = false;
-        if (mounted) state = state.copyWith();
-      },
+      onDone: () => _handleRemoteWsClosed(tab, seq, receivedFrame: receivedFrame, hadError: false),
+      onError: (_) => _handleRemoteWsClosed(tab, seq, receivedFrame: receivedFrame, hadError: true),
     );
+  }
+
+  void _handleRemoteWsClosed(
+    TerminalSessionEntry tab,
+    int seq, {
+    required bool receivedFrame,
+    required bool hadError,
+  }) {
+    if (!mounted || tab.wsSeq != seq || !state.sessions.any((s) => s.key == tab.key)) return;
+    tab.pingTimer?.cancel();
+    tab.pingTimer = null;
+    tab.ws = null;
+
+    if (hadError && !receivedFrame && tab.sessionId == null) {
+      final ctrl = _ref.read(appProvider.notifier);
+      if (ctrl.vault.getServer(tab.serverId) != null) {
+        ctrl.markServerUnreachable();
+        _disposeEntryStreams(tab);
+        unawaited(_connectDirectSsh(tab));
+        return;
+      }
+    }
+
+    if (_isBackgrounded) return;
+    if (tab.remoteExited) {
+      tab.connected = false;
+      tab.reconnecting = false;
+      state = state.copyWith();
+      return;
+    }
+
+    final app = _ref.read(appProvider);
+    if (!tab.isDirectSsh &&
+        tab.sessionId != null &&
+        tab.sessionId!.isNotEmpty &&
+        app.isServerAuthenticated &&
+        tab.autoReconnectAttempts < _maxAutoReconnectAttempts) {
+      tab.autoReconnectAttempts++;
+      tab.reconnecting = true;
+      tab.reconnectTimer?.cancel();
+      final delay = tab.autoReconnectAttempts == 1 ? Duration.zero : _reconnectDelay;
+      tab.reconnectTimer = Timer(delay, () {
+        if (!mounted || _isBackgrounded || tab.wsSeq != seq || !state.sessions.any((s) => s.key == tab.key)) {
+          return;
+        }
+        _disposeEntryStreams(tab);
+        unawaited(_connectRemoteWs(tab, isAutoReconnect: true));
+      });
+      return;
+    }
+
+    tab.connected = false;
+    tab.reconnecting = false;
+    state = state.copyWith();
   }
 
   Future<void> _connectDirectSsh(TerminalSessionEntry tab) async {

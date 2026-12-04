@@ -12,6 +12,7 @@ import 'agent_sheet.dart';
 import 'interactive_terminal_view.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
+import 'terminal_metrics_bar.dart';
 import 'terminal_quick_ai_bar.dart';
 
 class TerminalDisconnectedBanner extends StatelessWidget {
@@ -500,8 +501,8 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                               ),
                               if (_quickAiOpen)
                                 Positioned(
-                                  left: 8,
-                                  right: 8,
+                                  left: 10,
+                                  right: 10,
                                   bottom: 8,
                                   child: Center(
                                     child: ConstrainedBox(
@@ -536,6 +537,10 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                           TerminalDisconnectedBanner(
                             onReconnect: () => ref.read(terminalSessionsProvider.notifier).reconnect(tab.key),
                           ),
+                        TerminalMetricsBar(
+                          serverId: tab.serverId,
+                          connected: tab.connected,
+                        ),
                         ListenableBuilder(
                           listenable: tab.controller,
                           builder: (context, _) => TerminalKeyBar(

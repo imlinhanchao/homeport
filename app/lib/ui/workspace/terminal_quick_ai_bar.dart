@@ -49,6 +49,12 @@ class TerminalQuickAiBar extends ConsumerStatefulWidget {
 }
 
 class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
+  static const Color _cardBg = Color(0xF5141820);
+  static const Color _insetBg = Color(0xFF090C11);
+  static const Color _fgPrimary = Color(0xFFF3F5F8);
+  static const Color _fgSecondary = Colors.white70;
+  static const Color _fgMuted = Colors.white54;
+
   late final TextEditingController _inputCtrl;
   final FocusNode _inputFocus = FocusNode();
 
@@ -65,11 +71,16 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
   void initState() {
     super.initState();
     _inputCtrl = TextEditingController(text: widget.initialText);
+    _inputFocus.addListener(_onFocusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _inputFocus.requestFocus();
       _inputCtrl.selection = TextSelection.collapsed(offset: _inputCtrl.text.length);
     });
+  }
+
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -86,6 +97,7 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
   @override
   void dispose() {
     _requestGen++;
+    _inputFocus.removeListener(_onFocusChanged);
     _inputCtrl.dispose();
     _inputFocus.dispose();
     super.dispose();
@@ -113,6 +125,11 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
       _inputFocus.requestFocus();
       _inputCtrl.selection = TextSelection.collapsed(offset: _inputCtrl.text.length);
     });
+  }
+
+  void _closeBar() {
+    _requestGen++;
+    widget.onClose();
   }
 
   Future<void> _submitQuestion() async {
@@ -262,36 +279,111 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
     widget.onEscalate(parts.join('\n\n'));
   }
 
+  Widget _compactIconBtn({
+    required IconData icon,
+    required VoidCallback onTap,
+    Color? color,
+    String? tooltip,
+  }) {
+    final btn = Material(
+      color: Colors.white.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Icon(icon, size: 17, color: color ?? _fgMuted),
+        ),
+      ),
+    );
+    return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
+  }
+
+  Widget _pillChip({
+    Key? key,
+    required String label,
+    required VoidCallback onTap,
+    IconData? icon,
+    IconData? trailingIcon,
+    Color? background,
+    Color? borderColor,
+    Color? foreground,
+  }) {
+    return Material(
+      key: key,
+      color: background ?? Colors.white.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: borderColor ?? Colors.white.withValues(alpha: 0.11)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 12.5, color: foreground ?? _fgSecondary),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: foreground ?? _fgSecondary,
+                ),
+              ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: 3),
+                Icon(trailingIcon, size: 12, color: foreground ?? _fgSecondary),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = OpsColors.of(context);
+    final inInputPhase =
+        _phase == _QuickAiPhase.input || _phase == _QuickAiPhase.clarify || _phase == _QuickAiPhase.loading;
+    final outerBorder = inInputPhase && _inputFocus.hasFocus
+        ? c.brand.withValues(alpha: 0.42)
+        : Colors.white.withValues(alpha: 0.12);
+
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          _requestGen++;
-          widget.onClose();
-        },
+        const SingleActivator(LogicalKeyboardKey.escape): _closeBar,
       },
       child: Material(
         color: Colors.transparent,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
           constraints: const BoxConstraints(maxHeight: 280),
           decoration: BoxDecoration(
-            color: c.bgSurface.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.borderStrong),
+            color: _cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: outerBorder),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.48),
+                color: Colors.black.withValues(alpha: 0.56),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: switch (_phase) {
                 _QuickAiPhase.input ||
                 _QuickAiPhase.clarify ||
@@ -318,8 +410,8 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: c.infoSoft,
-              borderRadius: BorderRadius.circular(8),
+              color: c.info.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: c.info.withValues(alpha: 0.35)),
             ),
             child: Row(
@@ -330,7 +422,7 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                 Expanded(
                   child: Text(
                     _suggestion!.explanation,
-                    style: TextStyle(fontSize: 12, color: c.textPrimary),
+                    style: const TextStyle(fontSize: 12, color: _fgPrimary),
                   ),
                 ),
               ],
@@ -341,10 +433,10 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
         Row(
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
-                color: c.brandSoft,
+                color: c.brand.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
@@ -360,125 +452,150 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                     )
                   : Icon(Icons.auto_awesome_rounded, size: 16, color: c.brand),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 key: const Key('quick_ai_input_field'),
                 controller: _inputCtrl,
                 focusNode: _inputFocus,
                 enabled: !loading,
+                cursorColor: c.brand,
                 textInputAction: TextInputAction.send,
-                style: TextStyle(fontSize: 13.5, color: c.textPrimary),
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                style: const TextStyle(fontSize: 13.5, color: _fgPrimary, height: 1.35),
+                decoration: const InputDecoration(
+                  filled: false,
+                  isCollapsed: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                  hintText: '用自然语言描述命令或问题...',
+                  hintStyle: TextStyle(fontSize: 13, color: _fgMuted),
+                ).copyWith(
                   hintText: _phase == _QuickAiPhase.clarify
                       ? '补充说明（如服务名、路径）...'
                       : '用自然语言描述命令或问题...',
-                  hintStyle: TextStyle(fontSize: 13, color: c.textMuted),
                 ),
                 onSubmitted: (_) => _submitQuestion(),
               ),
             ),
+            const SizedBox(width: 8),
             if (loading) ...[
-              Text('思考中...', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
-              const SizedBox(width: 6),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 30),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              const Text('思考中...', style: TextStyle(fontSize: 11.5, color: _fgMuted)),
+              const SizedBox(width: 8),
+              Material(
+                color: Colors.white.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(9),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: _cancelPending,
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      '取消',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _fgSecondary),
+                    ),
+                  ),
                 ),
-                onPressed: _cancelPending,
-                child: const Text('取消', style: TextStyle(fontSize: 12)),
               ),
             ] else ...[
-              FilledButton(
+              Material(
                 key: const Key('quick_ai_submit_btn'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.brand,
-                  foregroundColor: const Color(0xFF1A1002),
-                  minimumSize: const Size(0, 30),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                color: c.brand,
+                borderRadius: BorderRadius.circular(9),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: _submitQuestion,
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      '生成',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A1002),
+                      ),
+                    ),
+                  ),
                 ),
-                onPressed: _submitQuestion,
-                child: const Text('生成', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              const SizedBox(width: 6),
+              _compactIconBtn(
+                icon: Icons.close_rounded,
                 tooltip: '关闭',
-                onPressed: () {
-                  _requestGen++;
-                  widget.onClose();
-                },
-                icon: Icon(Icons.close_rounded, size: 17, color: c.textMuted),
+                onTap: _closeBar,
               ),
             ],
           ],
         ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        const SizedBox(height: 8),
+        Divider(height: 1, thickness: 1, color: Colors.white.withValues(alpha: 0.07)),
+        const SizedBox(height: 8),
+        Row(
           children: [
-            if (widget.cwd.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: c.bgElevated,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: c.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.folder_outlined, size: 12, color: c.brand),
-                    const SizedBox(width: 4),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
-                      child: Text(
-                        widget.cwd,
-                        style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: c.textSecondary),
-                        overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (widget.cwd.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.folder_outlined, size: 12, color: c.brand),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 145),
+                            child: Text(
+                              widget.cwd,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontFamily: 'monospace',
+                                color: _fgSecondary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  if (widget.autoTriggered)
+                    _pillChip(
+                      key: const Key('quick_ai_send_raw_btn'),
+                      icon: Icons.terminal_rounded,
+                      label: '原样发给终端',
+                      onTap: () {
+                        final txt = _inputCtrl.text;
+                        _requestGen++;
+                        widget.onSendRaw(txt);
+                      },
+                    ),
+                ],
               ),
-            if (widget.autoTriggered)
-              InkWell(
-                key: const Key('quick_ai_send_raw_btn'),
-                borderRadius: BorderRadius.circular(6),
-                onTap: () {
-                  final txt = _inputCtrl.text;
-                  _requestGen++;
-                  widget.onSendRaw(txt);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Text(
-                    '原样发给终端',
-                    style: TextStyle(fontSize: 11.5, color: c.textSecondary, decoration: TextDecoration.underline),
-                  ),
-                ),
-              ),
-            InkWell(
-              borderRadius: BorderRadius.circular(6),
+            ),
+            const SizedBox(width: 8),
+            _pillChip(
+              label: '深度排障',
+              trailingIcon: Icons.north_east_rounded,
+              background: c.brand.withValues(alpha: 0.14),
+              borderColor: c.brand.withValues(alpha: 0.30),
+              foreground: c.brand,
               onTap: _escalate,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('深度排障', style: TextStyle(fontSize: 11.5, color: c.brand)),
-                    Icon(Icons.north_east_rounded, size: 12, color: c.brand),
-                  ],
-                ),
-              ),
             ),
           ],
         ),
@@ -491,9 +608,9 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
     final executing = _phase == _QuickAiPhase.executing;
     final blocked = sug.riskLevel == RiskLevel.blocked;
     final (badgeText, badgeBg, badgeFg) = switch (sug.riskLevel) {
-      RiskLevel.readonly => ('只读', c.okSoft, c.ok),
-      RiskLevel.blocked => ('高危拦截', c.critSoft, c.crit),
-      RiskLevel.write => ('写操作', c.warnSoft, c.warn),
+      RiskLevel.readonly => ('只读', c.ok.withValues(alpha: 0.16), c.ok),
+      RiskLevel.blocked => ('高危拦截', c.crit.withValues(alpha: 0.18), c.crit),
+      RiskLevel.write => ('写操作', c.warn.withValues(alpha: 0.16), c.warn),
     };
 
     return Column(
@@ -514,28 +631,22 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
             Expanded(
               child: Text(
                 sug.explanation,
-                style: TextStyle(fontSize: 12, color: c.textSecondary),
+                style: const TextStyle(fontSize: 12, color: _fgSecondary),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                _requestGen++;
-                widget.onClose();
-              },
-              icon: Icon(Icons.close_rounded, size: 17, color: c.textMuted),
-            ),
+            const SizedBox(width: 6),
+            _compactIconBtn(icon: Icons.close_rounded, onTap: _closeBar),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(10, 7, 7, 7),
           decoration: BoxDecoration(
-            color: c.terminalBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.borderSubtle),
+            color: _insetBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
           ),
           child: Row(
             children: [
@@ -552,15 +663,12 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                   ),
                 ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              const SizedBox(width: 6),
+              _compactIconBtn(
+                icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+                color: _copied ? c.ok : _fgSecondary,
                 tooltip: '复制命令',
-                onPressed: _copyCommand,
-                icon: Icon(
-                  _copied ? Icons.check_rounded : Icons.copy_rounded,
-                  size: 15,
-                  color: _copied ? c.ok : c.textSecondary,
-                ),
+                onTap: _copyCommand,
               ),
             ],
           ),
@@ -577,7 +685,7 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
         ],
         const SizedBox(height: 8),
         Wrap(
-          spacing: 6,
+          spacing: 8,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -587,10 +695,10 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                 style: FilledButton.styleFrom(
                   backgroundColor: c.brand,
                   foregroundColor: const Color(0xFF1A1002),
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                 ),
                 onPressed: (!widget.connected || executing)
                     ? null
@@ -602,12 +710,13 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
               OutlinedButton.icon(
                 key: const Key('quick_ai_exec_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: c.textPrimary,
-                  side: BorderSide(color: c.borderStrong),
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  foregroundColor: _fgPrimary,
+                  backgroundColor: Colors.white.withValues(alpha: 0.05),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                 ),
                 onPressed: executing ? null : _executeCommand,
                 icon: executing
@@ -626,29 +735,22 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: executing
-                  ? null
+            _pillChip(
+              label: '修改',
+              onTap: executing
+                  ? () {}
                   : () {
                       setState(() => _phase = _QuickAiPhase.input);
                       _focusInput();
                     },
-              child: const Text('修改', style: TextStyle(fontSize: 12)),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: c.brand,
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: _escalate,
-              child: const Text('深度排障 ↗', style: TextStyle(fontSize: 12)),
+            _pillChip(
+              label: '深度排障',
+              trailingIcon: Icons.north_east_rounded,
+              background: c.brand.withValues(alpha: 0.14),
+              borderColor: c.brand.withValues(alpha: 0.30),
+              foreground: c.brand,
+              onTap: _escalate,
             ),
           ],
         ),
@@ -667,12 +769,12 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.auto_awesome_rounded, size: 16, color: c.brand),
-            const SizedBox(width: 6),
+            const SizedBox(width: 7),
             Expanded(
               child: res.explanation.isNotEmpty
                   ? Text(
                       res.explanation,
-                      style: TextStyle(fontSize: 12.5, height: 1.4, color: c.textPrimary),
+                      style: const TextStyle(fontSize: 12.5, height: 1.45, color: _fgPrimary),
                     )
                   : Wrap(
                       spacing: 8,
@@ -688,9 +790,10 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: c.warn,
                             side: BorderSide(color: c.warn),
-                            minimumSize: const Size(0, 26),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 28),
+                            padding: const EdgeInsets.symmetric(horizontal: 9),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                           onPressed: _retryingExplain ? null : _retryExplain,
                           icon: _retryingExplain
@@ -715,8 +818,8 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: okExit ? c.okSoft : c.critSoft,
-                borderRadius: BorderRadius.circular(5),
+                color: okExit ? c.ok.withValues(alpha: 0.16) : c.crit.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 'exit ${res.exitCode} · ${res.durationMs}ms',
@@ -729,33 +832,33 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: c.terminalBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.borderSubtle),
+            color: _insetBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 onTap: () => setState(() => _showOutput = !_showOutput),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                   child: Row(
                     children: [
                       Icon(
                         _showOutput ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                         size: 16,
-                        color: c.textSecondary,
+                        color: _fgSecondary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           '\$ ${res.command}',
-                          style: TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: c.textSecondary),
+                          style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: _fgSecondary),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -783,31 +886,30 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 6,
-          runSpacing: 4,
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (widget.connected)
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: c.textPrimary,
-                  side: BorderSide(color: c.borderStrong),
-                  minimumSize: const Size(0, 30),
+                  foregroundColor: _fgPrimary,
+                  backgroundColor: Colors.white.withValues(alpha: 0.05),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                  minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                 ),
                 onPressed: () => widget.onFillCommand(res.command),
                 icon: const Icon(Icons.keyboard_return_rounded, size: 14),
                 label: const Text('填入提示符', style: TextStyle(fontSize: 12)),
               ),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
+            _pillChip(
+              label: '再问一句',
+              onTap: () {
                 _inputCtrl.clear();
                 setState(() {
                   _suggestion = null;
@@ -816,30 +918,19 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
                 });
                 _focusInput();
               },
-              child: const Text('再问一句', style: TextStyle(fontSize: 12)),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: c.brand,
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: _escalate,
-              child: const Text('深度排障 ↗', style: TextStyle(fontSize: 12)),
+            _pillChip(
+              label: '深度排障',
+              trailingIcon: Icons.north_east_rounded,
+              background: c.brand.withValues(alpha: 0.14),
+              borderColor: c.brand.withValues(alpha: 0.30),
+              foreground: c.brand,
+              onTap: _escalate,
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: c.textMuted,
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
-                _requestGen++;
-                widget.onClose();
-              },
-              child: const Text('关闭', style: TextStyle(fontSize: 12)),
+            _pillChip(
+              label: '关闭',
+              foreground: _fgMuted,
+              onTap: _closeBar,
             ),
           ],
         ),
@@ -856,66 +947,48 @@ class _TerminalQuickAiBarState extends ConsumerState<TerminalQuickAiBar> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.warning_amber_rounded, size: 17, color: c.crit),
-            const SizedBox(width: 6),
+            const SizedBox(width: 7),
             Expanded(
               child: Text(_errorMsg, style: TextStyle(fontSize: 12, color: c.crit)),
             ),
+            const SizedBox(width: 6),
+            _compactIconBtn(icon: Icons.close_rounded, onTap: _closeBar),
           ],
         ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
+          runSpacing: 6,
           children: [
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: c.brand,
                 foregroundColor: const Color(0xFF1A1002),
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 13),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
               ),
               onPressed: _submitQuestion,
               child: const Text('重试', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
+            _pillChip(
+              label: '修改问题',
+              onTap: () {
                 setState(() => _phase = _QuickAiPhase.input);
                 _focusInput();
               },
-              child: const Text('修改问题', style: TextStyle(fontSize: 12)),
             ),
             if (widget.autoTriggered && _inputCtrl.text.trim().isNotEmpty)
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 30),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () {
+              _pillChip(
+                icon: Icons.terminal_rounded,
+                label: '原样发给终端',
+                onTap: () {
                   final txt = _inputCtrl.text;
                   _requestGen++;
                   widget.onSendRaw(txt);
                 },
-                child: const Text('原样发给终端', style: TextStyle(fontSize: 12)),
               ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: c.textMuted,
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
-                _requestGen++;
-                widget.onClose();
-              },
-              child: const Text('关闭', style: TextStyle(fontSize: 12)),
-            ),
           ],
         ),
       ],

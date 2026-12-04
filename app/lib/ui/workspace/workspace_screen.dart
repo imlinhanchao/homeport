@@ -11,6 +11,7 @@ import 'agent_sheet.dart';
 import 'interactive_terminal_view.dart';
 import 'sftp_sheet.dart';
 import 'terminal_key_bar.dart';
+import 'terminal_metrics_bar.dart';
 import 'terminal_session_screen.dart';
 
 class WorkspaceScreen extends ConsumerStatefulWidget {
@@ -441,6 +442,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                                   TerminalDisconnectedBanner(
                                     onReconnect: () => ref.read(terminalSessionsProvider.notifier).reconnect(tab.key),
                                   ),
+                                TerminalMetricsBar(
+                                  serverId: tab.serverId,
+                                  connected: tab.connected,
+                                ),
                                 ListenableBuilder(
                                   listenable: tab.controller,
                                   builder: (context, _) => TerminalKeyBar(

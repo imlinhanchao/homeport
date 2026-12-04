@@ -17,6 +17,13 @@ class UserInfo {
         role: j['role'] as String? ?? 'viewer',
         totpEnabled: j['totp_enabled'] as bool? ?? false,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'username': username,
+        'role': role,
+        'totp_enabled': totpEnabled,
+      };
 }
 
 class DiskMount {

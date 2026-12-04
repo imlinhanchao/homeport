@@ -267,7 +267,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${app.config.serverUrl}${app.useRemoteServer ? '' : ' (已离线降级)'}',
+                          '${app.config.serverUrl}${app.isRemoteOffline ? ' (已离线降级)' : ''}',
                           style: TextStyle(fontSize: 12.5, color: c.textMuted),
                           overflow: TextOverflow.ellipsis,
                         ),

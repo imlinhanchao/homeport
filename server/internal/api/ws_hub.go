@@ -22,6 +22,11 @@ var wsUpgrader = websocket.Upgrader{
 	CheckOrigin:     func(r *http.Request) bool { return true },
 }
 
+var (
+	wsPingInterval = 25 * time.Second
+	wsPongWait     = 75 * time.Second
+)
+
 // WSHub manages live event subscribers (/api/v1/ws/events).
 type WSHub struct {
 	mu      sync.Mutex
@@ -77,11 +82,30 @@ func (h *WSHub) HandleEventsWS(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close()
 	}()
 
+	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+	conn.SetPongHandler(func(string) error {
+		_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+		return nil
+	})
+
 	go func() {
-		for msg := range c.send {
-			_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			if err := conn.WriteMessage(websocket.TextMessage, msg); err != nil {
-				return
+		pingTicker := time.NewTicker(wsPingInterval)
+		defer pingTicker.Stop()
+		for {
+			select {
+			case msg, ok := <-c.send:
+				if !ok {
+					return
+				}
+				_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+				if err := conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+					return
+				}
+			case <-pingTicker.C:
+				_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+				if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+					return
+				}
 			}
 		}
 	}()
@@ -91,6 +115,7 @@ func (h *WSHub) HandleEventsWS(w http.ResponseWriter, r *http.Request) {
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return
 		}
+		_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
 	}
 }
 
@@ -158,18 +183,30 @@ func HandleTerminalWS(st *store.Store, ptyMgr *sshpool.PTYManager, aud *audit.Lo
 		}
 
 		doneCh := make(chan struct{})
+		var closeDoneOnce sync.Once
+		closeDone := func() {
+			closeDoneOnce.Do(func() {
+				close(doneCh)
+			})
+		}
+		defer closeDone()
+
 		ptySess.OnExit(func(code int) {
 			msg, _ := json.Marshal(map[string]any{"type": "exit", "code": code})
 			_ = writeWS(websocket.TextMessage, msg)
-			select {
-			case <-doneCh:
-			default:
-				close(doneCh)
-			}
+			closeDone()
 		})
 
-		// Writer pump from PTY -> WebSocket
+		_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+		conn.SetPongHandler(func(string) error {
+			_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+			return nil
+		})
+
+		// Writer pump from PTY -> WebSocket (+ periodic WS ping)
 		go func() {
+			pingTicker := time.NewTicker(wsPingInterval)
+			defer pingTicker.Stop()
 			for {
 				select {
 				case <-doneCh:
@@ -179,6 +216,10 @@ func HandleTerminalWS(st *store.Store, ptyMgr *sshpool.PTYManager, aud *audit.Lo
 						return
 					}
 					if err := writeWS(websocket.BinaryMessage, chunk); err != nil {
+						return
+					}
+				case <-pingTicker.C:
+					if err := writeWS(websocket.PingMessage, nil); err != nil {
 						return
 					}
 				}
@@ -191,6 +232,7 @@ func HandleTerminalWS(st *store.Store, ptyMgr *sshpool.PTYManager, aud *audit.Lo
 			if err != nil {
 				return
 			}
+			_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
 			if msgType == websocket.BinaryMessage {
 				_ = ptySess.WriteInput(payload)
 				continue

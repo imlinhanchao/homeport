@@ -101,6 +101,9 @@
       </n-button>
     </div>
 
+    <!-- Terminal System Metrics Bar -->
+    <TerminalMetricsBar :server-id="serverId" />
+
     <!-- Mobile / Tablet Virtual Key Bar (bottom thumb zone) -->
     <div
       class="lg:hidden px-2 py-1.5 border-t flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
@@ -139,6 +142,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { apiFetch, getAccessToken } from '@/api/client'
 import { detectServerOS, useAppStore } from '@/stores/app'
 import TerminalQuickAI from '@/components/TerminalQuickAI.vue'
+import TerminalMetricsBar from '@/components/TerminalMetricsBar.vue'
 
 const props = defineProps<{
   serverId: string
@@ -294,6 +298,22 @@ let fitAddon: FitAddon | null = null
 let ws: WebSocket | null = null
 let resizeObs: ResizeObserver | null = null
 let fitRaf = 0
+let pingTimer: number | null = null
+let reconnectTimer: number | null = null
+let autoReconnectAttempts = 0
+let intentionalClose = false
+let processExited = false
+
+function clearWsTimers() {
+  if (pingTimer !== null) {
+    window.clearInterval(pingTimer)
+    pingTimer = null
+  }
+  if (reconnectTimer !== null) {
+    window.clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+}
 
 function safeFit(focus = false) {
   if (fitRaf) cancelAnimationFrame(fitRaf)
@@ -327,9 +347,11 @@ defineExpose({
 
 function connectWS() {
   if (!term) return
+  clearWsTimers()
   if (ws) {
-    ws.close()
+    const prev = ws
     ws = null
+    prev.close()
   }
   const token = getAccessToken()
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -345,10 +367,19 @@ function connectWS() {
   const decoder = new TextDecoder('utf-8')
 
   socket.onopen = () => {
+    if (ws !== socket) return
     connected.value = true
+    autoReconnectAttempts = 0
+    processExited = false
+    pingTimer = window.setInterval(() => {
+      if (ws === socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'ping' }))
+      }
+    }, 25000)
   }
 
   socket.onmessage = (ev) => {
+    if (ws !== socket) return
     if (ev.data instanceof ArrayBuffer) {
       const text = decoder.decode(new Uint8Array(ev.data), { stream: true })
       if (text) term?.write(text)
@@ -356,7 +387,9 @@ function connectWS() {
     }
     try {
       const msg = JSON.parse(String(ev.data))
-      if (msg.type === 'session') {
+      if (msg.type === 'pong') {
+        return
+      } else if (msg.type === 'session') {
         sessionId.value = msg.session_id
         emit('session-ready', msg.session_id)
         if (msg.resumed) {
@@ -365,6 +398,7 @@ function connectWS() {
       } else if (msg.type === 'error') {
         term?.write(`\r\n\x1b[31m[SSH Error] ${msg.message}\x1b[0m\r\n`)
       } else if (msg.type === 'exit') {
+        processExited = true
         term?.write(`\r\n\x1b[33m[Process exited with code ${msg.code}]\x1b[0m\r\n`)
         connected.value = false
       }
@@ -374,7 +408,30 @@ function connectWS() {
   }
 
   socket.onclose = () => {
+    if (ws !== socket) return
+    ws = null
+    clearWsTimers()
+    if (!intentionalClose && !processExited && sessionId.value && autoReconnectAttempts < 3) {
+      autoReconnectAttempts++
+      const delay = 1000 * autoReconnectAttempts
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null
+        connectWS()
+      }, delay)
+      return
+    }
     connected.value = false
+  }
+}
+
+function onVisibilityChange() {
+  if (typeof document === 'undefined' || document.visibilityState !== 'visible') return
+  if (intentionalClose || processExited) return
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'ping' }))
+  } else if (!connected.value || !ws) {
+    autoReconnectAttempts = 0
+    connectWS()
   }
 }
 
@@ -385,6 +442,9 @@ function reconnect() {
   oscAtPrompt = false
   currentCwd.value = ''
   quickAiOpen.value = false
+  intentionalClose = false
+  processExited = false
+  autoReconnectAttempts = 0
   connectWS()
 }
 
@@ -490,6 +550,10 @@ onMounted(async () => {
     resizeObs.observe(termContainer.value)
   }
 
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange)
+  }
+
   connectWS()
 })
 
@@ -498,6 +562,11 @@ onActivated(() => {
 })
 
 onBeforeUnmount(() => {
+  intentionalClose = true
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+  }
+  clearWsTimers()
   if (fitRaf) cancelAnimationFrame(fitRaf)
   resizeObs?.disconnect()
   if (ws) ws.close()

@@ -20,6 +20,84 @@ type pooledClient struct {
 	lastUsedAt time.Time
 }
 
+var (
+	sshKeepAliveInterval  = 20 * time.Second
+	sshKeepAliveTimeout   = 10 * time.Second
+	sshKeepAliveMaxMissed = 3
+)
+
+func startSSHKeepAlive(client *ssh.Client, interval, timeout time.Duration, maxMissed int) func() {
+	if client == nil || interval <= 0 {
+		return func() {}
+	}
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	if maxMissed <= 0 {
+		maxMissed = 3
+	}
+
+	done := make(chan struct{})
+	var once sync.Once
+	stop := func() {
+		once.Do(func() { close(done) })
+	}
+
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+
+		missed := 0
+		var inFlight chan error
+
+		for {
+			select {
+			case <-done:
+				return
+			case err := <-inFlight:
+				inFlight = nil
+				if err != nil {
+					_ = client.Close()
+					return
+				}
+				missed = 0
+			case <-ticker.C:
+				if inFlight == nil {
+					ch := make(chan error, 1)
+					inFlight = ch
+					go func() {
+						_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
+						ch <- err
+					}()
+				}
+
+				timer := time.NewTimer(timeout)
+				select {
+				case <-done:
+					timer.Stop()
+					return
+				case err := <-inFlight:
+					timer.Stop()
+					inFlight = nil
+					if err != nil {
+						_ = client.Close()
+						return
+					}
+					missed = 0
+				case <-timer.C:
+					missed++
+					if missed >= maxMissed {
+						_ = client.Close()
+						return
+					}
+				}
+			}
+		}
+	}()
+
+	return stop
+}
+
 // Pool manages reusable SSH client connections, supporting recursive ProxyJump bastion chains.
 type Pool struct {
 	st     *store.Store
@@ -77,8 +155,23 @@ func (p *Pool) GetClient(ctx context.Context, serverID string) (*ssh.Client, err
 	p.mu.Unlock()
 
 	if ok && pc != nil && pc.client != nil {
-		// Quick liveness check via SendRequest keepalive
-		_, _, err := pc.client.SendRequest("keepalive@openssh.com", true, nil)
+		// Quick liveness check via SendRequest keepalive with timeout guard
+		probeErrCh := make(chan error, 1)
+		go func() {
+			_, _, err := pc.client.SendRequest("keepalive@openssh.com", true, nil)
+			probeErrCh <- err
+		}()
+		probeTimer := time.NewTimer(5 * time.Second)
+		var err error
+		select {
+		case err = <-probeErrCh:
+			probeTimer.Stop()
+		case <-probeTimer.C:
+			err = errors.New("ssh keepalive probe timeout")
+		case <-ctx.Done():
+			probeTimer.Stop()
+			return nil, ctx.Err()
+		}
 		if err == nil {
 			p.mu.Lock()
 			pc.lastUsedAt = time.Now()
@@ -178,7 +271,7 @@ func (p *Pool) TestDraftConnection(ctx context.Context, host string, port int, c
 			return 0, "", fmt.Errorf("dial via jump host to %s: %w", targetAddr, err)
 		}
 	} else {
-		dialer := net.Dialer{Timeout: 10 * time.Second}
+		dialer := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 15 * time.Second}
 		netConn, err = dialer.DialContext(ctx, "tcp", targetAddr)
 		if err != nil {
 			return 0, "", fmt.Errorf("tcp dial %s: %w", targetAddr, err)
@@ -290,7 +383,7 @@ func (p *Pool) dialFreshChain(ctx context.Context, serverID string, visited map[
 			return nil, nil, fmt.Errorf("dial via jump host to %s: %w", targetAddr, err)
 		}
 	} else {
-		dialer := net.Dialer{Timeout: 10 * time.Second}
+		dialer := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 15 * time.Second}
 		netConn, err = dialer.DialContext(ctx, "tcp", targetAddr)
 		if err != nil {
 			return nil, nil, fmt.Errorf("tcp dial %s: %w", targetAddr, err)
@@ -305,7 +398,10 @@ func (p *Pool) dialFreshChain(ctx context.Context, serverID string, visited map[
 		}
 		return nil, nil, fmt.Errorf("ssh handshake %s: %w", targetAddr, err)
 	}
-	return ssh.NewClient(c, chans, reqs), closers, nil
+	client := ssh.NewClient(c, chans, reqs)
+	stopKA := startSSHKeepAlive(client, sshKeepAliveInterval, sshKeepAliveTimeout, sshKeepAliveMaxMissed)
+	closers = append(closers, stopKA)
+	return client, closers, nil
 }
 
 func buildSSHConfig(cred *store.Credential, sec *store.CredentialSecret) (*ssh.ClientConfig, error) {

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../storage/local_config_store.dart';
 
+enum RefreshResult { refreshed, rejected, networkError }
+
 class ApiException implements Exception {
   final String message;
   final int statusCode;
@@ -23,6 +25,7 @@ class ApiClient {
   String refreshToken;
   final void Function(String access, String refresh)? onTokensUpdated;
   final http.Client _client = http.Client();
+  Future<RefreshResult>? _refreshInFlight;
 
   ApiClient({
     required this.baseUrl,
@@ -30,6 +33,29 @@ class ApiClient {
     this.refreshToken = '',
     this.onTokensUpdated,
   });
+
+  static Map<String, dynamic>? decodeJwtPayload(String token) {
+    final parts = token.split('.');
+    if (parts.length != 3 || parts[1].isEmpty) return null;
+    try {
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final payload = jsonDecode(decoded);
+      if (payload is Map<String, dynamic>) return payload;
+      if (payload is Map) return Map<String, dynamic>.from(payload);
+    } catch (_) {}
+    return null;
+  }
+
+  bool isAccessTokenExpiringSoon({Duration buffer = const Duration(seconds: 60)}) {
+    if (accessToken.isEmpty) return true;
+    final payload = decodeJwtPayload(accessToken);
+    if (payload == null) return false;
+    final exp = payload['exp'];
+    if (exp is! num) return false;
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return exp.toInt() <= nowSec + buffer.inSeconds;
+  }
 
   String normalizeBase(String url) {
     var u = url.trim();
@@ -54,23 +80,55 @@ class ApiClient {
     return httpUri.replace(scheme: scheme, queryParameters: qp);
   }
 
-  Future<bool> _tryRefresh() async {
-    if (refreshToken.isEmpty) return false;
+  Future<RefreshResult> refreshAccessTokenWithStatus({
+    Duration timeout = const Duration(seconds: 8),
+  }) {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+
+    final future = _performRefresh(timeout);
+    _refreshInFlight = future;
+    future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+    return future;
+  }
+
+  Future<RefreshResult> _performRefresh(Duration timeout) async {
+    if (refreshToken.isEmpty) return RefreshResult.rejected;
     try {
-      final res = await _client.post(
-        buildUri('/api/v1/auth/refresh'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'refresh_token': refreshToken}),
-      );
-      if (res.statusCode != 200) return false;
+      final res = await _client
+          .post(
+            buildUri('/api/v1/auth/refresh'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refresh_token': refreshToken}),
+          )
+          .timeout(timeout);
+      if (res.statusCode == 401 || res.statusCode == 403) {
+        return RefreshResult.rejected;
+      }
+      if (res.statusCode != 200) {
+        return RefreshResult.networkError;
+      }
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      accessToken = data['access_token'] as String? ?? '';
-      refreshToken = data['refresh_token'] as String? ?? '';
+      final nextAccess = data['access_token'] as String? ?? '';
+      final nextRefresh = data['refresh_token'] as String? ?? '';
+      if (nextAccess.isEmpty) {
+        return RefreshResult.networkError;
+      }
+      accessToken = nextAccess;
+      refreshToken = nextRefresh;
       onTokensUpdated?.call(accessToken, refreshToken);
-      return accessToken.isNotEmpty;
+      return RefreshResult.refreshed;
     } catch (_) {
-      return false;
+      return RefreshResult.networkError;
     }
+  }
+
+  Future<bool> _tryRefresh() async {
+    return (await refreshAccessTokenWithStatus()) == RefreshResult.refreshed;
   }
 
   Future<dynamic> request(
@@ -78,6 +136,7 @@ class ApiClient {
     String path, {
     Object? body,
     bool retryAuth = true,
+    Duration? timeout,
   }) async {
     final headers = <String, String>{};
     if (accessToken.isNotEmpty) {
@@ -90,31 +149,32 @@ class ApiClient {
     }
 
     final uri = buildUri(path);
-    http.Response res;
+    Future<http.Response> sendFuture;
     switch (method.toUpperCase()) {
       case 'GET':
-        res = await _client.get(uri, headers: headers);
+        sendFuture = _client.get(uri, headers: headers);
         break;
       case 'POST':
-        res = await _client.post(uri, headers: headers, body: encodedBody);
+        sendFuture = _client.post(uri, headers: headers, body: encodedBody);
         break;
       case 'PUT':
-        res = await _client.put(uri, headers: headers, body: encodedBody);
+        sendFuture = _client.put(uri, headers: headers, body: encodedBody);
         break;
       case 'PATCH':
-        res = await _client.patch(uri, headers: headers, body: encodedBody);
+        sendFuture = _client.patch(uri, headers: headers, body: encodedBody);
         break;
       case 'DELETE':
-        res = await _client.delete(uri, headers: headers);
+        sendFuture = _client.delete(uri, headers: headers);
         break;
       default:
         throw ApiException('Unsupported method $method');
     }
+    final res = timeout != null ? await sendFuture.timeout(timeout) : await sendFuture;
 
     if (res.statusCode == 401 && retryAuth && refreshToken.isNotEmpty) {
       final ok = await _tryRefresh();
       if (ok) {
-        return request(method, path, body: body, retryAuth: false);
+        return request(method, path, body: body, retryAuth: false, timeout: timeout);
       }
     }
 

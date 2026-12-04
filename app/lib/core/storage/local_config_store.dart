@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import '../api/models.dart';
 
 class AppLocalConfig {
   final String serverUrl;
   final List<String> savedServerUrls;
   final String accessToken;
   final String refreshToken;
+  final UserInfo? cachedUser;
   final String themePreference;
   final bool autoCheckUpdates;
   final String updateMirrorMode;
@@ -17,6 +19,7 @@ class AppLocalConfig {
     this.savedServerUrls = const ['http://127.0.0.1:8080'],
     this.accessToken = '',
     this.refreshToken = '',
+    this.cachedUser,
     this.themePreference = 'dark',
     this.autoCheckUpdates = true,
     this.updateMirrorMode = 'auto',
@@ -31,6 +34,8 @@ class AppLocalConfig {
     List<String>? savedServerUrls,
     String? accessToken,
     String? refreshToken,
+    UserInfo? cachedUser,
+    bool clearCachedUser = false,
     String? themePreference,
     bool? autoCheckUpdates,
     String? updateMirrorMode,
@@ -42,6 +47,7 @@ class AppLocalConfig {
       savedServerUrls: savedServerUrls ?? this.savedServerUrls,
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
+      cachedUser: clearCachedUser ? null : (cachedUser ?? this.cachedUser),
       themePreference: themePreference ?? this.themePreference,
       autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
       updateMirrorMode: updateMirrorMode ?? this.updateMirrorMode,
@@ -55,6 +61,7 @@ class AppLocalConfig {
         'saved_server_urls': savedServerUrls,
         'access_token': accessToken,
         'refresh_token': refreshToken,
+        if (cachedUser != null) 'cached_user': cachedUser!.toJson(),
         'theme_preference': themePreference,
         'dark_mode': darkMode,
         'auto_check_updates': autoCheckUpdates,
@@ -74,11 +81,17 @@ class AppLocalConfig {
       final legacyDark = (json['dark_mode'] as bool?) ?? true;
       pref = legacyDark ? 'dark' : 'light';
     }
+    final rawCachedUser = json['cached_user'];
+    UserInfo? cachedUser;
+    if (rawCachedUser is Map) {
+      cachedUser = UserInfo.fromJson(Map<String, dynamic>.from(rawCachedUser));
+    }
     return AppLocalConfig(
       serverUrl: (json['server_url'] as String?) ?? 'http://127.0.0.1:8080',
       savedServerUrls: saved.isEmpty ? const ['http://127.0.0.1:8080'] : saved,
       accessToken: (json['access_token'] as String?) ?? '',
       refreshToken: (json['refresh_token'] as String?) ?? '',
+      cachedUser: cachedUser,
       themePreference: pref,
       autoCheckUpdates: (json['auto_check_updates'] as bool?) ?? true,
       updateMirrorMode: (json['update_mirror_mode'] as String?) ?? 'auto',
