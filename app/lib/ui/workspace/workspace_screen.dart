@@ -400,14 +400,20 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                           ),
                           IconButton(
                             tooltip: 'SFTP 文件',
-                            onPressed: () => showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              builder: (_) => SizedBox(
-                                height: MediaQuery.of(context).size.height * 0.82,
-                                child: SftpBrowserSheet(serverId: tab.serverId),
-                              ),
-                            ),
+                            onPressed: () {
+                              final cwd = tab.resolveCurrentCwd();
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                builder: (_) => SizedBox(
+                                  height: MediaQuery.of(context).size.height * 0.82,
+                                  child: SftpBrowserSheet(
+                                    serverId: tab.serverId,
+                                    initialPath: cwd.isEmpty ? null : cwd,
+                                  ),
+                                ),
+                              );
+                            },
                             icon: const Icon(Icons.folder_open_rounded, size: 19, color: Colors.white70),
                           ),
                           IconButton(

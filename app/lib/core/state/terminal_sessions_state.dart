@@ -60,6 +60,49 @@ class TerminalSessionEntry {
       return '';
     }
   }
+
+  /// Returns the current working directory from OSC 7 if available, or falls
+  /// back to parsing the active shell prompt from recent terminal output.
+  String resolveCurrentCwd() {
+    final osc = currentCwd.trim();
+    if (osc.isNotEmpty) return osc;
+    try {
+      final h = terminal.buffer.height;
+      final w = terminal.viewWidth > 0 ? terminal.viewWidth : 80;
+      var checked = 0;
+      for (var i = h - 1; i >= 0 && checked < 2; i--) {
+        final line = terminal.buffer.lines[i].getText(0, w).trimRight();
+        if (line.isEmpty) continue;
+        checked++;
+        final parsed = extractCwdFromPromptLine(line);
+        if (parsed.isNotEmpty) return parsed;
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  static final RegExp _unixColonPromptRe = RegExp(
+    r'@[^\s:]+:((?:/[^\s$#%>]*)|(?:~(?:/[^\s$#%>]*)?))(?:\s+\([^)]+\))?\s*[$#%>]\s*$',
+  );
+  static final RegExp _zshSpacePromptRe = RegExp(
+    r'@\S+\s+((?:/[^\s$#%>]*)|(?:~(?:/[^\s$#%>]*)?))(?:\s+\([^)]+\))?\s*[%$#>]\s*$',
+  );
+  static final RegExp _psPromptRe = RegExp(
+    r'^PS\s+([A-Za-z]:\\[^>]*)\s*>\s*$',
+  );
+
+  static String extractCwdFromPromptLine(String line) {
+    final trimmed = line.trimRight();
+    if (trimmed.isEmpty) return '';
+    for (final re in [_unixColonPromptRe, _zshSpacePromptRe, _psPromptRe]) {
+      final m = re.firstMatch(trimmed);
+      if (m != null) {
+        final path = m.group(1)?.trim() ?? '';
+        if (path.isNotEmpty) return path;
+      }
+    }
+    return '';
+  }
 }
 
 class TerminalSessionsState {

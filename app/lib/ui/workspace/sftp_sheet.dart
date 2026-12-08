@@ -1,15 +1,20 @@
-import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/models.dart';
 import '../../core/state/app_state.dart';
-import '../../core/storage/local_config_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/ops_widgets.dart';
 
 class SftpBrowserSheet extends ConsumerStatefulWidget {
   final String serverId;
-  const SftpBrowserSheet({super.key, required this.serverId});
+  final String? initialPath;
+
+  const SftpBrowserSheet({
+    super.key,
+    required this.serverId,
+    this.initialPath,
+  });
 
   @override
   ConsumerState<SftpBrowserSheet> createState() => _SftpBrowserSheetState();
@@ -17,28 +22,72 @@ class SftpBrowserSheet extends ConsumerStatefulWidget {
 
 class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
   final _pathCtrl = TextEditingController(text: '.');
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _entries = [];
+  String _searchQuery = '';
+  bool _searchVisible = false;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadDir('.');
+    _initLoad();
   }
 
   @override
   void dispose() {
     _pathCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadDir(String p) async {
+  Future<void> _initLoad() async {
+    final initial = widget.initialPath?.trim() ?? '';
+    if (initial.isEmpty || initial == '.') {
+      await _loadDir('.');
+      return;
+    }
+    await _loadDir(initial, fallbackToHome: true);
+  }
+
+  Future<void> _loadDir(String p, {bool fallbackToHome = false}) async {
     setState(() => _loading = true);
+    final ops = ref.read(appProvider.notifier).ops;
+    final trimmed = p.trim();
     try {
-      final res = await ref.read(appProvider.notifier).ops.sftpList(widget.serverId, p);
-      _pathCtrl.text = res['path'] as String? ?? p;
+      Map<String, dynamic> res;
+      if (trimmed == '~' || trimmed.startsWith('~/') || trimmed.startsWith(r'~\')) {
+        final homeRes = await ops.sftpList(widget.serverId, '.');
+        final homePath = homeRes['path'] as String? ?? '.';
+        if (trimmed == '~') {
+          res = homeRes;
+        } else {
+          final sub = trimmed.substring(2).replaceAll(r'\', '/');
+          final base = homePath.replaceFirst(RegExp(r'/+$'), '');
+          final target = sub.isEmpty ? homePath : '$base/$sub';
+          try {
+            res = await ops.sftpList(widget.serverId, target);
+          } catch (e) {
+            if (!fallbackToHome) rethrow;
+            res = homeRes;
+          }
+        }
+      } else {
+        res = await ops.sftpList(widget.serverId, trimmed.isEmpty ? '.' : trimmed);
+      }
+      if (!mounted) return;
+      final nextPath = res['path'] as String? ?? trimmed;
+      if (nextPath != _pathCtrl.text) {
+        _searchCtrl.clear();
+        _searchQuery = '';
+      }
+      _pathCtrl.text = nextPath;
       _entries = ((res['entries'] as List?) ?? []).cast<Map<String, dynamic>>();
     } catch (e) {
+      if (fallbackToHome && trimmed != '.') {
+        await _loadDir('.');
+        return;
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
     if (mounted) setState(() => _loading = false);
@@ -156,20 +205,16 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
   }
 
   Future<void> _uploadFromLocal() async {
-    final picked = await showModalBottomSheet<File>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.78,
-        child: const _LocalFilePickerSheet(pickDirectoryOnly: false),
-      ),
+    final picked = await FilePicker.pickFile(
+      dialogTitle: '选择本地上传文件',
     );
     if (picked == null || !mounted) return;
     try {
+      final bytes = await picked.readAsBytes();
       final size = await ref
           .read(appProvider.notifier)
           .ops
-          .sftpUploadFile(widget.serverId, _pathCtrl.text, picked);
+          .sftpUploadBytes(widget.serverId, _pathCtrl.text, picked.name, bytes);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('上传成功 (${formatBytes(size)})')),
@@ -182,25 +227,20 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
   }
 
   Future<void> _downloadToLocal(String remotePath, String name) async {
-    final pickedDir = await showModalBottomSheet<Directory>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.78,
-        child: const _LocalFilePickerSheet(pickDirectoryOnly: true),
-      ),
-    );
-    if (pickedDir == null || !mounted) return;
-    final sep = Platform.isWindows ? '\\' : '/';
-    final destFile = File('${pickedDir.path}$sep$name');
     try {
-      final size = await ref
+      final bytes = await ref
           .read(appProvider.notifier)
           .ops
-          .sftpDownloadFile(widget.serverId, remotePath, destFile);
-      if (mounted) {
+          .sftpDownloadBytes(widget.serverId, remotePath);
+      if (!mounted) return;
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: '保存文件',
+        fileName: name,
+        bytes: bytes,
+      );
+      if (savedUri != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已下载到 ${destFile.path} (${formatBytes(size)})')),
+          SnackBar(content: Text('已保存 (${formatBytes(bytes.length)})')),
         );
       }
     } catch (e) {
@@ -324,6 +364,14 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
       ];
     }
 
+    final q = _searchQuery.trim().toLowerCase();
+    final visibleEntries = q.isEmpty
+        ? _entries
+        : _entries.where((e) {
+            final name = (e['name'] as String? ?? '').toLowerCase();
+            return name.contains(q);
+          }).toList();
+
     return Column(
       children: [
         Padding(
@@ -339,12 +387,58 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
                   onSubmitted: _loadDir,
                 ),
               ),
+              IconButton(
+                onPressed: () {
+                  setState(() {
+                    _searchVisible = !_searchVisible;
+                    if (!_searchVisible) {
+                      _searchCtrl.clear();
+                      _searchQuery = '';
+                    }
+                  });
+                },
+                tooltip: '搜索当前目录',
+                icon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: (_searchVisible || _searchQuery.isNotEmpty) ? c.brand : null,
+                ),
+              ),
               IconButton(onPressed: () => _loadDir(_pathCtrl.text), tooltip: '刷新', icon: const Icon(Icons.refresh_rounded, size: 20)),
               IconButton(onPressed: _uploadFromLocal, tooltip: '上传文件', icon: const Icon(Icons.upload_file_rounded, size: 20)),
               IconButton(onPressed: _mkdir, tooltip: '新建目录', icon: const Icon(Icons.create_new_folder_outlined, size: 20)),
             ],
           ),
         ),
+        if (_searchVisible)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: TextField(
+              key: const Key('sftp_search_field'),
+              controller: _searchCtrl,
+              autofocus: true,
+              style: const TextStyle(fontSize: 13.5),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: '搜索当前目录文件或文件夹...',
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                suffixIcon: IconButton(
+                  tooltip: _searchQuery.isNotEmpty ? '清空搜索' : '关闭搜索',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () {
+                    if (_searchQuery.isNotEmpty) {
+                      _searchCtrl.clear();
+                      setState(() => _searchQuery = '');
+                    } else {
+                      setState(() => _searchVisible = false);
+                    }
+                  },
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              onChanged: (v) => setState(() => _searchQuery = v),
+            ),
+          ),
         SizedBox(
           height: 34,
           child: ListView(
@@ -387,22 +481,29 @@ class _SftpBrowserSheetState extends ConsumerState<SftpBrowserSheet> {
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
                   onRefresh: () => _loadDir(_pathCtrl.text),
-                  child: _entries.isEmpty
+                  child: visibleEntries.isEmpty
                       ? ListView(
                           padding: const EdgeInsets.all(24),
-                          children: const [
-                            OpsEmptyState(
-                              icon: Icons.folder_open_rounded,
-                              title: '目录为空',
-                              subtitle: '当前路径下没有文件或子目录。',
-                            ),
+                          children: [
+                            if (_entries.isEmpty)
+                              const OpsEmptyState(
+                                icon: Icons.folder_open_rounded,
+                                title: '目录为空',
+                                subtitle: '当前路径下没有文件或子目录。',
+                              )
+                            else
+                              OpsEmptyState(
+                                icon: Icons.search_off_rounded,
+                                title: '未找到匹配项',
+                                subtitle: '当前目录下没有包含「${_searchQuery.trim()}」的文件或目录。',
+                              ),
                           ],
                         )
                       : ListView.separated(
-                          itemCount: _entries.length,
+                          itemCount: visibleEntries.length,
                           separatorBuilder: (_, __) => Divider(height: 0.5, indent: 56, color: c.borderSubtle.withValues(alpha: 0.6)),
                           itemBuilder: (_, i) {
-                            final e = _entries[i];
+                            final e = visibleEntries[i];
                             final isDir = e['is_dir'] == true;
                             final p = e['path'] as String? ?? '';
                             final name = e['name'] as String? ?? '';
@@ -536,158 +637,6 @@ class _SftpFileEditorScreenState extends ConsumerState<SftpFileEditorScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _LocalFilePickerSheet extends StatefulWidget {
-  final bool pickDirectoryOnly;
-  const _LocalFilePickerSheet({required this.pickDirectoryOnly});
-
-  @override
-  State<_LocalFilePickerSheet> createState() => _LocalFilePickerSheetState();
-}
-
-class _LocalFilePickerSheetState extends State<_LocalFilePickerSheet> {
-  final _dirCtrl = TextEditingController();
-  List<FileSystemEntity> _items = [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _initDir();
-  }
-
-  @override
-  void dispose() {
-    _dirCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _initDir() async {
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
-    Directory start;
-    if (home != null && home.isNotEmpty && await Directory(home).exists()) {
-      final dl = Directory('$home${Platform.isWindows ? '\\' : '/'}Downloads');
-      start = await dl.exists() ? dl : Directory(home);
-    } else {
-      start = await LocalConfigStore.resolveStorageDir();
-    }
-    await _load(start.path);
-  }
-
-  Future<void> _load(String path) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final dir = Directory(path);
-      final entities = await dir.list(followLinks: false).toList();
-      entities.sort((a, b) {
-        final aDir = a is Directory ? 0 : 1;
-        final bDir = b is Directory ? 0 : 1;
-        if (aDir != bDir) return aDir.compareTo(bDir);
-        return a.path.toLowerCase().compareTo(b.path.toLowerCase());
-      });
-      if (!mounted) return;
-      setState(() {
-        _dirCtrl.text = dir.path;
-        _items = widget.pickDirectoryOnly
-            ? entities.whereType<Directory>().toList()
-            : entities;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = '无法读取目录: $e';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = OpsColors.of(context);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.pickDirectoryOnly ? '选择本地保存目录' : '选择本地上传文件',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.textPrimary),
-                ),
-              ),
-              if (widget.pickDirectoryOnly)
-                FilledButton.tonal(
-                  onPressed: () => Navigator.pop(context, Directory(_dirCtrl.text)),
-                  child: const Text('保存到此目录'),
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-                onPressed: () {
-                  final parent = Directory(_dirCtrl.text).parent;
-                  _load(parent.path);
-                },
-              ),
-              Expanded(
-                child: TextField(
-                  controller: _dirCtrl,
-                  style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
-                  decoration: const InputDecoration(isDense: true),
-                  onSubmitted: _load,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                onPressed: () => _load(_dirCtrl.text),
-              ),
-            ],
-          ),
-        ),
-        Divider(height: 1, color: c.borderSubtle),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, style: TextStyle(color: c.crit))))
-                  : ListView.builder(
-                      itemCount: _items.length,
-                      itemBuilder: (_, i) {
-                        final ent = _items[i];
-                        final isDir = ent is Directory;
-                        final name = ent.path.split(RegExp(r'[/\\]')).last;
-                        return ListTile(
-                          leading: Icon(
-                            isDir ? Icons.folder_rounded : Icons.insert_drive_file_outlined,
-                            color: isDir ? c.brand : c.info,
-                          ),
-                          title: Text(name),
-                          onTap: () {
-                            if (isDir) {
-                              _load(ent.path);
-                            } else if (!widget.pickDirectoryOnly && ent is File) {
-                              Navigator.pop(context, ent);
-                            }
-                          },
-                        );
-                      },
-                    ),
-        ),
-      ],
     );
   }
 }

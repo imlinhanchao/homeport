@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../api/api_client.dart';
 import '../api/models.dart';
@@ -649,19 +650,28 @@ class OpsGateway {
     String remoteDir,
     File localFile,
   ) async {
+    final bytes = await localFile.readAsBytes();
+    final name = localFile.path.split(RegExp(r'[/\\]')).last;
+    return sftpUploadBytes(serverId, remoteDir, name, bytes);
+  }
+
+  Future<int> sftpUploadBytes(
+    String serverId,
+    String remoteDir,
+    String fileName,
+    Uint8List bytes,
+  ) async {
     return _withFallback(
       remote: () async {
-        final bytes = await localFile.readAsBytes();
-        final name = localFile.path.split(RegExp(r'[/\\]')).last;
         await getApi().uploadBytes(
           '/api/v1/servers/$serverId/sftp/upload',
           remoteDir,
-          name,
+          fileName,
           bytes,
         );
         return bytes.length;
       },
-      local: () => sftpService.uploadFile(serverId, remoteDir, localFile),
+      local: () => sftpService.uploadBytes(serverId, remoteDir, fileName, bytes),
     );
   }
 
@@ -679,6 +689,20 @@ class OpsGateway {
         return bytes.length;
       },
       local: () => sftpService.downloadFile(serverId, remotePath, localFile),
+    );
+  }
+
+  Future<Uint8List> sftpDownloadBytes(
+    String serverId,
+    String remotePath,
+  ) async {
+    return _withFallback(
+      remote: () async => Uint8List.fromList(
+        await getApi().downloadBytes(
+          '/api/v1/servers/$serverId/sftp/download?path=${Uri.encodeQueryComponent(remotePath)}',
+        ),
+      ),
+      local: () => sftpService.downloadBytes(serverId, remotePath),
     );
   }
 

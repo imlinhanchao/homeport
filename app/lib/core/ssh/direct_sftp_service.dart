@@ -190,7 +190,16 @@ class DirectSftpService {
         .where((e) => e.isNotEmpty)
         .lastOrNull ??
         localFile.path.split(RegExp(r'[/\\]')).last;
-    final remotePath = _joinPath(remoteDir, name);
+    return uploadBytes(serverId, remoteDir, name, bytes);
+  }
+
+  Future<int> uploadBytes(
+    String serverId,
+    String remoteDir,
+    String fileName,
+    Uint8List bytes,
+  ) async {
+    final remotePath = _joinPath(remoteDir, fileName);
     await _withSftp(serverId, (sftp) async {
       final remote = await sftp.open(
         remotePath,
@@ -205,6 +214,21 @@ class DirectSftpService {
       }
     });
     return bytes.length;
+  }
+
+  Future<Uint8List> downloadBytes(
+    String serverId,
+    String remotePath,
+  ) async {
+    final target = _normalizePath(remotePath);
+    return _withSftp(serverId, (sftp) async {
+      final remote = await sftp.open(target, mode: SftpFileOpenMode.read);
+      try {
+        return await remote.readBytes();
+      } finally {
+        await remote.close();
+      }
+    });
   }
 
   Future<int> downloadFile(

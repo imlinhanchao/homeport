@@ -114,7 +114,7 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
       final active = ref.read(terminalSessionsProvider).activeSession;
       if (active == null) return;
       if (widget.openSftpOnStart) {
-        _openSftpSheet(active.serverId);
+        _openSftpSheet(active);
       } else if (widget.openAgentOnStart && MediaQuery.of(context).size.width < 960) {
         _openAgentSheet(active);
       }
@@ -188,13 +188,17 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
     }
   }
 
-  void _openSftpSheet(String serverId) {
+  void _openSftpSheet(TerminalSessionEntry tab) {
+    final cwd = tab.resolveCurrentCwd();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (_) => SizedBox(
         height: MediaQuery.of(context).size.height * 0.85,
-        child: SftpBrowserSheet(serverId: serverId),
+        child: SftpBrowserSheet(
+          serverId: tab.serverId,
+          initialPath: cwd.isEmpty ? null : cwd,
+        ),
       ),
     );
   }
@@ -411,7 +415,7 @@ class _TerminalSessionScreenState extends ConsumerState<TerminalSessionScreen> {
                   ),
                   IconButton(
                     tooltip: 'SFTP 文件',
-                    onPressed: () => _openSftpSheet(tab.serverId),
+                    onPressed: () => _openSftpSheet(tab),
                     icon: const Icon(Icons.folder_open_rounded, size: 20, color: Colors.white70),
                   ),
                   IconButton(
