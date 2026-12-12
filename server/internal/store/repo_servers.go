@@ -312,6 +312,7 @@ func (s *Store) DeleteServer(id string) error {
 		`DELETE FROM metrics_5m WHERE server_id=?`,
 		`DELETE FROM metrics_1h WHERE server_id=?`,
 		`DELETE FROM alert_states WHERE server_id=?`,
+		`DELETE FROM server_commands WHERE server_id=?`,
 		`DELETE FROM servers WHERE id=?`,
 	} {
 		res, err := tx.Exec(q, id)

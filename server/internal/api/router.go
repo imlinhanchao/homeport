@@ -92,6 +92,7 @@ func (a *App) Router() http.Handler {
 			r.Get("/server-groups", a.handleListServerGroups)
 			r.Get("/servers", a.handleListServers)
 			r.Get("/servers/{id}", a.handleGetServer)
+			r.Get("/servers/{id}/commands", a.handleListServerCommands)
 			r.Get("/servers/{id}/metrics/latest", a.handleLatestMetrics)
 			r.Get("/servers/{id}/metrics/history", a.handleHistoryMetrics)
 			r.Get("/alerts", a.handleListAlerts)
@@ -105,6 +106,10 @@ func (a *App) Router() http.Handler {
 				r.Post("/servers/test-connection", a.handleTestDraftServer)
 				r.Post("/servers/{id}/test", a.handleTestServer)
 				r.Post("/servers/{id}/collect", a.handleCollectServer)
+				r.Post("/servers/{id}/commands", a.handleCreateServerCommand)
+				r.Put("/servers/{id}/commands/{cmdId}", a.handleUpdateServerCommand)
+				r.Delete("/servers/{id}/commands/{cmdId}", a.handleDeleteServerCommand)
+				r.Post("/servers/{id}/commands/{cmdId}/run", a.handleRunServerCommand)
 
 				r.Post("/alerts/{id}/ack", a.handleAckAlert)
 				r.Post("/alerts/ack-all", a.handleAckAllAlerts)

@@ -261,6 +261,18 @@ type Snippet struct {
 	UpdatedAt   int64  `json:"updated_at"`
 }
 
+// ServerCommand is a user-saved operational command bound to one managed server.
+type ServerCommand struct {
+	ID          string `json:"id"`
+	ServerID    string `json:"server_id"`
+	Name        string `json:"name"`
+	Content     string `json:"content"`
+	Description string `json:"description"`
+	UseSudo     bool   `json:"use_sudo"`
+	CreatedAt   int64  `json:"created_at"`
+	UpdatedAt   int64  `json:"updated_at"`
+}
+
 // LLMProvider stores encrypted AI model provider credentials.
 type LLMProvider struct {
 	ID           string   `json:"id"`

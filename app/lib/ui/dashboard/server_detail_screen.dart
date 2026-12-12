@@ -10,6 +10,7 @@ import '../hosts/server_form_screen.dart';
 import '../shared/ops_widgets.dart';
 import '../workspace/agent_sheet.dart';
 import '../workspace/sftp_sheet.dart';
+import 'server_commands_card.dart';
 
 class ServerDetailScreen extends ConsumerStatefulWidget {
   final ServerItem server;
@@ -289,6 +290,9 @@ class _ServerDetailScreenState extends ConsumerState<ServerDetailScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+
+            ServerCommandsCard(server: live, canOperate: app.canOperate),
             const SizedBox(height: 14),
 
             if (app.useRemoteServer) ...[

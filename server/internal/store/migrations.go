@@ -212,6 +212,18 @@ CREATE TABLE IF NOT EXISTS snippets (
 	updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS server_commands (
+	id TEXT PRIMARY KEY,
+	server_id TEXT NOT NULL,
+	name TEXT NOT NULL,
+	content TEXT NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	use_sudo INTEGER NOT NULL DEFAULT 0,
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_server_commands_server ON server_commands(server_id, created_at ASC);
+
 CREATE TABLE IF NOT EXISTS llm_providers (
 	id TEXT PRIMARY KEY,
 	name TEXT NOT NULL,

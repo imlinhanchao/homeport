@@ -581,6 +581,16 @@ class AppController extends StateNotifier<AppState> {
     }
   }
 
+  /// Refreshes visible state after a bulk config import without the heavier
+  /// startup alert sweep used by manual pull-to-refresh.
+  Future<void> reloadAfterImport() async {
+    if (state.useRemoteServer) {
+      await refreshAll();
+    } else {
+      await _loadVaultIntoState();
+    }
+  }
+
   Future<void> refreshAll() async {
     if (!state.useRemoteServer) {
       await runStartupAlertCheck();

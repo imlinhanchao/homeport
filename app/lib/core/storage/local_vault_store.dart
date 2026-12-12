@@ -88,7 +88,8 @@ class VaultCredential {
         'secret_ciphertext': secretCiphertext,
       };
 
-  factory VaultCredential.fromDiskJson(Map<String, dynamic> j) => VaultCredential(
+  factory VaultCredential.fromDiskJson(Map<String, dynamic> j) =>
+      VaultCredential(
         id: j['id'] as String? ?? '',
         name: j['name'] as String? ?? '',
         authType: j['auth_type'] as String? ?? 'private_key',
@@ -301,7 +302,8 @@ class VaultServer {
         createdAt: (j['created_at'] as num?)?.toInt() ?? 0,
         updatedAt: (j['updated_at'] as num?)?.toInt() ?? 0,
         latestMetrics: j['latest_metrics'] is Map<String, dynamic>
-            ? MetricsSample.fromJson(j['latest_metrics'] as Map<String, dynamic>)
+            ? MetricsSample.fromJson(
+                j['latest_metrics'] as Map<String, dynamic>)
             : null,
       );
 }
@@ -370,7 +372,8 @@ class VaultLlmProvider {
         'api_key_ciphertext': apiKeyCiphertext,
       };
 
-  factory VaultLlmProvider.fromDiskJson(Map<String, dynamic> j) => VaultLlmProvider(
+  factory VaultLlmProvider.fromDiskJson(Map<String, dynamic> j) =>
+      VaultLlmProvider(
         id: j['id'] as String? ?? '',
         name: j['name'] as String? ?? '',
         providerType: j['provider_type'] as String? ?? 'openai_compatible',
@@ -401,6 +404,7 @@ class LocalVaultStore {
   List<Map<String, dynamic>> _alertRules = [];
   List<AlertEventItem> _alertEvents = [];
   List<Map<String, dynamic>> _snippets = [];
+  List<Map<String, dynamic>> _serverCommands = [];
   List<VaultLlmProvider> _llmProviders = [];
   List<Map<String, dynamic>> _agentConversations = [];
 
@@ -416,8 +420,11 @@ class LocalVaultStore {
   List<Map<String, dynamic>> get alertRules => List.unmodifiable(_alertRules);
   List<AlertEventItem> get alertEvents => List.unmodifiable(_alertEvents);
   List<Map<String, dynamic>> get snippets => List.unmodifiable(_snippets);
+  List<Map<String, dynamic>> get serverCommands =>
+      List.unmodifiable(_serverCommands);
   List<VaultLlmProvider> get llmProviders => List.unmodifiable(_llmProviders);
-  List<Map<String, dynamic>> get agentConversations => List.unmodifiable(_agentConversations);
+  List<Map<String, dynamic>> get agentConversations =>
+      List.unmodifiable(_agentConversations);
 
   static int nextTimestamp([int prev = 0]) {
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -446,7 +453,8 @@ class LocalVaultStore {
           _alertRulesSeeded = j['alert_rules_seeded'] == true;
           _snippetsSeeded = j['snippets_seeded'] == true;
           _credentials = ((j['credentials'] as List?) ?? [])
-              .map((e) => VaultCredential.fromDiskJson(e as Map<String, dynamic>))
+              .map((e) =>
+                  VaultCredential.fromDiskJson(e as Map<String, dynamic>))
               .toList();
           _groups = ((j['groups'] as List?) ?? [])
               .map((e) => VaultGroup.fromJson(e as Map<String, dynamic>))
@@ -466,8 +474,12 @@ class LocalVaultStore {
           _snippets = ((j['snippets'] as List?) ?? [])
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
+          _serverCommands = ((j['server_commands'] as List?) ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
           _llmProviders = ((j['llm_providers'] as List?) ?? [])
-              .map((e) => VaultLlmProvider.fromDiskJson(e as Map<String, dynamic>))
+              .map((e) =>
+                  VaultLlmProvider.fromDiskJson(e as Map<String, dynamic>))
               .toList();
           _agentConversations = ((j['agent_conversations'] as List?) ?? [])
               .map((e) => Map<String, dynamic>.from(e as Map))
@@ -570,15 +582,140 @@ class LocalVaultStore {
 
   void _seedDefaultSnippets() {
     _snippets = [
-      {'id': 'snip-top', 'name': '进程资源占用 (Top)', 'category': 'linux', 'content': 'ps aux --sort=-%cpu | head -n 15'},
-      {'id': 'snip-df', 'name': '磁盘空间 (df -h)', 'category': 'linux', 'content': 'df -h'},
-      {'id': 'snip-mem', 'name': '内存状态 (free -m)', 'category': 'linux', 'content': 'free -m'},
-      {'id': 'snip-ports', 'name': '监听端口 (ss)', 'category': 'linux', 'content': 'ss -tulpn'},
-      {'id': 'snip-docker', 'name': 'Docker 容器列表', 'category': 'linux', 'content': 'docker ps'},
-      {'id': 'snip-journal', 'name': '系统日志 (journalctl)', 'category': 'linux', 'content': 'journalctl -n 50 --no-pager'},
-      {'id': 'snip-win-proc', 'name': 'Windows Top 进程', 'category': 'windows', 'content': 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 15'},
-      {'id': 'snip-mac-vm', 'name': 'macOS 内存压力', 'category': 'macos', 'content': 'vm_stat && top -l 1 -n 10'},
+      {
+        'id': 'snip-top',
+        'name': '进程资源占用 (Top)',
+        'category': 'linux',
+        'content': 'ps aux --sort=-%cpu | head -n 15'
+      },
+      {
+        'id': 'snip-df',
+        'name': '磁盘空间 (df -h)',
+        'category': 'linux',
+        'content': 'df -h'
+      },
+      {
+        'id': 'snip-mem',
+        'name': '内存状态 (free -m)',
+        'category': 'linux',
+        'content': 'free -m'
+      },
+      {
+        'id': 'snip-ports',
+        'name': '监听端口 (ss)',
+        'category': 'linux',
+        'content': 'ss -tulpn'
+      },
+      {
+        'id': 'snip-docker',
+        'name': 'Docker 容器列表',
+        'category': 'linux',
+        'content': 'docker ps'
+      },
+      {
+        'id': 'snip-journal',
+        'name': '系统日志 (journalctl)',
+        'category': 'linux',
+        'content': 'journalctl -n 50 --no-pager'
+      },
+      {
+        'id': 'snip-win-proc',
+        'name': 'Windows Top 进程',
+        'category': 'windows',
+        'content':
+            'Get-Process | Sort-Object CPU -Descending | Select-Object -First 15'
+      },
+      {
+        'id': 'snip-mac-vm',
+        'name': 'macOS 内存压力',
+        'category': 'macos',
+        'content': 'vm_stat && top -l 1 -n 10'
+      },
     ];
+  }
+
+  List<Map<String, dynamic>> serverCommandsFor(String serverId) =>
+      _serverCommands
+          .where((c) => c['server_id'] == serverId)
+          .map((c) => Map<String, dynamic>.from(c))
+          .toList();
+
+  Future<Map<String, dynamic>> createServerCommand({
+    String? id,
+    required String serverId,
+    required String name,
+    required String content,
+    String description = '',
+    bool useSudo = false,
+    int? createdAt,
+    int? updatedAt,
+  }) async {
+    await load();
+    final created = createdAt ?? nextTimestamp();
+    final now = updatedAt ?? created;
+    final cmd = <String, dynamic>{
+      'id': id ?? newId(),
+      'server_id': serverId,
+      'name': name,
+      'content': content,
+      'description': description,
+      'use_sudo': useSudo,
+      'created_at': created,
+      'updated_at': now,
+    };
+    _serverCommands.add(cmd);
+    await save();
+    return Map<String, dynamic>.from(cmd);
+  }
+
+  Future<void> updateServerCommand(
+    String serverId,
+    String id, {
+    required String name,
+    required String content,
+    String description = '',
+    bool useSudo = false,
+  }) async {
+    await load();
+    final idx = _serverCommands
+        .indexWhere((c) => c['id'] == id && c['server_id'] == serverId);
+    if (idx < 0) return;
+    final old = _serverCommands[idx];
+    _serverCommands[idx] = {
+      ...old,
+      'name': name,
+      'content': content,
+      'description': description,
+      'use_sudo': useSudo,
+      'updated_at': nextTimestamp((old['updated_at'] as num?)?.toInt() ?? 0),
+    };
+    await save();
+  }
+
+  Future<void> deleteServerCommand(String serverId, String id) async {
+    await load();
+    final before = _serverCommands.length;
+    _serverCommands
+        .removeWhere((c) => c['id'] == id && c['server_id'] == serverId);
+    if (_serverCommands.length != before) await save();
+  }
+
+  Future<void> replaceServerCommands(
+    String serverId,
+    List<Map<String, dynamic>> commands,
+  ) async {
+    await load();
+    final normalized = commands
+        .map((c) => {
+              ...Map<String, dynamic>.from(c),
+              'server_id': serverId,
+            })
+        .toList();
+    final current = serverCommandsFor(serverId);
+    if (jsonEncode(current) == jsonEncode(normalized)) return;
+    _serverCommands.removeWhere((c) => c['server_id'] == serverId);
+    _serverCommands.addAll(normalized);
+    await save();
   }
 
   Future<void> save() async {
@@ -597,6 +734,7 @@ class LocalVaultStore {
         'alert_rules': _alertRules,
         'alert_events': _alertEvents.map((e) => e.toJson()).toList(),
         'snippets': _snippets,
+        'server_commands': _serverCommands,
         'llm_providers': _llmProviders.map((e) => e.toDiskJson()).toList(),
         'agent_conversations': _agentConversations,
       };
@@ -619,7 +757,8 @@ class LocalVaultStore {
     return cipher.unlockWithPassword(password);
   }
 
-  Future<bool> changeMasterPassword(String oldPassword, String newPassword) async {
+  Future<bool> changeMasterPassword(
+      String oldPassword, String newPassword) async {
     await load();
     final ok = cipher.changeMasterPassword(oldPassword, newPassword);
     if (ok) await save();
@@ -640,7 +779,8 @@ class LocalVaultStore {
   CredentialSecret decryptCredentialSecret(VaultCredential cred) {
     if (cred.secretCiphertext.isEmpty) return const CredentialSecret();
     try {
-      return CredentialSecret.fromJson(cipher.decryptJson(cred.secretCiphertext));
+      return CredentialSecret.fromJson(
+          cipher.decryptJson(cred.secretCiphertext));
     } catch (_) {
       return const CredentialSecret();
     }
@@ -717,8 +857,12 @@ class LocalVaultStore {
     final next = VaultCredential(
       id: old.id,
       name: (name != null && name.trim().isNotEmpty) ? name.trim() : old.name,
-      authType: (authType == 'password' || authType == 'private_key') ? authType! : old.authType,
-      username: (username != null && username.trim().isNotEmpty) ? username.trim() : old.username,
+      authType: (authType == 'password' || authType == 'private_key')
+          ? authType!
+          : old.authType,
+      username: (username != null && username.trim().isNotEmpty)
+          ? username.trim()
+          : old.username,
       description: description ?? old.description,
       secretCiphertext: enc,
       hasPassword: nextSec.password.isNotEmpty,
@@ -882,8 +1026,11 @@ class LocalVaultStore {
       status: status,
       lastSeenAt: lastSeenAt ?? old.lastSeenAt,
       osInfo: (osInfo != null && osInfo.isNotEmpty) ? osInfo : old.osInfo,
-      kernelInfo: (kernelInfo != null && kernelInfo.isNotEmpty) ? kernelInfo : old.kernelInfo,
-      cpuModel: (cpuModel != null && cpuModel.isNotEmpty) ? cpuModel : old.cpuModel,
+      kernelInfo: (kernelInfo != null && kernelInfo.isNotEmpty)
+          ? kernelInfo
+          : old.kernelInfo,
+      cpuModel:
+          (cpuModel != null && cpuModel.isNotEmpty) ? cpuModel : old.cpuModel,
       cpuCores: (cpuCores != null && cpuCores > 0) ? cpuCores : old.cpuCores,
       latestMetrics: latestMetrics ?? old.latestMetrics,
     );
@@ -893,6 +1040,7 @@ class LocalVaultStore {
   Future<void> deleteServer(String id) async {
     await load();
     _servers.removeWhere((s) => s.id == id);
+    _serverCommands.removeWhere((c) => c['server_id'] == id);
     for (var i = 0; i < _servers.length; i++) {
       if (_servers[i].jumpServerId == id) {
         _servers[i] = _servers[i].copyWith(
@@ -944,7 +1092,9 @@ class LocalVaultStore {
       final prev = oldById[s.id];
       if (prev == null) return s;
       return s.copyWith(
-        status: s.status == 'unknown' && prev.status != 'unknown' ? prev.status : s.status,
+        status: s.status == 'unknown' && prev.status != 'unknown'
+            ? prev.status
+            : s.status,
         latestMetrics: s.latestMetrics ?? prev.latestMetrics,
       );
     }).toList();
@@ -961,7 +1111,8 @@ class LocalVaultStore {
     await load();
     final rid = (id != null && id.isNotEmpty) ? id : newId();
     final idx = _alertRules.indexWhere((r) => r['id'] == rid);
-    final prevTs = idx >= 0 ? ((_alertRules[idx]['updated_at'] as num?)?.toInt() ?? 0) : 0;
+    final prevTs =
+        idx >= 0 ? ((_alertRules[idx]['updated_at'] as num?)?.toInt() ?? 0) : 0;
     final now = nextTimestamp(prevTs);
     final createdAt = idx >= 0
         ? ((_alertRules[idx]['created_at'] as num?)?.toInt() ?? now)

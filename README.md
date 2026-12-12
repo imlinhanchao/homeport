@@ -43,6 +43,7 @@
 |---|---|
 | **多端覆盖** | Web 端（Vue 3 + Naive UI + ECharts + `@xterm/xterm`）与 Flutter 全平台客户端（Android / iOS / HarmonyOS NEXT / Linux / macOS / Windows） |
 | **SSH 与 SFTP** | 支持密码、PEM 私钥（含 Passphrase）、`keyboard-interactive`、多级 ProxyJump 跳板机；服务端支持 PTY 断线驻留，客户端支持直连 SFTP 浏览、在线编辑与本地文件上传/下载 |
+| **快捷运维** | 主机详情页支持手动维护常用运维指令（含 sudo 开关），点击即通过侧通道执行并就地展示输出与退出码，不跳转终端；主机列表支持多选批量导出 JSON 配置（可选含关联凭证密钥）与批量删除，并支持从配置文件导入恢复主机、分组、凭证与运维指令 |
 | **无侵入监控** | 零目标机 Agent 依赖，支持 Linux、macOS（Darwin）与 Windows（OpenSSH + PowerShell）指标采集；服务端支持原始秒级、5 分钟、1 小时降采样（30 天留存） |
 | **告警中心** | 支持 CPU、内存、磁盘、Load、网络带宽与离线检测；服务端支持防抖冷却与 Webhook 推送（飞书 / 企业微信 / Slack 等），单机端支持启动自动巡检 |
 | **AI 运维助手** | 内置 ReAct 多轮诊断循环，支持 OpenAI 兼容、Anthropic Claude、Google Gemini（服务端额外支持 OpenCode / Cursor CLI），具备只读命令放行、写操作人工审批与高危指令硬拦截 |

@@ -226,7 +226,8 @@ class ServerItem {
         cpuModel: j['cpu_model'] as String? ?? '',
         cpuCores: (j['cpu_cores'] as num?)?.toInt() ?? 0,
         latestMetrics: j['latest_metrics'] != null
-            ? MetricsSample.fromJson(j['latest_metrics'] as Map<String, dynamic>)
+            ? MetricsSample.fromJson(
+                j['latest_metrics'] as Map<String, dynamic>)
             : null,
       );
 }
@@ -250,6 +251,106 @@ String serverOSLabel(ServerItem? s) {
 String serverEndpointLabel(ServerItem s) {
   if (s.isLocal) return '本机直管 (Local)';
   return '${s.host}:${s.port}';
+}
+
+class ServerCommand {
+  final String id;
+  final String serverId;
+  final String name;
+  final String content;
+  final String description;
+  final bool useSudo;
+  final int createdAt;
+  final int updatedAt;
+
+  const ServerCommand({
+    required this.id,
+    required this.serverId,
+    required this.name,
+    required this.content,
+    this.description = '',
+    this.useSudo = false,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ServerCommand.fromJson(Map<String, dynamic> j) => ServerCommand(
+        id: j['id'] as String? ?? '',
+        serverId: j['server_id'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        content: j['content'] as String? ?? '',
+        description: j['description'] as String? ?? '',
+        useSudo: j['use_sudo'] == true,
+        createdAt: (j['created_at'] as num?)?.toInt() ?? 0,
+        updatedAt: (j['updated_at'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'server_id': serverId,
+        'name': name,
+        'content': content,
+        'description': description,
+        'use_sudo': useSudo,
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+      };
+
+  ServerCommand copyWith({
+    String? name,
+    String? content,
+    String? description,
+    bool? useSudo,
+    int? updatedAt,
+  }) =>
+      ServerCommand(
+        id: id,
+        serverId: serverId,
+        name: name ?? this.name,
+        content: content ?? this.content,
+        description: description ?? this.description,
+        useSudo: useSudo ?? this.useSudo,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class ServerCommandRun {
+  final String command;
+  final String name;
+  final String output;
+  final int exitCode;
+  final bool truncated;
+  final int durationMs;
+
+  const ServerCommandRun({
+    required this.command,
+    this.name = '',
+    required this.output,
+    required this.exitCode,
+    this.truncated = false,
+    this.durationMs = 0,
+  });
+
+  bool get ok => exitCode == 0;
+
+  factory ServerCommandRun.fromJson(Map<String, dynamic> j) => ServerCommandRun(
+        command: j['command'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        output: j['output'] as String? ?? '',
+        exitCode: (j['exit_code'] as num?)?.toInt() ?? 0,
+        truncated: j['truncated'] == true,
+        durationMs: (j['duration_ms'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'command': command,
+        'name': name,
+        'output': output,
+        'exit_code': exitCode,
+        'truncated': truncated,
+        'duration_ms': durationMs,
+      };
 }
 
 class AlertEventItem {

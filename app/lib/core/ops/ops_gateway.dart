@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import '../agent/quick_command_service.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../ssh/direct_metrics_collector.dart';
@@ -21,8 +22,10 @@ typedef LocalApprovalStreamFn = Stream<SseEvent> Function(
   String approvalId,
   Map<String, dynamic> body,
 );
-typedef LocalLlmTestFn = Future<Map<String, dynamic>> Function(String providerId);
-typedef LocalQuickAiFn = Future<Map<String, dynamic>> Function(Map<String, dynamic> body);
+typedef LocalLlmTestFn = Future<Map<String, dynamic>> Function(
+    String providerId);
+typedef LocalQuickAiFn = Future<Map<String, dynamic>> Function(
+    Map<String, dynamic> body);
 
 class OpsGateway {
   final ApiClient Function() getApi;
@@ -85,7 +88,8 @@ class OpsGateway {
   Future<List<Map<String, dynamic>>> listCredentials() async {
     return _withFallback(
       remote: () async {
-        final list = await getApi().request('GET', '/api/v1/credentials') as List;
+        final list =
+            await getApi().request('GET', '/api/v1/credentials') as List;
         return list.cast<Map<String, dynamic>>();
       },
       local: () async {
@@ -95,7 +99,10 @@ class OpsGateway {
     );
   }
 
-  Future<void> createCredential(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> createCredential(
+    Map<String, dynamic> payload, {
+    bool reload = true,
+  }) async {
     final secret = CredentialSecret(
       password: payload['password'] as String? ?? '',
       privateKey: payload['private_key'] as String? ?? '',
@@ -119,21 +126,22 @@ class OpsGateway {
           createdAt: (created['created_at'] as num?)?.toInt(),
           updatedAt: (created['updated_at'] as num?)?.toInt(),
         );
-        await onStateReload();
-        return;
+        if (reload) await onStateReload();
+        return created;
       } catch (e) {
         if (!_isNetworkFailure(e)) rethrow;
         onServerUnreachable();
       }
     }
-    await vault.createCredential(
+    final local = await vault.createCredential(
       name: payload['name'] as String? ?? '',
       authType: payload['auth_type'] as String? ?? 'private_key',
       username: payload['username'] as String? ?? 'root',
       description: payload['description'] as String? ?? '',
       secret: secret,
     );
-    await onStateReload();
+    if (reload) await onStateReload();
+    return local.toPublicJson();
   }
 
   Future<void> updateCredential(String id, Map<String, dynamic> payload) async {
@@ -195,27 +203,43 @@ class OpsGateway {
 
   // --- Groups ---
 
-  Future<void> createGroup(String name) async {
+  Future<Map<String, dynamic>> createGroup(
+    String name, {
+    String description = '',
+    int sortOrder = 0,
+    bool reload = true,
+  }) async {
     if (isRemotePreferred()) {
       try {
         final created = await getApi().request(
           'POST',
           '/api/v1/server-groups',
-          body: {'name': name},
+          body: {
+            'name': name,
+            'description': description,
+            'sort_order': sortOrder,
+          },
         ) as Map<String, dynamic>;
         await vault.createGroup(
           id: created['id'] as String?,
           name: name,
+          description: description,
+          sortOrder: sortOrder,
         );
-        await onStateReload();
-        return;
+        if (reload) await onStateReload();
+        return created;
       } catch (e) {
         if (!_isNetworkFailure(e)) rethrow;
         onServerUnreachable();
       }
     }
-    await vault.createGroup(name: name);
-    await onStateReload();
+    final local = await vault.createGroup(
+      name: name,
+      description: description,
+      sortOrder: sortOrder,
+    );
+    if (reload) await onStateReload();
+    return local.toJson();
   }
 
   Future<void> deleteGroup(String id) async {
@@ -236,7 +260,8 @@ class OpsGateway {
 
   // --- Servers ---
 
-  Future<Map<String, dynamic>> testDraftServer(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> testDraftServer(
+      Map<String, dynamic> payload) async {
     return _withFallback(
       remote: () async => await getApi().request(
         'POST',
@@ -271,7 +296,12 @@ class OpsGateway {
     );
   }
 
-  Future<void> createServer(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> createServer(
+    Map<String, dynamic> payload, {
+    bool reload = true,
+  }) async {
+    final tags = ((payload['tags'] as List?) ?? const []).cast<String>();
+    final notes = payload['notes'] as String? ?? '';
     if (isRemotePreferred()) {
       try {
         final created = await getApi().request(
@@ -289,16 +319,19 @@ class OpsGateway {
           jumpServerId: payload['jump_server_id'] as String? ?? '',
           isLocal: payload['is_local'] == true,
           osType: payload['os_type'] as String? ?? 'auto',
-          pollIntervalSec: (payload['poll_interval_sec'] as num?)?.toInt() ?? 15,
+          tags: tags,
+          pollIntervalSec:
+              (payload['poll_interval_sec'] as num?)?.toInt() ?? 15,
+          notes: notes,
         );
-        await onStateReload();
-        return;
+        if (reload) await onStateReload();
+        return created;
       } catch (e) {
         if (!_isNetworkFailure(e)) rethrow;
         onServerUnreachable();
       }
     }
-    await vault.createServer(
+    final local = await vault.createServer(
       name: payload['name'] as String? ?? '',
       groupId: payload['group_id'] as String? ?? '',
       host: payload['host'] as String? ?? '',
@@ -307,12 +340,21 @@ class OpsGateway {
       jumpServerId: payload['jump_server_id'] as String? ?? '',
       isLocal: false,
       osType: payload['os_type'] as String? ?? 'auto',
+      tags: tags,
       pollIntervalSec: (payload['poll_interval_sec'] as num?)?.toInt() ?? 15,
+      notes: notes,
     );
-    await onStateReload();
+    if (reload) await onStateReload();
+    return local.toJson();
   }
 
-  Future<void> updateServer(String id, Map<String, dynamic> payload) async {
+  Future<void> updateServer(
+    String id,
+    Map<String, dynamic> payload, {
+    bool reload = true,
+  }) async {
+    final tags = ((payload['tags'] as List?) ?? const []).cast<String>();
+    final notes = payload['notes'] as String? ?? '';
     if (isRemotePreferred()) {
       try {
         await getApi().request('PUT', '/api/v1/servers/$id', body: payload);
@@ -327,10 +369,12 @@ class OpsGateway {
             jumpServerId: payload['jump_server_id'] as String?,
             isLocal: payload['is_local'] as bool?,
             osType: payload['os_type'] as String?,
+            tags: tags,
             pollIntervalSec: (payload['poll_interval_sec'] as num?)?.toInt(),
+            notes: notes,
           );
         }
-        await onStateReload();
+        if (reload) await onStateReload();
         return;
       } catch (e) {
         if (!_isNetworkFailure(e)) rethrow;
@@ -347,10 +391,12 @@ class OpsGateway {
       jumpServerId: payload['jump_server_id'] as String?,
       isLocal: false,
       osType: payload['os_type'] as String?,
+      tags: tags,
       pollIntervalSec: (payload['poll_interval_sec'] as num?)?.toInt(),
+      notes: notes,
     );
     sshPool.invalidate(id);
-    await onStateReload();
+    if (reload) await onStateReload();
   }
 
   Future<void> deleteServer(String id) async {
@@ -370,12 +416,17 @@ class OpsGateway {
     await onStateReload();
   }
 
-  Future<({MetricsSample? latest, String resolution, List<Map<String, dynamic>> points})>
-      getServerDetailAndHistory(String serverId, String range) async {
+  Future<
+      ({
+        MetricsSample? latest,
+        String resolution,
+        List<Map<String, dynamic>> points
+      })> getServerDetailAndHistory(String serverId, String range) async {
     return _withFallback(
       remote: () async {
-        final detail = await getApi().request('GET', '/api/v1/servers/$serverId')
-            as Map<String, dynamic>;
+        final detail =
+            await getApi().request('GET', '/api/v1/servers/$serverId')
+                as Map<String, dynamic>;
         MetricsSample? latest;
         if (detail['latest_metrics'] != null) {
           latest = MetricsSample.fromJson(
@@ -388,7 +439,8 @@ class OpsGateway {
         return (
           latest: latest,
           resolution: hist['resolution'] as String? ?? 'raw',
-          points: ((hist['points'] as List?) ?? []).cast<Map<String, dynamic>>(),
+          points:
+              ((hist['points'] as List?) ?? []).cast<Map<String, dynamic>>(),
         );
       },
       local: () async {
@@ -437,7 +489,8 @@ class OpsGateway {
   Future<List<Map<String, dynamic>>> listNotificationChannels() async {
     return _withFallback(
       remote: () async {
-        final ch = await getApi().request('GET', '/api/v1/notification-channels') as List;
+        final ch = await getApi()
+            .request('GET', '/api/v1/notification-channels') as List;
         return ch.cast<Map<String, dynamic>>();
       },
       local: () async => const <Map<String, dynamic>>[],
@@ -549,10 +602,193 @@ class OpsGateway {
     );
   }
 
+  // --- Server commands (常用运维指令) ---
+
+  static const _maxCommandOutputChars = 64 * 1024;
+
+  Future<List<ServerCommand>> listServerCommands(String serverId) async {
+    return _withFallback(
+      remote: () async {
+        final list = await getApi().request(
+          'GET',
+          '/api/v1/servers/$serverId/commands',
+        ) as List;
+        final raw = list.cast<Map<String, dynamic>>();
+        final commands = raw.map(ServerCommand.fromJson).toList();
+        await vault.replaceServerCommands(serverId, raw);
+        return commands;
+      },
+      local: () async {
+        await vault.load();
+        return vault
+            .serverCommandsFor(serverId)
+            .map(ServerCommand.fromJson)
+            .toList();
+      },
+    );
+  }
+
+  Future<ServerCommand> createServerCommand(
+    String serverId, {
+    required String name,
+    required String content,
+    String description = '',
+    bool useSudo = false,
+    bool reload = true,
+  }) async {
+    final payload = {
+      'name': name,
+      'content': content,
+      'description': description,
+      'use_sudo': useSudo,
+    };
+    if (isRemotePreferred()) {
+      try {
+        final created = await getApi().request(
+          'POST',
+          '/api/v1/servers/$serverId/commands',
+          body: payload,
+        ) as Map<String, dynamic>;
+        await vault.createServerCommand(
+          id: created['id'] as String?,
+          serverId: serverId,
+          name: name,
+          content: content,
+          description: description,
+          useSudo: useSudo,
+          createdAt: (created['created_at'] as num?)?.toInt(),
+          updatedAt: (created['updated_at'] as num?)?.toInt(),
+        );
+        if (reload) await onStateReload();
+        return ServerCommand.fromJson(created);
+      } catch (e) {
+        if (!_isNetworkFailure(e)) rethrow;
+        onServerUnreachable();
+      }
+    }
+    final created = await vault.createServerCommand(
+      serverId: serverId,
+      name: name,
+      content: content,
+      description: description,
+      useSudo: useSudo,
+    );
+    if (reload) await onStateReload();
+    return ServerCommand.fromJson(created);
+  }
+
+  Future<ServerCommand> updateServerCommand(
+    String serverId,
+    ServerCommand command, {
+    required String name,
+    required String content,
+    String description = '',
+    bool useSudo = false,
+  }) async {
+    final payload = {
+      'name': name,
+      'content': content,
+      'description': description,
+      'use_sudo': useSudo,
+    };
+    if (isRemotePreferred()) {
+      try {
+        final updated = await getApi().request(
+          'PUT',
+          '/api/v1/servers/$serverId/commands/${command.id}',
+          body: payload,
+        ) as Map<String, dynamic>;
+        await vault.updateServerCommand(
+          serverId,
+          command.id,
+          name: name,
+          content: content,
+          description: description,
+          useSudo: useSudo,
+        );
+        return ServerCommand.fromJson(updated);
+      } catch (e) {
+        if (!_isNetworkFailure(e)) rethrow;
+        onServerUnreachable();
+      }
+    }
+    await vault.updateServerCommand(
+      serverId,
+      command.id,
+      name: name,
+      content: content,
+      description: description,
+      useSudo: useSudo,
+    );
+    return command.copyWith(
+      name: name,
+      content: content,
+      description: description,
+      useSudo: useSudo,
+    );
+  }
+
+  Future<void> deleteServerCommand(String serverId, String commandId) async {
+    if (isRemotePreferred()) {
+      try {
+        await getApi().request(
+          'DELETE',
+          '/api/v1/servers/$serverId/commands/$commandId',
+        );
+        await vault.deleteServerCommand(serverId, commandId);
+        return;
+      } catch (e) {
+        if (!_isNetworkFailure(e)) rethrow;
+        onServerUnreachable();
+      }
+    }
+    await vault.deleteServerCommand(serverId, commandId);
+  }
+
+  Future<ServerCommandRun> runServerCommand(
+    String serverId,
+    ServerCommand command,
+  ) async {
+    return _withFallback(
+      remote: () async {
+        final res = await getApi().request(
+          'POST',
+          '/api/v1/servers/$serverId/commands/${command.id}/run',
+          body: const {},
+        ) as Map<String, dynamic>;
+        return ServerCommandRun.fromJson(res);
+      },
+      local: () async {
+        final sw = Stopwatch()..start();
+        final res = await sshPool.runCommand(
+          serverId,
+          command.content,
+          timeout: const Duration(seconds: 60),
+          useSudo: command.useSudo,
+        );
+        var output = QuickCommandSanitizer.stripTerminalEscapes(res.output);
+        var truncated = false;
+        if (output.length > _maxCommandOutputChars) {
+          output = output.substring(0, _maxCommandOutputChars);
+          truncated = true;
+        }
+        return ServerCommandRun(
+          command: command.content,
+          name: command.name,
+          output: output,
+          exitCode: res.exitCode,
+          truncated: truncated,
+          durationMs: sw.elapsedMilliseconds,
+        );
+      },
+    );
+  }
+
   Future<List<Map<String, dynamic>>> listDetachedTerminalSessions() async {
     return _withFallback(
       remote: () async {
-        final list = await getApi().request('GET', '/api/v1/terminal/sessions') as List;
+        final list =
+            await getApi().request('GET', '/api/v1/terminal/sessions') as List;
         return list.cast<Map<String, dynamic>>();
       },
       local: () async => const <Map<String, dynamic>>[],
@@ -607,7 +843,8 @@ class OpsGateway {
     );
   }
 
-  Future<void> sftpRename(String serverId, String oldPath, String newPath) async {
+  Future<void> sftpRename(
+      String serverId, String oldPath, String newPath) async {
     await _withFallback(
       remote: () async {
         await getApi().request(
@@ -671,7 +908,8 @@ class OpsGateway {
         );
         return bytes.length;
       },
-      local: () => sftpService.uploadBytes(serverId, remoteDir, fileName, bytes),
+      local: () =>
+          sftpService.uploadBytes(serverId, remoteDir, fileName, bytes),
     );
   }
 
@@ -711,7 +949,8 @@ class OpsGateway {
   Future<List<Map<String, dynamic>>> listLlmProviders() async {
     return _withFallback(
       remote: () async {
-        final list = await getApi().request('GET', '/api/v1/llm-providers') as List;
+        final list =
+            await getApi().request('GET', '/api/v1/llm-providers') as List;
         return list.cast<Map<String, dynamic>>();
       },
       local: () async {
@@ -770,7 +1009,8 @@ class OpsGateway {
   Future<List<Map<String, dynamic>>> listConversations() async {
     return _withFallback(
       remote: () async {
-        final list = await getApi().request('GET', '/api/v1/agent/conversations') as List;
+        final list = await getApi()
+            .request('GET', '/api/v1/agent/conversations') as List;
         return list.cast<Map<String, dynamic>>();
       },
       local: () async {
@@ -790,7 +1030,8 @@ class OpsGateway {
     );
   }
 
-  Future<Map<String, dynamic>> createConversation(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> createConversation(
+      Map<String, dynamic> payload) async {
     return _withFallback(
       remote: () async => await getApi().request(
         'POST',
@@ -838,10 +1079,12 @@ class OpsGateway {
     await vault.deleteAgentConversation(id);
   }
 
-  Stream<SseEvent> chatSSE(String conversationId, Map<String, dynamic> body) async* {
+  Stream<SseEvent> chatSSE(
+      String conversationId, Map<String, dynamic> body) async* {
     if (isRemotePreferred()) {
       try {
-        yield* getApi().postSSE('/api/v1/agent/conversations/$conversationId/chat', body);
+        yield* getApi()
+            .postSSE('/api/v1/agent/conversations/$conversationId/chat', body);
         return;
       } catch (e) {
         if (!_isNetworkFailure(e)) rethrow;
@@ -855,7 +1098,8 @@ class OpsGateway {
     }
   }
 
-  Stream<SseEvent> resolveApprovalSSE(String approvalId, Map<String, dynamic> body) async* {
+  Stream<SseEvent> resolveApprovalSSE(
+      String approvalId, Map<String, dynamic> body) async* {
     if (isRemotePreferred()) {
       try {
         yield* getApi().postSSE('/api/v1/agent/approvals/$approvalId', body);
@@ -872,7 +1116,8 @@ class OpsGateway {
     }
   }
 
-  Future<Map<String, dynamic>> suggestQuickCommand(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> suggestQuickCommand(
+      Map<String, dynamic> body) async {
     return _withFallback(
       remote: () async => await getApi().request(
         'POST',
@@ -888,7 +1133,8 @@ class OpsGateway {
     );
   }
 
-  Future<Map<String, dynamic>> executeQuickCommand(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> executeQuickCommand(
+      Map<String, dynamic> body) async {
     return _withFallback(
       remote: () async => await getApi().request(
         'POST',
@@ -904,7 +1150,8 @@ class OpsGateway {
     );
   }
 
-  Future<Map<String, dynamic>> explainQuickOutput(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> explainQuickOutput(
+      Map<String, dynamic> body) async {
     return _withFallback(
       remote: () async => await getApi().request(
         'POST',
